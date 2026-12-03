@@ -478,7 +478,7 @@ export function createAtlas(canvas, opts = {}) {
     const grow = reduced() ? 1 : clamp((now - hlT0) / 620, 0, 1), g = 1 - Math.pow(1 - grow, 3);
     if (grow < 1) again = true;
     if (hl) strokeHL(hl, g, false);
-    if (hv && !same(sel, hover)) strokeHL(hv, 1, !!sel, sel ? 1 : 0.9);
+    if (hv && !same(sel, hover)) strokeHL(hv, 1, !!sel, sel ? 1 : 0.6);
     const zoomIn = clamp(N / view.span - 1, 0, 1);
     if (zoomIn > 0) {
       const gr = ctx.createLinearGradient(0, 0, 0, 44); gr.addColorStop(0, `rgba(0,0,0,${zoomIn})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
