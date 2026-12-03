@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emmaus</title>
+  <script>
+    // Single-page app: send any unknown path back to the home page.
+    (function () {
+      var first = location.pathname.split('/')[1] || '';
+      location.replace(/\.github\.io$/.test(location.hostname) && first ? '/' + first + '/' : '/');
+    })();
+  </script>
+  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#08090f;color:#f1eadb;font:16px system-ui,sans-serif}a{color:#ecbb4f}</style>
+</head>
+<body><p>This page moved. <a href="./">Open Emmaus</a></p></body>
+</html>

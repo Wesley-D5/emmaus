@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Emmaus — Bible study that opens the Scriptures</title>
+  <meta name="description" content="A free Bible study app: five translations, Hebrew and Greek word study, 340,000 cross-references, and interactive courses that trace the whole story of Scripture. Works offline.">
+  <meta name="theme-color" content="#08090f">
+  <meta property="og:title" content="Emmaus — Bible study that opens the Scriptures">
+  <meta property="og:description" content="Read, study the original languages, and take interactive courses on the story of the Bible. Free, private, works offline.">
+  <meta property="og:type" content="website">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/literata.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/views.css">
+  <link rel="stylesheet" href="assets/css/reader.css">
+  <link rel="stylesheet" href="assets/css/learn.css">
+  <script>
+    // Apply the saved theme before first paint.
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('emmaus:v1') || '{}').settings || {};
+        var t = s.theme || 'dark';
+        if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        if (s.reduceMotion) document.documentElement.classList.add('reduce-motion');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="app">
+    <main id="view" tabindex="-1">
+      <div class="loading"><div class="spinner"></div><span>Opening the Scriptures…</span></div>
+    </main>
+  </div>
+  <noscript><p style="padding:40px;text-align:center">Emmaus needs JavaScript to run.</p></noscript>
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>

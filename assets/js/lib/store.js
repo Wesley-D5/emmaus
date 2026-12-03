@@ -1,0 +1,164 @@
+// Local, private persistence. Everything lives in this browser's localStorage.
+const KEY = 'emmaus:v1';
+
+const DEFAULTS = {
+  settings: {
+    theme: 'dark',            // dark | light | auto
+    translation: 'BSB',
+    parallel: '',             // second translation id or ''
+    fontSize: 19,
+    layout: 'paragraph',      // paragraph | lines
+    verseNumbers: true,
+    reduceMotion: false,
+    panelOpen: true,
+    speechRate: 1,
+    esvKey: '',
+    nltKey: '',
+    canonOrder: 'english',    // english | tanak
+  },
+  highlights: {},             // gv -> color
+  notes: {},                  // gv -> { text, t }
+  bookmarks: {},              // gv -> t
+  read: {},                   // "b.c" -> t
+  history: [],                // [{ b, c, t }]
+  courses: {},                // courseId -> { done: {lessonId: t}, quiz: {lessonId: [score,total]}, last: lessonId }
+  reflections: {},            // key -> text
+  plans: {},                  // planId -> { start, done: {dayIndex: t} }
+  streak: { last: '', n: 0 },
+};
+
+function load() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { saved = {}; }
+  const s = structuredClone(DEFAULTS);
+  for (const k of Object.keys(s)) {
+    if (saved[k] == null) continue;
+    s[k] = Array.isArray(s[k]) ? saved[k] : typeof s[k] === 'object' ? { ...s[k], ...saved[k] } : saved[k];
+  }
+  return s;
+}
+
+export const state = load();
+export const settings = state.settings;
+
+let timer = 0;
+export function save() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ } }, 150);
+}
+window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } });
+
+const subs = new Map();
+export function subscribe(topic, fn) {
+  if (!subs.has(topic)) subs.set(topic, new Set());
+  subs.get(topic).add(fn);
+  return () => subs.get(topic).delete(fn);
+}
+export function emit(topic, detail) {
+  for (const fn of subs.get(topic) || []) fn(detail);
+  for (const fn of subs.get('*') || []) fn(topic, detail);
+}
+
+export function setSetting(key, value) {
+  settings[key] = value;
+  save();
+  emit('settings', key);
+}
+
+// ---- highlights / notes / bookmarks ----------------------------------------
+export const HL_COLORS = ['gold', 'rose', 'teal', 'lapis', 'violet'];
+export function setHighlight(g, color) {
+  if (color) state.highlights[g] = color; else delete state.highlights[g];
+  save(); emit('marks');
+}
+export function setNote(g, text) {
+  const t = (text || '').trim();
+  if (t) state.notes[g] = { text: t, t: Date.now() }; else delete state.notes[g];
+  save(); emit('marks');
+}
+export function toggleBookmark(g) {
+  if (state.bookmarks[g]) delete state.bookmarks[g]; else state.bookmarks[g] = Date.now();
+  save(); emit('marks');
+  return !!state.bookmarks[g];
+}
+
+// ---- reading ----------------------------------------------------------------
+const today = () => new Date().toISOString().slice(0, 10);
+function touchStreak() {
+  const d = today();
+  if (state.streak.last === d) return;
+  const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  state.streak = { last: d, n: state.streak.last === y ? state.streak.n + 1 : 1 };
+}
+export function pushHistory(b, c) {
+  state.history = [{ b, c, t: Date.now() }, ...state.history.filter((x) => !(x.b === b && x.c === c))].slice(0, 30);
+  save();
+}
+export function markRead(b, c) {
+  const k = `${b}.${c}`;
+  if (state.read[k]) return false;
+  state.read[k] = Date.now();
+  touchStreak(); save(); emit('read');
+  return true;
+}
+export const isRead = (b, c) => !!state.read[`${b}.${c}`];
+export function bookReadCount(b, chapters) {
+  let n = 0;
+  for (let c = 1; c <= chapters; c++) if (state.read[`${b}.${c}`]) n++;
+  return n;
+}
+export const lastRead = () => state.history[0] || null;
+
+// ---- courses ----------------------------------------------------------------
+function course(id) { return (state.courses[id] ||= { done: {}, quiz: {}, last: '' }); }
+export function lessonDone(courseId, lessonId) { return !!state.courses[courseId]?.done?.[lessonId]; }
+export function completeLesson(courseId, lessonId) {
+  const c = course(courseId);
+  const first = !c.done[lessonId];
+  c.done[lessonId] = c.done[lessonId] || Date.now();
+  touchStreak(); save(); emit('courses');
+  return first;
+}
+export function visitLesson(courseId, lessonId) { course(courseId).last = lessonId; save(); }
+export function saveQuiz(courseId, lessonId, score, total) { course(courseId).quiz[lessonId] = [score, total]; save(); }
+export function courseProgress(c) {
+  const done = c.lessons.filter((l) => lessonDone(c.id, l.id)).length;
+  return { done, total: c.lessons.length, pct: c.lessons.length ? Math.round((done / c.lessons.length) * 100) : 0, last: state.courses[c.id]?.last || '' };
+}
+export function setReflection(key, text) {
+  if ((text || '').trim()) state.reflections[key] = text; else delete state.reflections[key];
+  save();
+}
+
+// ---- plans ------------------------------------------------------------------
+export function planState(id) { return state.plans[id] || null; }
+export function startPlan(id) { state.plans[id] = { start: today(), done: {} }; save(); emit('plans'); }
+export function leavePlan(id) { delete state.plans[id]; save(); emit('plans'); }
+export function togglePlanDay(id, i) {
+  const p = state.plans[id]; if (!p) return;
+  if (p.done[i]) delete p.done[i]; else { p.done[i] = Date.now(); touchStreak(); }
+  save(); emit('plans');
+}
+
+// ---- backup -----------------------------------------------------------------
+export function exportData() {
+  const copy = structuredClone(state);
+  copy.settings.esvKey = ''; copy.settings.nltKey = '';
+  return JSON.stringify({ app: 'emmaus', version: 1, exported: new Date().toISOString(), data: copy }, null, 2);
+}
+export function importData(json) {
+  const parsed = JSON.parse(json);
+  const data = parsed?.data;
+  if (parsed?.app !== 'emmaus' || !data || typeof data !== 'object') throw new Error('This is not an Emmaus backup file.');
+  for (const k of Object.keys(DEFAULTS)) {
+    if (k === 'settings' || data[k] == null) continue;
+    state[k] = Array.isArray(DEFAULTS[k]) ? data[k] : { ...state[k], ...data[k] };
+  }
+  save(); emit('marks'); emit('courses'); emit('read'); emit('plans');
+}
+export function wipe() {
+  const fresh = structuredClone(DEFAULTS);
+  fresh.settings = settings;                       // keep the same settings object (and its values)
+  Object.assign(state, fresh);
+  save(); emit('marks'); emit('courses'); emit('read'); emit('plans');
+}
