@@ -251,6 +251,26 @@
 @media (max-width: 720px) { .occ { grid-template-columns: 1fr; gap: 4px; } .occ .form { display: none; } }
 .sibs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
+/* while reading down, the site nav slides away so the slim reader bar can sit at the very top */
+body:has(.reader) .nav { transition: transform .5s var(--ease-out), opacity .35s; }
+body.nav-hidden:has(.reader) .nav { transform: translate(-50%, -140%); opacity: 0; pointer-events: none; }
+/* the bar shrinks out of the way while you scroll down and grows back, easy to tap, when you scroll up */
+.reader-bar { --tb: 38px; transition: top .5s var(--ease-out), padding .35s var(--ease-out), margin .35s var(--ease-out), border-radius .35s var(--ease-out), width .35s var(--ease-out), opacity .3s; }
+.reader-bar .tool-btn, .reader-bar .passage-btn { height: var(--tb); transition: height .35s var(--ease-out), font-size .35s var(--ease-out), padding .35s var(--ease-out), background .2s, color .2s, transform .4s var(--ease-spring); }
+.reader-bar svg { transition: width .35s var(--ease-out), height .35s var(--ease-out); }
+.nav-hidden .reader-bar { --tb: 28px; padding: 3px; margin-bottom: 24px; border-radius: 13px; width: min(1040px, 100% - 40px); background: color-mix(in srgb, var(--surface-2) 90%, transparent); }
+.nav-hidden .reader-bar .tool-btn { font-size: 12px; border-radius: 9px; }
+.nav-hidden .reader-bar .tool-btn svg { width: 15px; height: 15px; }
+.nav-hidden .reader-bar .passage-btn { font-size: 15px; border-radius: 9px; }
+.nav-hidden .reader-bar .passage-btn svg, .nav-hidden .reader-bar .tr-btn svg { width: 11px; height: 11px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .reader-bar { --tb: 46px; }
+  .reader-bar .tool-btn svg { width: 19px; height: 19px; }
+  .reader-bar .tr-btn svg { width: 13px; height: 13px; }
+  .nav-hidden .reader-bar { --tb: 28px; margin-bottom: 28px; width: calc(100% - 56px); }
+  .nav-hidden .reader-bar .tool-btn svg { width: 15px; height: 15px; }
+  .nav-hidden .reader-bar .tr-btn svg { width: 11px; height: 11px; }
+}
 @media (max-width: 480px) { .reader-bar .nav-arrow { display: none; } .passage-btn { flex: 0 1 auto; padding: 0 8px 0 10px; } }
 
 /* listening player */

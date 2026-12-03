@@ -70,7 +70,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-color: var(--line-2) transparent; }
 /* entrance animations slide in from the side; they must never make the page scroll sideways */
-html { overflow-x: hidden; } @supports (overflow: clip) { html, #view { overflow-x: clip; } }
+/* never put overflow on <html>: it would stop <body>'s from reaching the viewport and break sticky bars */
+@supports (overflow: clip) { #view { overflow-x: clip; } }
 body {
   margin: 0; min-height: 100vh; min-height: 100dvh;
   background: var(--bg); color: var(--text);
