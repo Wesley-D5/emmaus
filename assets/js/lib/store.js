@@ -12,6 +12,9 @@ const DEFAULTS = {
     reduceMotion: false,
     panelOpen: true,
     speechRate: 1,
+    listenWith: 'human',      // human | device
+    narrator: 'souer',        // recorded reader (see lib/audio.js)
+    voice: '',                // device voice URI, '' = best available
     esvKey: '',
     nltKey: '',
     canonOrder: 'english',    // english | tanak

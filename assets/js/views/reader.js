@@ -7,6 +7,7 @@ import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNot
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
+import { narratorsFor, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime } from '../lib/audio.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
@@ -23,7 +24,6 @@ export default async function reader(ctx) {
   const listenBtn = h('button.tool-btn', { 'aria-label': 'Listen', title: 'Listen', html: icon('volume'), onclick: () => (speaking ? stopSpeaking() : speak()) });
   const typeBtn = h('button.tool-btn', { 'aria-label': 'Text settings', title: 'Text settings', html: icon('type'), onclick: (e) => typeMenu(e.currentTarget) });
   const panelBtn = h('button.tool-btn', { 'aria-label': 'Study panel', title: 'Study panel (S)', html: icon('panel'), onclick: () => togglePanel() });
-  if (!('speechSynthesis' in window)) listenBtn.hidden = true;
   const bar = h('header.reader-bar',
     h('button.tool-btn.nav-arrow', { 'aria-label': 'Previous chapter', html: icon('chev-l'), onclick: () => step(-1) }),
     passageBtn,
@@ -63,7 +63,8 @@ export default async function reader(ctx) {
     const dir = initial ? 0 : (nb * 1000 + nc) - (b * 1000 + c);
     const same = !initial && nb === b && nc === c;
     b = nb; c = nc;
-    stopSpeaking();
+    const cont = autoNext && !same ? true : false; autoNext = false;
+    if (cont) { speakToken++; curV = 0; marks = null; } else stopSpeaking();
     if (!same) { sel = new Set(); active = null; activeWord = null; }
     updateBar();
     const token = ++loadToken;
@@ -89,6 +90,7 @@ export default async function reader(ctx) {
       if (!initial) animate(chapterEl, [{ opacity: 0, transform: `translateX(${dir > 0 ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 420 });
     }
     pushHistory(b, c); loadedAt = Date.now();
+    if (cont && speaking) speak(1); else if (resumeAt) { const at = Math.min(resumeAt, verses.length); resumeAt = 0; speak(at); }
     const fv = +v1 || 0;
     if (fv && fv <= verses.length) {
       const to = clamp(+v2 || fv, fv, verses.length);
@@ -116,6 +118,7 @@ export default async function reader(ctx) {
     panelBtn.classList.toggle('on', !!settings.panelOpen);
     listenBtn.classList.toggle('on', speaking);
     listenBtn.innerHTML = icon(speaking ? 'stop' : 'volume');
+    paintPlayer();
   }
   const title = () => formatRef(chRef(b, c));
 
@@ -347,7 +350,8 @@ export default async function reader(ctx) {
     const r = anchor.getBoundingClientRect();
     const mw = menuEl.offsetWidth;
     menuEl.style.left = `${clamp(r.right - mw, 10, innerWidth - mw - 10) + scrollX}px`;
-    menuEl.style.top = `${r.bottom + 8 + scrollY}px`;
+    const mh = menuEl.offsetHeight, up = r.bottom + 8 + mh > innerHeight && r.top - mh - 8 > 0;
+    menuEl.style.top = `${(up ? r.top - mh - 8 : r.bottom + 8) + scrollY}px`;
     requestAnimationFrame(() => menuEl?.classList.add('in'));
     document.addEventListener('pointerdown', outside, true);
   }
@@ -387,36 +391,164 @@ export default async function reader(ctx) {
   }
 
   // ---------------------------------------------------------------- listen
+  const RATES = [0.85, 1, 1.15, 1.3, 1.5];
+  const audio = new Audio(); audio.preload = 'auto';
+  let mode = null, narr = null, marks = null, curV = 0, pendingV = 0, autoNext = false, devPaused = false, seeking = false;
+  const ppBtn = h('button.pl-pp', { 'aria-label': 'Pause', onclick: () => togglePause() });
+  const plTitle = h('b'), plSub = h('small');
+  const plSeek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Position' });
+  const plNow = h('span', '0:00'), plEnd = h('span', '0:00');
+  const rateBtn = h('button.pl-btn.pl-rate', { 'aria-label': 'Speed', title: 'Speed', onclick: () => { const i = RATES.indexOf(settings.speechRate || 1); setRate(RATES[(i + 1) % RATES.length]); } });
+  const voiceBtn = h('button.pl-btn.tool-btn', { 'aria-label': 'Choose a voice', title: 'Voice', html: icon('volume'), onclick: (e) => voiceMenu(e.currentTarget) });
+  const player = h('div.player', { role: 'region', 'aria-label': 'Listening' },
+    h('div.pl-row', ppBtn, h('div.pl-info', plTitle, plSub), rateBtn, voiceBtn,
+      h('button.pl-btn', { 'aria-label': 'Stop listening', title: 'Stop', html: icon('x'), onclick: () => stopSpeaking() })),
+    h('div.pl-seek', plNow, plSeek, plEnd));
+  el.append(player);
+
+  const isPaused = () => (mode === 'human' ? audio.paused : devPaused);
+  function listenPlan() {
+    const list = narratorsFor(settings.translation);
+    if (list.length && settings.listenWith !== 'device' && navigator.onLine !== false) return { mode: 'human', n: list.find((x) => x.id === settings.narrator) || list[0] };
+    return { mode: 'device' };
+  }
+  function paintPlayer() {
+    if (!speaking) return;
+    ppBtn.innerHTML = icon(isPaused() ? 'play' : 'pause'); ppBtn.setAttribute('aria-label', isPaused() ? 'Play' : 'Pause');
+    plTitle.textContent = title();
+    const voice = mode === 'device' ? pickVoice(settings.voice) : null;
+    plSub.textContent = mode === 'human' ? (narr.tr === 'BSB' ? `Read by ${narr.name}` : `${narr.name} · human reading`) : `${voice ? voiceLabel(voice) : 'Device voice'}${curV ? ` · verse ${curV} of ${verses.length}` : ''}`;
+    rateBtn.textContent = `${settings.speechRate || 1}×`;
+    player.classList.toggle('no-seek', mode !== 'human');
+  }
+  function markVerse(v) {
+    if (v === curV) return;
+    curV = v;
+    $$('.v.speaking', chapterEl).forEach((n) => n.classList.remove('speaking'));
+    const node = $(`[data-v="${v}"]`, chapterEl);
+    node?.classList.add('speaking');
+    node?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+    if (mode === 'device') paintPlayer();
+  }
+  function setRate(r) {
+    setSetting('speechRate', r); audio.playbackRate = r; paintPlayer();
+    if (mode === 'device' && speaking && !devPaused) speakFrom(curV || 1);
+  }
   function stopSpeaking() {
     if (!speaking) return;
-    speaking = false; speakToken++;
+    speaking = false; speakToken++; mode = null; curV = 0; marks = null; devPaused = false;
+    audio.pause(); audio.removeAttribute('src');
     window.speechSynthesis?.cancel();
     $$('.v.speaking', chapterEl).forEach((n) => n.classList.remove('speaking'));
+    el.classList.remove('listening');
+    if (menuEl?.anchor === voiceBtn) closeMenu();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
     updateBar();
   }
-  function speak() {
+  function speak(fromV) {
+    const plan = listenPlan();
+    if (plan.mode === 'device' && !window.speechSynthesis) { toast(navigator.onLine === false ? 'Listening needs a connection on this device' : 'Narration is available in the BSB and KJV', 'alert'); return; }
+    if (speaking) { speakToken++; audio.pause(); window.speechSynthesis?.cancel(); }
+    speaking = true; mode = plan.mode; narr = plan.n || null; curV = 0; marks = null; devPaused = false;
+    el.classList.add('listening');
+    const v = fromV ?? (selectedList()[0] || 1);
+    if (mode === 'human') {
+      pendingV = v > 1 ? v : 0;
+      plSeek.value = '0'; plNow.textContent = '0:00'; plEnd.textContent = '–:––';
+      audio.src = audioUrl(narr, b, c); audio.playbackRate = settings.speechRate || 1;
+      audio.play().catch((e) => { if (e?.name === 'NotAllowedError') paintPlayer(); });
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: narr.name, album: `Emmaus · ${translation(settings.translation).name}` }); } catch {}
+      }
+    } else speakFrom(v);
+    updateBar(); paintPlayer();
+  }
+  function speakFrom(start) {
     const synth = window.speechSynthesis;
-    if (!synth) return;
-    speaking = true; updateBar();
     const token = ++speakToken;
-    let v = selectedList()[0] || 1;
+    const voice = pickVoice(settings.voice);
+    let v = start;
     const next = () => {
       if (token !== speakToken) return;
-      $$('.v.speaking', chapterEl).forEach((n) => n.classList.remove('speaking'));
-      if (v > verses.length) { speaking = false; updateBar(); markRead(b, c); return; }
+      if (v > verses.length) return finished();
       const text = verses[v - 1];
-      const node = $(`[data-v="${v}"]`, chapterEl);
-      v++;
+      const at = v++;
       if (!text) return next();
-      node?.classList.add('speaking');
-      node?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
-      const u = new SpeechSynthesisUtterance(text.replace(/[“”"‘’]/g, ''));
-      u.rate = settings.speechRate || 1; u.lang = 'en-US';
-      u.onend = next; u.onerror = () => { if (token === speakToken) stopSpeaking(); };
+      markVerse(at);
+      const u = new SpeechSynthesisUtterance(text.replace(/[“”"‘’]/g, '').replace(/—/g, ', '));
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = (settings.speechRate || 1) * 0.96;
+      u.onend = next; u.onerror = (e) => { if (token === speakToken && e.error !== 'interrupted' && e.error !== 'canceled') stopSpeaking(); };
       synth.speak(u);
     };
-    synth.cancel(); next();
+    synth.cancel(); devPaused = false; next();
   }
+  function finished() {
+    markRead(b, c);
+    const n = nextChapter(b, c);
+    if (!n) return stopSpeaking();
+    autoNext = true; go(n.b, n.c);
+  }
+  function togglePause() {
+    if (!speaking) return;
+    if (mode === 'human') { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); }
+    else { const synth = window.speechSynthesis; if (devPaused) { devPaused = false; speakFrom(curV || 1); } else { devPaused = true; speakToken++; synth.cancel(); } }
+    paintPlayer();
+  }
+  function seekVerse(d) { if (!speaking) return; const v = clamp((curV || 1) + d, 1, verses.length); if (mode === 'human' && marks) audio.currentTime = marks[v - 1]; else if (mode === 'device') speakFrom(v); }
+
+  audio.addEventListener('loadedmetadata', () => {
+    if (mode !== 'human') return;
+    marks = verseMarks(verses, audio.duration); plEnd.textContent = fmtTime(audio.duration);
+    if (pendingV) { audio.currentTime = marks[pendingV - 1] || 0; pendingV = 0; }
+  });
+  audio.addEventListener('timeupdate', () => {
+    if (mode !== 'human' || !marks) return;
+    if (!seeking) { plSeek.value = String(Math.round((audio.currentTime / audio.duration) * 1000) || 0); plNow.textContent = fmtTime(audio.currentTime); }
+    markVerse(verseAt(marks, audio.currentTime));
+  });
+  for (const ev of ['play', 'pause', 'playing']) audio.addEventListener(ev, () => { paintPlayer(); if ('mediaSession' in navigator && speaking) navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; });
+  audio.addEventListener('ended', () => { if (mode === 'human') finished(); });
+  audio.addEventListener('error', () => {
+    if (mode !== 'human' || !speaking || !audio.getAttribute('src')) return;
+    if (!window.speechSynthesis) { toast('The recording could not be reached', 'alert'); return stopSpeaking(); }
+    toast('The recording could not be reached — using this device’s voice', 'alert');
+    mode = 'device'; speakFrom(curV || 1); paintPlayer();
+  });
+  plSeek.addEventListener('input', () => { seeking = true; if (audio.duration) plNow.textContent = fmtTime((plSeek.value / 1000) * audio.duration); });
+  plSeek.addEventListener('change', () => { if (audio.duration) audio.currentTime = (plSeek.value / 1000) * audio.duration; seeking = false; });
+  if ('mediaSession' in navigator) {
+    const act = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch {} };
+    act('play', () => speaking && isPaused() && togglePause()); act('pause', () => speaking && !isPaused() && togglePause());
+    act('previoustrack', () => seekVerse(-1)); act('nexttrack', () => seekVerse(1));
+    act('seekbackward', () => { if (mode === 'human') audio.currentTime = Math.max(0, audio.currentTime - 15); });
+    act('seekforward', () => { if (mode === 'human') audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
+  }
+  window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (speaking && mode === 'device') paintPlayer(); });
+
+  function voiceMenu(anchor) {
+    const human = narratorsFor(settings.translation);
+    const usingHuman = mode === 'human';
+    const again = () => { closeMenu(); if (speaking) speak(curV || 1); };
+    const items = [];
+    if (human.length) {
+      items.push(h('div.menu-title', 'Human narration'));
+      for (const n of human) items.push(h(`button.menu-item${usingHuman && narr?.id === n.id ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'human'); setSetting('narrator', n.id); again(); } },
+        h('b', { html: icon('volume') }), h('span', h('strong', n.name), h('small', n.tr === 'BSB' ? 'Recorded reading · public domain' : 'Recorded reading · streamed from openbible.com'))));
+    } else {
+      items.push(h('div.menu-title', 'Human narration'), h('button.menu-item', { onclick: () => { closeMenu(); const at = curV || 1; stopSpeaking(); setSetting('listenWith', 'human'); setSetting('translation', 'BSB'); if (settings.parallel === 'BSB') setSetting('parallel', ''); resumeAt = at; reload(); } },
+        h('b', 'BSB'), h('span', h('strong', 'Switch to the BSB to hear a narrator'), h('small', `Recorded readings exist for the BSB and KJV, not the ${settings.translation}`))));
+    }
+    const voices = deviceVoices().slice(0, 5);
+    if (voices.length) {
+      const cur = pickVoice(settings.voice);
+      items.push(h('div.menu-title', 'This device'));
+      for (const v of voices) items.push(h(`button.menu-item${!usingHuman && cur?.voiceURI === v.voiceURI ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'device'); setSetting('voice', v.voiceURI); again(); } },
+        h('b', v.lang.replace('_', '-').slice(0, 5)), h('span', h('strong', voiceLabel(v)), h('small', v.localService ? 'Works offline' : 'Needs a connection'))));
+    }
+    popMenu(anchor, items);
+  }
+  let resumeAt = 0;
 
   // ---------------------------------------------------------------- touch swipe between chapters
   let sx = 0, sy = 0, st = 0;
