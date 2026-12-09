@@ -37,6 +37,25 @@ const NAV = [
   { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
 ];
 
+// On a phone the dock carries the four places people actually go; Ask gets the centre stage,
+// lifted out of the bar as a glowing orb. Everything else lives one tap away in the More sheet.
+const DOCK = [
+  { key: 'home', label: 'Home', href: '#/', icon: 'home' },
+  { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
+  { key: 'ask', label: 'Ask', href: '#/ask', icon: 'sparkle', hero: true },
+  { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
+];
+const SHEET_ITEMS = [
+  { key: 'plans', label: 'Plans', href: '#/plans', icon: 'path' },
+  { key: 'cards', label: 'Cards', href: '#/cards', icon: 'seed' },
+  { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
+  { key: 'explore', label: 'Explore', href: '#/explore', icon: 'compass' },
+  { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
+  { key: 'search', label: 'Search', href: '#/search', icon: 'search' },
+  { key: 'settings', label: 'Settings', href: '#/settings', icon: 'settings' },
+  { key: 'theme', label: 'Theme', icon: 'moon' },
+];
+
 // ---------------------------------------------------------------- theme
 function resolvedTheme() {
   return settings.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : settings.theme;
@@ -46,8 +65,11 @@ function applyTheme() {
   const t = resolvedTheme();
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f6f0e2' : '#08090f');
+  const glyph = icon(t === 'light' ? 'moon' : 'sun');
   const btn = $('#theme-btn');
-  if (btn) btn.innerHTML = icon(t === 'light' ? 'moon' : 'sun');
+  if (btn) btn.innerHTML = glyph;
+  const tile = $('.sheet-tile[data-dock="theme"] .tile-ico');
+  if (tile) tile.innerHTML = glyph;
 }
 function toggleTheme(origin) {
   const next = resolvedTheme() === 'light' ? 'dark' : 'light';
@@ -79,18 +101,90 @@ function buildShell() {
       h('button.kbd-btn', { 'aria-label': 'Search and commands', onclick: () => openPalette(), html: `${icon('search')}<span>Search</span><kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd>` }),
       h('button.icon-btn#theme-btn', { 'aria-label': 'Switch theme', onclick: (e) => toggleTheme(e.currentTarget) }),
       h('a.icon-btn', { href: '#/settings', 'aria-label': 'Settings', html: icon('settings') })));
-  const tabbar = h('nav.tabbar', { 'aria-label': 'Sections' }, NAV.map((n) => h('a', { href: n.href, 'data-nav': n.key, html: `${icon(n.icon)}<span>${n.label}</span>` })));
+  const tabbar = h('nav.tabbar', { 'aria-label': 'Sections' },
+    h('i.tab-pill', { 'aria-hidden': 'true' }),
+    DOCK.map((n) => n.hero
+      ? h('a.hero-tab', { href: n.href, 'data-dock': n.key },
+          h('span.hero-orb', { html: icon(n.icon) }),
+          h('span.tab-lbl', n.label))
+      : h('a', { href: n.href, 'data-dock': n.key, html: `${icon(n.icon)}<span>${n.label}</span>` })),
+    h('button.tab-more', { 'data-dock': 'more', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: (e) => toggleSheet(e.currentTarget), html: `${icon('grid')}<span>More</span>` }));
   const bar = h('div.route-bar');
   app.prepend(h('div.status-shade', { 'aria-hidden': 'true' }), nav);
   app.append(tabbar, bar);
+  buildSheet();
   applyTheme(); applyAccent();
 }
 function setActiveNav(key) {
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === key));
   const pill = $('.nav-pill'); const on = $(`.nav-links [data-nav="${key}"]`);
+  if (pill) {
+    if (!on) pill.style.opacity = '0';
+    else { pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`; }
+  }
+  paintDock(key);
+}
+
+// ---------------------------------------------------------------- the dock and its More sheet
+// Which dock slot owns the current screen: the four named places, or “more” for everything else.
+function dockKeyOf(key) {
+  if (key === 'home') return /^\/plans\b/.test(parseHash().path) ? 'more' : 'home';
+  return key === 'read' || key === 'ask' || key === 'learn' ? key : 'more';
+}
+function paintDock(key) {
+  const dk = dockKeyOf(key);
+  $$('.tabbar [data-dock]').forEach((el) => el.classList.toggle('on', el.dataset.dock === dk));
+  $$('.sheet-tile[data-dock]').forEach((el) => el.classList.toggle('on', el.dataset.dock === dk));
+  const pill = $('.tab-pill'); const on = $(`.tabbar [data-dock="${dk}"]`);
   if (!pill) return;
-  if (!on) { pill.style.opacity = '0'; return; }
+  if (!on || dk === 'ask' || !on.offsetWidth) { pill.style.opacity = '0'; return; }   // the Ask orb is its own indicator
   pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+let sheet = null, sheetBackdrop = null, sheetLastFocus = null, sheetOrigin = null;
+const sheetOpen = () => document.body.classList.contains('sheet-open');
+function buildSheet() {
+  const grid = h('div.sheet-grid', SHEET_ITEMS.map((it, i) => h(it.href ? 'a' : 'button', {
+    class: 'sheet-tile', href: it.href || undefined, 'data-dock': it.key, style: { '--i': i },
+    onclick: () => { if (it.key === 'theme') toggleTheme(grid.children[i]); closeSheet(); },
+  }, h('span.tile-ico', { html: icon(it.icon) }), h('span.tile-lbl', it.label))));
+  sheet = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'More places', 'aria-hidden': 'true' },
+    h('div.sheet-grab', { 'aria-hidden': 'true' }, h('i')),
+    h('div.sheet-head', h('b.sheet-title', 'More'), h('button.icon-btn', { 'aria-label': 'Close', onclick: closeSheet, html: icon('x') })),
+    grid);
+  sheetBackdrop = h('div.sheet-backdrop', { 'aria-hidden': 'true', onclick: closeSheet });
+  document.body.append(sheetBackdrop, sheet);
+  // Drag the grabber down to dismiss, the way iOS sheets behave.
+  const grab = sheet.querySelector('.sheet-grab');
+  let dy = null;
+  grab.addEventListener('pointerdown', (e) => { dy = e.clientY; sheet.style.transition = 'none'; try { grab.setPointerCapture(e.pointerId); } catch { /* older browsers */ } });
+  grab.addEventListener('pointermove', (e) => { if (dy == null) return; sheet.style.transform = `translateY(${Math.max(0, e.clientY - dy)}px)`; });
+  const drop = (e) => {
+    if (dy == null) return;
+    const d = Math.max(0, (e.clientY ?? dy) - dy);
+    dy = null; sheet.style.transition = ''; sheet.style.transform = '';
+    if (d > 96) closeSheet();
+  };
+  grab.addEventListener('pointerup', drop);
+  grab.addEventListener('pointercancel', drop);
+}
+function toggleSheet(btn) { if (sheetOpen()) closeSheet(); else openSheet(btn); }
+function openSheet(btn) {
+  if (sheetOpen()) return;
+  sheetLastFocus = document.activeElement; sheetOrigin = btn || null;
+  sheetOrigin?.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('sheet-open');
+  sheet?.setAttribute('aria-hidden', 'false');
+  sheetBackdrop?.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => sheet?.querySelector('.sheet-tile')?.focus({ preventScroll: true }));
+}
+function closeSheet() {
+  if (!sheetOpen()) return;
+  document.body.classList.remove('sheet-open');
+  sheet?.setAttribute('aria-hidden', 'true');
+  sheetBackdrop?.setAttribute('aria-hidden', 'true');
+  sheetOrigin?.setAttribute('aria-expanded', 'false'); sheetOrigin = null;
+  if (sheetLastFocus?.isConnected) sheetLastFocus.focus({ preventScroll: true });
+  sheetLastFocus = null;
 }
 
 // ---------------------------------------------------------------- back
@@ -148,6 +242,7 @@ async function navigate() {
   try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
   if (!route) { history.replaceState(history.state, '', '#/'); return navigate(); }
+  closeSheet();                                                                        // leaving through a sheet tile puts the sheet away
   if (stale && current && current.route !== route) { location.reload(); return; }      // a new version is waiting: open the next screen on it
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
@@ -195,6 +290,7 @@ const titleOf = (inst) => (inst?.title ? `${inst.title} · ${CONFIG.name}` : `${
 addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+  if (sheetOpen() && e.key === 'Escape') { closeSheet(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey || modalOpen()) return;
   if (e.key === '/') { e.preventDefault(); openPalette(); }
   else current?.instance?.key?.(e);
