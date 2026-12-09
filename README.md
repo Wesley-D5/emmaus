@@ -47,6 +47,21 @@ node tools/ai-server.mjs          # serves the app on :4173 and proxies to LM St
 
 With LM Studio running and a chat model loaded (Qwen is the one it was tuned against), open <http://localhost:4173> and **Ask Emmaus** finds the model by itself. The bridge tries the usual LM Studio ports and the same-origin proxy before giving up; you can also name any OpenAI-compatible server in Settings → AI.
 
+## Read the whole Bible aloud, on your own machine
+
+Most translations already have free human narration that the Listen menu links to. Two of them (NRSV, NHEB) do not — so Emmaus grows its own: it synthesises the entire Bible locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an Apache-2.0 speech model, on your own computer. No API, no cloud, nothing leaves the machine.
+
+```bash
+uv venv tools/.venv-tts --python 3.12
+uv pip install --python tools/.venv-tts/bin/python kokoro-onnx numpy
+
+tools/.venv-tts/bin/python tools/tts_bible.py --list-voices   # 28 English voices
+tools/.venv-tts/bin/python tools/tts_bible.py NRSV --voice af_heart --jobs 1 --provider cpu
+tools/run-tts-overnight.sh        # NRSV then NHEB, overnight, resumable
+```
+
+Each chapter becomes a small M4A in `data/audio/<TR>/`, tracked by a resumable index; on an M4 Max a whole Bible takes about ten hours. The reader picks the generated audio up by itself (“This device · reads the …”), and it ships with the private PIN-gated copy — never with the public site, because the text is copyrighted. Audition voices in `data/audio/_samples/`.
+
 ## Changing things
 
 | To change | Edit |
