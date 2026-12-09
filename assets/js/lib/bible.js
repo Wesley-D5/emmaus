@@ -3,25 +3,50 @@ import CONFIG from '../../../config.js';
 import { BOOKS, parseRef, expandRef, gv, fromGv, spanRef, TOTAL_VERSES, verseCount } from './ref.js';
 import { settings } from './store.js';
 
+import { owned, isOwned, ownBook } from './own.js';
+
+// Three kinds of translation:
+//   bundled  – public-domain text shipped with Emmaus
+//   online   – read live from the publisher's API with the reader's own free key (ESV, NLT)
+//   own      – copyrighted text the reader adds from an e-book they own; stored on their device only
 export const TRANSLATIONS = [
   { id: 'BSB', name: 'Berean Standard Bible', note: 'Modern English · public domain' },
   { id: 'KJV', name: 'King James Version', note: '1611/1769 · public domain' },
   { id: 'ASV', name: 'American Standard Version', note: '1901 · public domain' },
   { id: 'YLT', name: 'Young’s Literal Translation', note: '1898 · very literal · public domain' },
   { id: 'NHEB', name: 'New Heart English Bible', note: 'Modern English · public domain' },
-  { id: 'ESV', name: 'English Standard Version', note: 'Live from Crossway · needs a free API key', online: true,
+  { id: 'ESV', name: 'English Standard Version', note: 'Add your copy, or read live with a free API key', online: true, own: true,
     notice: 'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.' },
-  { id: 'NLT', name: 'New Living Translation', note: 'Live from Tyndale · needs a free API key', online: true,
+  { id: 'NLT', name: 'New Living Translation', note: 'Add your copy, or read live with a free API key', online: true, own: true,
     notice: 'Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.' },
+  { id: 'NIV', name: 'New International Version', note: 'Add your own copy from a file', own: true,
+    notice: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.' },
+  { id: 'NASB', name: 'New American Standard Bible', note: 'Add your own copy from a file', own: true,
+    notice: 'Scripture quotations marked NASB are taken from the New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995, 2020 by The Lockman Foundation. Used by permission. All rights reserved.' },
+  { id: 'CSB', name: 'Christian Standard Bible', note: 'Add your own copy from a file', own: true,
+    notice: 'Scripture quotations marked CSB have been taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission. Christian Standard Bible® and CSB® are federally registered trademarks of Holman Bible Publishers.' },
+  { id: 'NRSV', name: 'New Revised Standard Version', note: 'Add your own copy from a file', own: true,
+    notice: 'Scripture quotations marked NRSV are from the New Revised Standard Version Bible, copyright © 1989 National Council of the Churches of Christ in the United States of America. Used by permission. All rights reserved worldwide.' },
 ];
+/** Keep the list in step with Bibles added on this device (including ones Emmaus has no entry for). */
+export function syncOwned() {
+  for (const [id, o] of Object.entries(owned())) {
+    if (!TRANSLATIONS.some((t) => t.id === id)) TRANSLATIONS.push({ id, name: o.name || id, note: 'Your own copy', own: true, custom: true });
+  }
+  for (let i = TRANSLATIONS.length - 1; i >= 0; i--) if (TRANSLATIONS[i].custom && !isOwned(TRANSLATIONS[i].id)) TRANSLATIONS.splice(i, 1);
+}
+syncOwned();
 export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS[0];
 export const onlineKey = (id) => (id === 'ESV' ? settings.esvKey || CONFIG.esvKey : id === 'NLT' ? settings.nltKey || CONFIG.nltKey : '') || '';
-/** Translations usable right now (online ones only when a key is present). */
-export const availableTranslations = () => TRANSLATIONS.filter((t) => !t.online || onlineKey(t.id));
+export { isOwned };
+/** Text is on this device (bundled, or added from the reader's own file). */
+export const isLocal = (id) => { const t = translation(id); return isOwned(t.id) || (!t.online && !t.own); };
+/** Translations usable right now. */
+export const availableTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id) || (t.online && onlineKey(t.id)));
 export const isAvailable = (id) => availableTranslations().some((t) => t.id === id);
-export const localTranslations = () => TRANSLATIONS.filter((t) => !t.online);
-/** A translation id that is safe to use for bundled-data features (search, previews). */
-export const localId = (id = settings.translation) => (translation(id).online ? 'BSB' : id);
+export const localTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id));
+/** A translation id that is safe to use for on-device features (search, previews). */
+export const localId = (id = settings.translation) => (isLocal(id) ? translation(id).id : 'BSB');
 
 const BASE = new URL('../../../data/', import.meta.url).href;
 export const DATA_BASE = BASE;
@@ -38,12 +63,15 @@ function json(path) {
 }
 
 // ---------------------------------------------------------------- text
-export const loadBook = (tr, b) => json(`text/${tr}/${BOOKS[b].id}.json`);
+export const loadBook = (tr, b) => (isOwned(tr) ? ownBook(tr, b) : json(`text/${tr}/${BOOKS[b].id}.json`));
 
 /** Verses of a chapter as an array of strings (index 0 = verse 1). */
 export async function getChapter(tr, b, c) {
   const t = translation(tr);
-  if (t.online) return onlineChapter(t.id, b, c);
+  if (!isLocal(t.id)) {
+    if (t.online && onlineKey(t.id)) return onlineChapter(t.id, b, c);
+    throw new Error(t.online ? `Add your own copy of the ${t.id}, or a free ${t.id} API key, in Settings.` : `Add your own copy of the ${t.id} in Settings to read it here.`);
+  }
   return (await loadBook(t.id, b))[c - 1] || [];
 }
 
@@ -175,6 +203,8 @@ export const loadXrefBook = (b) => json(`xref/${BOOKS[b].id}.json`);
 // ---------------------------------------------------------------- full-text search
 const corpus = new Map();
 /** Load a whole translation into memory (once) for searching. */
+/** Drop the in-memory search text for a translation (after its text was added, replaced or removed). */
+export const forgetCorpus = (tr) => corpus.delete(tr);
 export function loadCorpus(tr = localId()) {
   tr = localId(tr);
   if (!corpus.has(tr)) {

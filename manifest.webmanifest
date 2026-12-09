@@ -6,6 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
+  "id": "./",
+  "lang": "en",
   "background_color": "#08090f",
   "theme_color": "#08090f",
   "categories": ["education", "books", "lifestyle"],
@@ -16,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Read", "url": "./#/read" },
+    { "name": "Notes", "url": "./#/notes" },
     { "name": "Courses", "url": "./#/learn" },
     { "name": "Search", "url": "./#/search" }
   ]

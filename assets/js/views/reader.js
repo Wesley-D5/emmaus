@@ -2,12 +2,13 @@
 import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, bookIndex, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
-import { TRANSLATIONS, translation, availableTranslations, isAvailable, onlineKey, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
+import { addToNote } from '../lib/notebook.js';
+import { TRANSLATIONS, translation, availableTranslations, isAvailable, isOwned, onlineKey, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
 import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead } from '../lib/store.js';
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
-import { narratorsFor, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime } from '../lib/audio.js';
+import { narratorsFor, standIns, officialAudio, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime } from '../lib/audio.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
@@ -222,9 +223,10 @@ export default async function reader(ctx) {
       h('div.sel-colors', HL_COLORS.map((col) => h(`button.dot.dot-${col}`, { 'aria-label': `Highlight ${col}`, onclick: (e) => { gs.forEach((g) => setHighlight(g, col)); burstFrom(e.currentTarget, { count: 14, power: 0.45 }); } })),
         h('button.dot.dot-none', { 'aria-label': 'Remove highlight', html: icon('x'), onclick: () => gs.forEach((g) => setHighlight(g, null)) })),
       h('button.sel-btn', { title: 'Note', html: icon('pen'), onclick: () => { active = list[0]; tab = 'note'; openPanel(); renderPanel(); } }),
+      h('button.sel-btn', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
       h(`button.sel-btn${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
       h('button.sel-btn', { title: 'Copy', html: icon('copy'), onclick: () => copyText(selectionText(), 'Verse copied') }),
-      h('button.sel-btn', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
+      h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
       h('button.sel-btn', { title: 'Clear selection', html: icon('x'), onclick: () => { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); } }));
   }
@@ -359,17 +361,17 @@ export default async function reader(ctx) {
     const cur = parallel ? settings.parallel : settings.translation;
     const items = [];
     if (parallel) items.push(h(`button.menu-item${!cur ? '.on' : ''}`, { onclick: () => { closeMenu(); setSetting('parallel', ''); reload(); } }, h('b', '—'), h('span', h('strong', 'Single column'), h('small', 'Turn off side-by-side'))));
-    for (const t of TRANSLATIONS) {
-      const locked = t.online && !onlineKey(t.id);
+    for (const t of [...TRANSLATIONS].sort((x, y) => isAvailable(y.id) - isAvailable(x.id))) {
+      const locked = !isAvailable(t.id);
       if (parallel && t.id === settings.translation) continue;
       items.push(h(`button.menu-item${cur === t.id ? '.on' : ''}${locked ? '.locked' : ''}`, {
         onclick: () => {
           closeMenu();
-          if (locked) { location.hash = '#/settings'; return; }
+          if (locked) { location.hash = '#/settings?bibles'; return; }
           if (parallel) setSetting('parallel', t.id); else { setSetting('translation', t.id); if (settings.parallel === t.id) setSetting('parallel', ''); }
           if (parallel && interlinear) setInterlinear(false); else reload();
         },
-      }, h('b', t.id), h('span', h('strong', t.name), h('small', locked ? 'Add a free API key in Settings →' : t.note)), locked ? h('i', { html: icon('lock') }) : null));
+      }, h('b', t.id), h('span', h('strong', t.name), h('small', locked ? (t.online ? 'Add your copy or a free key in Settings →' : 'Add your own copy in Settings →') : isOwned(t.id) ? 'Your copy · saved on this device' : t.online ? 'Live from the publisher with your key' : t.note)), locked ? h('i', { html: icon('lock') }) : null));
     }
     popMenu(anchor, [h('div.menu-title', parallel ? 'Compare with' : 'Translation'), ...items]);
   }
@@ -393,7 +395,7 @@ export default async function reader(ctx) {
   // ---------------------------------------------------------------- listen
   const RATES = [0.85, 1, 1.15, 1.3, 1.5];
   const audio = new Audio(); audio.preload = 'auto';
-  let mode = null, narr = null, marks = null, curV = 0, pendingV = 0, autoNext = false, devPaused = false, seeking = false;
+  let mode = null, narr = null, subbing = false, toldSub = '', marks = null, curV = 0, pendingV = 0, autoNext = false, devPaused = false, seeking = false;
   const ppBtn = h('button.pl-pp', { 'aria-label': 'Pause', onclick: () => togglePause() });
   const plTitle = h('b'), plSub = h('small');
   const plSeek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Position' });
@@ -407,9 +409,17 @@ export default async function reader(ctx) {
   el.append(player);
 
   const isPaused = () => (mode === 'human' ? audio.paused : devPaused);
+  /** Recordings of the translation on screen that cover this book (and whose publisher's key, if one is needed, is here). */
+  const ownNarrators = () => narratorsFor(settings.translation, b).filter((n) => !n.needs || onlineKey(n.needs));
+  const standIn = () => { const list = standIns(); return list.find((x) => x.id === settings.narrator) || list[0]; };
   function listenPlan() {
-    const list = narratorsFor(settings.translation);
-    if (list.length && settings.listenWith !== 'device' && navigator.onLine !== false) return { mode: 'human', n: list.find((x) => x.id === settings.narrator) || list[0] };
+    if (settings.listenWith !== 'device' && navigator.onLine !== false) {
+      const own = ownNarrators();
+      const want = settings.translation === 'BSB' ? settings.narrator : settings.narratorBy?.[settings.translation];
+      const n = want === 'bsb' ? null : own.find((x) => x.id === want) || own.find((x) => x.kind === 'human') || own[0];
+      if (n) return { mode: 'human', n, sub: false };
+      return { mode: 'human', n: standIn(), sub: true };          // no recording of this translation (or the reader prefers it): a narrator reads the BSB
+    }
     return { mode: 'device' };
   }
   function paintPlayer() {
@@ -417,7 +427,7 @@ export default async function reader(ctx) {
     ppBtn.innerHTML = icon(isPaused() ? 'play' : 'pause'); ppBtn.setAttribute('aria-label', isPaused() ? 'Play' : 'Pause');
     plTitle.textContent = title();
     const voice = mode === 'device' ? pickVoice(settings.voice) : null;
-    plSub.textContent = mode === 'human' ? (narr.tr === 'BSB' ? `Read by ${narr.name}` : `${narr.name} · human reading`) : `${voice ? voiceLabel(voice) : 'Device voice'}${curV ? ` · verse ${curV} of ${verses.length}` : ''}`;
+    plSub.textContent = mode === 'human' ? (subbing ? `${narr.name} reads the BSB` : narr.kind === 'human' ? `Read by ${narr.name}` : narr.name) : `${voice ? voiceLabel(voice) : 'Device voice'}${curV ? ` · verse ${curV} of ${verses.length}` : ''}`;
     rateBtn.textContent = `${settings.speechRate || 1}×`;
     player.classList.toggle('no-seek', mode !== 'human');
   }
@@ -447,9 +457,13 @@ export default async function reader(ctx) {
   }
   function speak(fromV) {
     const plan = listenPlan();
-    if (plan.mode === 'device' && !window.speechSynthesis) { toast(navigator.onLine === false ? 'Listening needs a connection on this device' : 'Narration is available in the BSB and KJV', 'alert'); return; }
+    if (plan.mode === 'device' && !window.speechSynthesis) { toast(navigator.onLine === false ? 'Listening needs a connection on this device' : 'This device has no voice to read with', 'alert'); return; }
     if (speaking) { speakToken++; audio.pause(); window.speechSynthesis?.cancel(); }
-    speaking = true; mode = plan.mode; narr = plan.n || null; curV = 0; marks = null; devPaused = false;
+    speaking = true; mode = plan.mode; narr = plan.n || null; subbing = !!plan.sub; curV = 0; marks = null; devPaused = false;
+    if (subbing && toldSub !== settings.translation) {
+      toldSub = settings.translation;
+      toast(`No free ${settings.translation} recording can play here, so ${narr.name} reads the BSB. More choices: the speaker button.`, 'volume');
+    }
     el.classList.add('listening');
     const v = fromV ?? (selectedList()[0] || 1);
     if (mode === 'human') {
@@ -458,7 +472,7 @@ export default async function reader(ctx) {
       audio.src = audioUrl(narr, b, c); audio.playbackRate = settings.speechRate || 1;
       audio.play().catch((e) => { if (e?.name === 'NotAllowedError') paintPlayer(); });
       if ('mediaSession' in navigator) {
-        try { navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: narr.name, album: `Emmaus · ${translation(settings.translation).name}` }); } catch {}
+        try { navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: narr.name, album: `Emmaus · ${translation(subbing ? 'BSB' : settings.translation).name}` }); } catch {}
       }
     } else speakFrom(v);
     updateBar(); paintPlayer();
@@ -527,23 +541,47 @@ export default async function reader(ctx) {
   window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (speaking && mode === 'device') paintPlayer(); });
 
   function voiceMenu(anchor) {
-    const human = narratorsFor(settings.translation);
-    const usingHuman = mode === 'human';
+    const tr = settings.translation;
     const again = () => { closeMenu(); if (speaking) speak(curV || 1); };
+    const choose = (n) => {
+      setSetting('listenWith', 'human');
+      if (n.tr === 'BSB') { setSetting('narrator', n.id); if (tr !== 'BSB') setSetting('narratorBy', { ...settings.narratorBy, [tr]: 'bsb' }); }
+      else setSetting('narratorBy', { ...settings.narratorBy, [tr]: n.id });
+      again();
+    };
+    const row = (n, on, name, note) => h(`button.menu-item${on ? '.on' : ''}`, { onclick: () => choose(n) }, h('b', { html: icon('volume') }), h('span', h('strong', name), h('small', note)));
     const items = [];
-    if (human.length) {
-      items.push(h('div.menu-title', 'Human narration'));
-      for (const n of human) items.push(h(`button.menu-item${usingHuman && narr?.id === n.id ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'human'); setSetting('narrator', n.id); again(); } },
-        h('b', { html: icon('volume') }), h('span', h('strong', n.name), h('small', n.tr === 'BSB' ? 'Recorded reading · public domain' : 'Recorded reading · streamed from openbible.com'))));
-    } else {
-      items.push(h('div.menu-title', 'Human narration'), h('button.menu-item', { onclick: () => { closeMenu(); const at = curV || 1; stopSpeaking(); setSetting('listenWith', 'human'); setSetting('translation', 'BSB'); if (settings.parallel === 'BSB') setSetting('parallel', ''); resumeAt = at; reload(); } },
-        h('b', 'BSB'), h('span', h('strong', 'Switch to the BSB to hear a narrator'), h('small', `Recorded readings exist for the BSB and KJV, not the ${settings.translation}`))));
+    const own = ownNarrators();
+    const people = own.filter((n) => n.kind === 'human'), others = own.filter((n) => n.kind !== 'human');
+    const playing = (n, sub) => mode === 'human' && narr?.id === n.id && subbing === sub;
+    if (people.length) {
+      items.push(h('div.menu-title', tr === 'BSB' ? 'Human narration' : `Human narration · ${tr}`));
+      for (const n of people) items.push(row(n, playing(n, false), n.name, n.note));
     }
-    const voices = deviceVoices().slice(0, 5);
+    if (others.length) {
+      items.push(h('div.menu-title', `Recording · ${tr}`));
+      for (const n of others) items.push(row(n, playing(n, false), n.name, n.note));
+    }
+    if (tr !== 'BSB') {
+      // a narrator reading the BSB while you follow in your own translation
+      items.push(h('div.menu-title', people.length ? 'Or a narrator reading the BSB' : 'Human narration · reads the BSB'));
+      if (!own.length) {
+        const locked = narratorsFor(tr, b).find((n) => n.needs && !onlineKey(n.needs));
+        items.push(h('p.menu-note', locked ? `${locked.name}’s ${tr} recording plays here once you add your free ${tr} key in Settings.` : `No free recording of the ${tr} may be played inside another app, so a narrator reads the Berean Standard Bible while you follow along. The wording will differ a little.`));
+      }
+      for (const n of standIns().slice(0, people.length ? 1 : 3)) items.push(row(n, playing(n, true), n.name, 'Recorded reading of the BSB · public domain'));
+    }
+    const links = officialAudio(tr, b, c);
+    if (links.length) {
+      items.push(h('div.menu-title', `Hear the ${tr} itself`));
+      for (const l of links) items.push(h('a.menu-item', { href: l.href, target: '_blank', rel: 'noopener', onclick: () => { closeMenu(); if (speaking && !isPaused()) togglePause(); } },
+        h('b', { html: icon('external') }), h('span', h('strong', `${l.site}${l.by ? ` · ${l.by}` : ''}`), h('small', `Free on the publisher’s player · opens ${title()}`))));
+    }
+    const voices = deviceVoices().slice(0, 4);
     if (voices.length) {
       const cur = pickVoice(settings.voice);
-      items.push(h('div.menu-title', 'This device'));
-      for (const v of voices) items.push(h(`button.menu-item${!usingHuman && cur?.voiceURI === v.voiceURI ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'device'); setSetting('voice', v.voiceURI); again(); } },
+      items.push(h('div.menu-title', `This device · reads the ${tr}`));
+      for (const v of voices) items.push(h(`button.menu-item${mode === 'device' && cur?.voiceURI === v.voiceURI ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'device'); setSetting('voice', v.voiceURI); again(); } },
         h('b', v.lang.replace('_', '-').slice(0, 5)), h('span', h('strong', voiceLabel(v)), h('small', v.localService ? 'Works offline' : 'Needs a connection'))));
     }
     popMenu(anchor, items);

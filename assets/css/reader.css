@@ -3,7 +3,7 @@
 .reader { --panel-w: 400px; padding-bottom: 80px; }
 .reader-bar { position: sticky; z-index: 40; top: calc(var(--nav-h) + 14px); display: flex; align-items: center; gap: 4px; width: min(1180px, 100% - 24px); margin: 0 auto 8px; padding: 6px; border-radius: 18px;
   background: var(--glass); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border: 1px solid var(--line); box-shadow: var(--shadow); transition: top .5s var(--ease-out); }
-.nav-hidden .reader-bar { top: 10px; }
+.nav-hidden .reader-bar { top: calc(10px + var(--safe-t)); }
 .tool-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 11px; border-radius: 12px; font-size: 13.5px; font-weight: 560; color: var(--text-2); white-space: nowrap; transition: background .2s, color .2s, transform .4s var(--ease-spring); }
 .tool-btn svg { width: 17px; height: 17px; flex: none; }
 .tool-btn:hover { background: var(--line); color: var(--text); }
@@ -105,8 +105,9 @@
   @keyframes panel-in { from { opacity: 0; transform: translateX(30px); } }
 }
 @media (max-width: 1099px) {
-  .study { display: flex; flex-direction: column; position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; height: min(74dvh, 640px); background: var(--surface); border: 1px solid var(--line-2); border-bottom: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -30px 80px -20px rgba(0,0,0,.7); transform: translateY(105%); transition: transform .6s var(--ease-out); padding-bottom: env(safe-area-inset-bottom); }
-  .reader.sheet-up .study { transform: none; }
+  .study { display: flex; flex-direction: column; position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; height: min(74dvh, 640px); background: var(--surface); border: 1px solid var(--line-2); border-bottom: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -30px 80px -20px rgba(0,0,0,.7); transform: translateY(105%); visibility: hidden; transition: transform .6s var(--ease-out), visibility 0s .6s; padding-bottom: env(safe-area-inset-bottom); }
+  /* hidden for real once it has slid away: Safari's floating toolbar lets the page show through beneath it */
+  .reader.sheet-up .study { transform: none; visibility: visible; transition: transform .6s var(--ease-out), visibility 0s; }
   .study-grab { display: block; flex: none; height: 22px; cursor: pointer; }
   .study-grab::after { content: ''; display: block; width: 44px; height: 5px; border-radius: 99px; background: var(--line-2); margin: 9px auto 0; }
 }
@@ -175,11 +176,14 @@
 .sel-btn.on { color: var(--c-coral); }
 .sel-study { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); padding: 0 13px; }
 @media (min-width: 1100px) { .reader.panel-open .sel-study { display: none; } .reader.panel-open .sel-bar { left: calc(50% - var(--panel-w) / 2); } }
-@media (max-width: 860px) { .sel-bar { bottom: 84px; padding-left: 10px; gap: 1px; } .sel-label { display: none; } .sel-colors { border-left: 0; padding-left: 2px; gap: 4px; } .sel-btn { min-width: 32px; padding: 0 6px; } .sel-study span { display: none; } }
+@media (max-width: 480px) { .sel-link { display: none; } .sel-bar .dot { width: 21px; height: 21px; } .sel-bar .sel-colors { gap: 3px; padding-right: 5px; } }
+@media (max-width: 860px) { .sel-bar { bottom: calc(76px + var(--tab-b)); padding-left: 10px; gap: 1px; max-width: calc(100vw - 12px); } .sel-label { display: none; } .sel-colors { border-left: 0; padding-left: 2px; gap: 4px; } .sel-btn { min-width: 32px; padding: 0 6px; } .sel-study span { display: none; } }
 
 /* menus */
-.menu { position: absolute; z-index: 80; min-width: 280px; max-width: calc(100vw - 20px); padding: 8px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: 100% 0; transition: opacity .2s, transform .4s var(--ease-spring); }
+.menu { position: absolute; z-index: 80; min-width: 280px; max-width: calc(100vw - 20px); max-height: min(74vh, 640px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: 100% 0; transition: opacity .2s, transform .4s var(--ease-spring); }
 .menu.in { opacity: 1; transform: none; }
+.menu-note { margin: 0; padding: 2px 10px 8px; max-width: 330px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+a.menu-item { color: inherit; text-decoration: none; }
 .menu-title { padding: 8px 10px 6px; font-size: 11px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
 .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 12px; text-align: left; transition: background .15s; }
 .menu-item:hover { background: var(--line); }
@@ -295,7 +299,7 @@ body.nav-hidden:has(.reader) .nav { transform: translate(-50%, -140%); opacity: 
 .reader.listening .reader-main { padding-bottom: 130px; }
 @media (min-width: 1100px) { .reader.panel-open .player { left: calc(50% - var(--panel-w) / 2); } }
 @media (max-width: 860px) {
-  .player { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 68px); border-radius: 20px; }
-  .reader.listening .sel-bar { bottom: 200px; }
-  .reader.listening .reader-main { padding-bottom: 190px; }
+  .player { bottom: calc(var(--tab-b) + 68px); border-radius: 20px; }
+  .reader.listening .sel-bar { bottom: calc(192px + var(--tab-b)); }
+  .reader.listening .reader-main { padding-bottom: calc(182px + var(--tab-b)); }
 }

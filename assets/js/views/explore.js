@@ -99,7 +99,7 @@ export default async function view(ctx) {
   }
   function syncUrl() {
     const hash = `#/explore${sel ? `/${BOOKS[sel.b].id}${sel.c != null ? `/${sel.c}` : ''}` : ''}`;
-    if (location.hash !== hash) history.replaceState(null, '', hash);
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
   }
   function renderCrumbs() {
     const parts = [h(`button${sel ? '' : '.on'}`, { type: 'button', onclick: () => { atlas.select(null); atlas.reset(); } }, h('span.lg', 'Whole '), 'Bible')];

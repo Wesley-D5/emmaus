@@ -26,10 +26,10 @@ export async function copyText(text, message = 'Copied') {
 
 // ---------------------------------------------------------------- modal
 let openModals = 0;
-export function openModal(build, { wide = false, label = 'Dialog', onClose = null } = {}) {
+export function openModal(build, { wide = false, label = 'Dialog', onClose = null, focus = true } = {}) {
   const prev = document.activeElement;
   const scrim = h('div.scrim');
-  const modal = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': label });
+  const modal = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' });
   let closed = false;
   const close = () => {
     if (closed) return; closed = true; openModals--; onClose?.();
@@ -44,7 +44,7 @@ export function openModal(build, { wide = false, label = 'Dialog', onClose = nul
   build(modal, close);
   document.body.append(scrim, modal);
   openModals++;
-  requestAnimationFrame(() => { scrim.classList.add('in'); modal.classList.add('in'); (modal.querySelector('input,textarea,button') || modal).focus?.({ preventScroll: true }); });
+  requestAnimationFrame(() => { scrim.classList.add('in'); modal.classList.add('in'); ((focus && modal.querySelector('input,textarea,button')) || modal).focus?.({ preventScroll: true }); });
   return { close, modal };
 }
 export const modalOpen = () => openModals > 0;
@@ -195,7 +195,8 @@ const NAV = [
   { title: 'Explore — cross-reference map', href: '#/explore', icon: 'compass' },
   { title: 'Search', href: '#/search', icon: 'search' },
   { title: 'Reading plans', href: '#/plans', icon: 'calendar' },
-  { title: 'My notes & highlights', href: '#/notes', icon: 'pen' },
+  { title: 'My notes', href: '#/notes', icon: 'note' },
+  { title: 'Highlights', href: '#/notes?tab=highlights', icon: 'marker' },
   { title: 'Settings', href: '#/settings', icon: 'settings' },
   { title: 'About & credits', href: '#/about', icon: 'info' },
 ];

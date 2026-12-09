@@ -3,7 +3,9 @@ import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import CONFIG from '../../../config.js';
 import { settings, setSetting, exportData, importData, wipe, state } from '../lib/store.js';
-import { TRANSLATIONS, availableTranslations, getChapter, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
+import { TRANSLATIONS, availableTranslations, getChapter, syncOwned, forgetCorpus, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
+import { owned, saveOwn, removeOwn, ownAll } from '../lib/own.js';
+import { fmt } from '../lib/dom.js';
 import { toast } from '../lib/ui.js';
 
 const row = (title, sub, control) => h('div.set-row', h('div', h('b', title), sub ? h('small', sub) : null), control);
@@ -36,6 +38,62 @@ function appearance() {
     row('Reduce motion', 'Turns off animation everywhere. Your system setting is respected automatically.', toggle('reduceMotion', 'Reduce motion')));
 }
 
+/** Bibles added from the reader's own e-book files. Read and stored on this device only. */
+function ownBibles(refresh, note = '') {
+  const bar = h('i');
+  const line = h('div.progress-line', { hidden: true }, bar);
+  const status = h('small', { style: { display: 'block', marginTop: '8px' } }, note);
+  const file = h('input', { type: 'file', multiple: true, hidden: true });
+  let busy = false;
+  file.addEventListener('change', async () => {
+    const files = [...(file.files || [])];
+    file.value = '';
+    if (!files.length || busy) return;
+    busy = true; line.hidden = false;
+    const { importBible } = await import('../lib/import.js');
+    const added = [];
+    for (const f of files) {
+      bar.style.width = '2%'; status.textContent = `Reading ${f.name}…`;
+      try {
+        const bible = await importBible(f, (p) => { bar.style.width = `${Math.max(2, p * 92)}%`; });
+        status.textContent = `Saving the ${bible.id} on this device…`;
+        await saveOwn(bible, f.name);
+        forgetCorpus(bible.id);
+        bar.style.width = '100%';
+        added.push(`${bible.id} (${fmt(bible.verses)} verses${bible.missing.length > 12 ? `, ${bible.missing.length} chapters look incomplete` : ''})`);
+      } catch (e) { added.push(`${f.name}: ${e.message || 'could not be read'}`); }
+    }
+    busy = false;
+    syncOwned();
+    toast(added.length === 1 ? `Added ${added[0]}` : 'Finished adding Bibles');
+    refresh(`Added: ${added.join(' · ')}`);
+  });
+  const sendCopy = async (id, btn) => {
+    btn.disabled = true;
+    try {
+      const { makePack } = await import('../lib/import.js');
+      const blob = await makePack({ id, name: owned()[id].name, books: await ownAll(id) });
+      const name = `${id}.emmausbible`;
+      const shareFile = new File([blob], name, { type: 'application/octet-stream' });
+      if (navigator.canShare?.({ files: [shareFile] })) { try { await navigator.share({ files: [shareFile], title: `${id} for Emmaus` }); btn.disabled = false; return; } catch (e) { if (e?.name === 'AbortError') { btn.disabled = false; return; } } }
+      const a = h('a', { href: URL.createObjectURL(blob), download: name });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Copy saved — open it in Emmaus on your other device');
+    } catch (e) { toast(e.message || 'Could not make a copy', 'alert'); }
+    btn.disabled = false;
+  };
+  const list = Object.entries(owned()).sort((a, z) => a[0].localeCompare(z[0])).map(([id, o]) => row(`${id} — ${o.name}`, `${fmt(o.verses || 0)} verses · on this device · works offline`,
+    h('div.row', h('button.btn.btn-soft.btn-sm', { title: 'Make a small file you can open in Emmaus on another device', onclick: (e) => sendCopy(id, e.currentTarget), html: `${icon('share')}<span>Copy to another device</span>` }),
+      h('button.btn.btn-ghost.btn-sm', { 'aria-label': `Remove the ${id}`, onclick: async () => { if (!confirm(`Remove your copy of the ${id} from this device?`)) return; await removeOwn(id); forgetCorpus(id); syncOwned(); if (settings.translation === id) setSetting('translation', 'BSB'); if (settings.parallel === id) setSetting('parallel', ''); refresh(`Removed the ${id}.`); }, html: `${icon('trash')}<span>Remove</span>` }))));
+  return h('section.card.set-card#bibles', { 'data-reveal': '' }, h('h2', 'Your Bibles'),
+    h('p', 'Add a Bible you own as an e-book — NIV, ESV, NASB, CSB, NLT, NRSV and others — and read it here with search, notes and offline access. Emmaus opens the file on this device and keeps the text here. Nothing is uploaded, and it never becomes part of the Emmaus website.'),
+    ...list,
+    row('Add a Bible', 'EPUB or Kindle (.mobi) files without copy protection, or a copy made on another device.',
+      h('button.btn.btn-gold.btn-sm', { onclick: () => file.click(), html: `${icon('plus')}<span>Choose file</span>` })),
+    line, status, file,
+    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'On an iPhone: send the file to the phone (AirDrop or iCloud Drive), then choose it here from Files. Quicker still, add it on your laptop, tap “Copy to another device”, and open that small file here on the phone.'));
+}
+
 function licensed() {
   const field = (id, key, where, url) => {
     const input = h('input', { type: 'text', value: settings[key] || '', placeholder: CONFIG[key] ? 'A site-wide key is already set' : 'Paste your key', autocomplete: 'off', spellcheck: 'false', 'aria-label': `${id} API key` });
@@ -51,11 +109,11 @@ function licensed() {
     return row(`${id} key`, null, h('div', { style: { flex: '1 1 320px' } }, h('div.row', h('label.field', input), test),
       h('small', { style: { display: 'block', marginTop: '6px' } }, 'Free for personal use from ', h('a', { href: url, target: '_blank', rel: 'noopener', style: { color: 'var(--gold)' } }, where), '.'), status));
   };
-  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'ESV and NLT'),
-    h('p', 'These two translations are under copyright, so their text cannot be bundled with the app. Emmaus can show them live from their publishers once you add a key. Keys stay on this device and are never included in backups.'),
+  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'ESV and NLT online'),
+    h('p', 'If you have not added your own copy above, Emmaus can show these two live from their publishers once you add a free key. Keys stay on this device and are never included in backups.'),
     field('ESV', 'esvKey', 'api.esv.org', 'https://api.esv.org/'),
     field('NLT', 'nltKey', 'api.nlt.to', 'https://api.nlt.to/'),
-    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'ESV and NLT need a connection each time, and are available in the reader and compare panel. Search, word study and courses use the bundled translations.'));
+    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'With a key, ESV and NLT need a connection each time and appear in the reader and compare panel only. A copy you add yourself also works offline and in search.'));
 }
 
 function offline() {
@@ -92,15 +150,30 @@ function offline() {
   };
   usage();
   const live = !!navigator.serviceWorker?.controller;
+  // Installed on a home screen there is no reload button, so offer one that also fetches the newest version.
+  const update = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; status.textContent = 'Checking for a newer version…';
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) {
+        await reg.update();
+        const sw = reg.installing || reg.waiting;
+        if (sw) await new Promise((res) => { const t = setTimeout(res, 12000); sw.addEventListener('statechange', () => { if (sw.state === 'activated' || sw.state === 'redundant') { clearTimeout(t); res(); } }); });
+      }
+    } catch { /* offline: just reload what is saved */ }
+    location.reload();
+  };
   return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Offline'),
     h('p', live ? 'Offline mode is on. The app itself is already saved; anything you open is kept for next time.' : 'Once you open Emmaus from its web address, the app saves itself and everything you open is kept for next time.'),
     supported ? row('Study pack', 'Berean Standard Bible, Hebrew and Greek, lexicon and cross-references. About 42 MB.',
       h('button.btn.btn-soft.btn-sm', { onclick: () => grab((p) => p.core, 'Study pack'), html: `${icon('download')}<span>Download</span>` })) : null,
     supported ? row('Other translations', 'KJV, ASV, YLT and NHEB. About 16 MB.',
       h('button.btn.btn-soft.btn-sm', { onclick: () => grab((p) => Object.values(p.translations).flat(), 'Translations'), html: `${icon('download')}<span>Download</span>` })) : null,
+    row('Update', 'Get the newest version of Emmaus and reload. Your notes and Bibles are kept.',
+      h('button.btn.btn-soft.btn-sm', { onclick: update, html: `${icon('refresh')}<span>Check for updates</span>` })),
     supported ? null : h('p.muted', 'This browser does not support offline storage.'),
     line, status, h('div', { style: { marginTop: '10px' } }, use),
-    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'Tip: on a phone, use “Add to Home Screen” in your browser’s share menu to install Emmaus like an app.'));
+    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'On an iPhone: open Emmaus in Safari, tap Share, then “Add to Home Screen”. It then opens full screen like an app, and what you save on the phone is kept there.'));
 }
 
 function data() {
@@ -114,7 +187,7 @@ function data() {
     const a = h('a', { href: URL.createObjectURL(new Blob([exportData()], { type: 'application/json' })), download: `emmaus-backup-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup saved');
   };
-  const n = Object.keys(state.notes).length + Object.keys(state.highlights).length + Object.keys(state.bookmarks).length;
+  const n = Object.keys(state.docs).length + Object.keys(state.notes).length + Object.keys(state.highlights).length + Object.keys(state.bookmarks).length;
   return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Your data'),
     h('p', 'There are no accounts and nothing is sent anywhere. Notes, highlights, reading history and course progress live only in this browser.'),
     row('Back up', `${n} notes, highlights and bookmarks, plus your progress.`, h('button.btn.btn-soft.btn-sm', { onclick: download, html: `${icon('download')}<span>Save a backup file</span>` })),
@@ -131,7 +204,8 @@ function about() {
     h('div.credit', h('b', 'Bible text. '), 'Berean Standard Bible, King James Version, American Standard Version, Young’s Literal Translation and New Heart English Bible are in the public domain. Text files come from the ', link('https://github.com/scrollmapper/bible_databases', 'scrollmapper Bible databases'), '.'),
     h('div.credit', h('b', 'Hebrew, Greek and lexicons. '), 'Tagged Hebrew Old Testament (TAHOT), tagged Greek New Testament (TAGNT) and the brief lexicons (TBESH, TBESG) are from ', link('https://github.com/STEPBible/STEPBible-Data', 'STEPBible Data'), ', created by Tyndale House, Cambridge (', link('https://www.stepbible.org', 'STEPBible.org'), '), licensed ', link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '. The data has been reformatted for this app.'),
     h('div.credit', h('b', 'Cross-references. '), 'From ', link('https://www.openbible.info/labs/cross-references/', 'OpenBible.info'), ', licensed CC BY. Emmaus keeps the most-agreed references for each verse.'),
-    ...TRANSLATIONS.filter((t) => t.notice).map((t) => h('div.credit', h('b', `${t.id}. `), t.notice, ' Shown only when you add your own API key.')),
+    ...TRANSLATIONS.filter((t) => t.notice).map((t) => h('div.credit', h('b', `${t.id}. `), t.notice, ' Not included with Emmaus: shown only from a copy or key you add yourself.')),
+    h('div.credit', h('b', 'Narration. '), 'The Berean Standard Bible is read by Bob Souer, Barry Hays and Jordan Gilbert; their recordings are dedicated to the public domain and streamed from ', link('https://openbible.com/audio/', 'openbible.com'), '. Parts of the King James, American Standard and Young’s Literal versions are read by ', link('https://librivox.org', 'LibriVox'), ' volunteers; those recordings are in the public domain and streamed from the ', link('https://archive.org', 'Internet Archive'), '. The ESV is read by David Cochran Heath and streamed from Crossway’s esv.org only for readers who have added their own ESV key. Recordings of the NIV, NLT, CSB and NASB belong to their publishers, so Emmaus links to the publishers’ own free players instead of playing them.'),
     h('div.credit', h('b', 'Typefaces. '), 'Fraunces, Literata, Inter and Noto Serif Hebrew, each under the SIL Open Font License.'),
     h('div.credit', h('b', 'Courses and introductions. '), 'Written for Emmaus. They draw on widely shared scholarship about how biblical literature works, and they will contain mistakes: test everything against the text itself.'),
     h('div.credit', h('b', 'Independence. '), 'Emmaus is an independent project. It is not affiliated with, endorsed by, or derived from the materials of BibleProject, Logos Bible Software (Faithlife), Crossway or Tyndale House Publishers.'),
@@ -140,8 +214,13 @@ function about() {
 
 export default async function view(ctx) {
   const isAbout = ctx.params[0] === 'about';
+  const body = h('div.settings');
+  const render = (note) => {
+    body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [appearance(), ownBibles(render, note), licensed(), offline(), data(), about()]));
+    if (note != null) body.querySelectorAll('[data-reveal]').forEach((n) => n.removeAttribute('data-reveal'));    // a redraw in place: nothing to animate in
+  };
+  render();
   const el = h('div.wrap-narrow',
-    h('header.page-head', h('div.kicker', isAbout ? 'About' : 'Settings'), h('h1', isAbout ? 'What this is, and who to thank.' : 'Make it yours.')),
-    h('div.settings', ...(isAbout ? [about(), offline(), data()] : [appearance(), licensed(), offline(), data(), about()])));
-  return { el, title: isAbout ? 'About' : 'Settings' };
+    h('header.page-head', h('div.kicker', isAbout ? 'About' : 'Settings'), h('h1', isAbout ? 'What this is, and who to thank.' : 'Make it yours.')), body);
+  return { el, title: isAbout ? 'About' : 'Settings', mounted() { if (ctx.query?.has('bibles')) setTimeout(() => body.querySelector('#bibles')?.scrollIntoView({ block: 'center' }), 60); } };
 }

@@ -15,6 +15,8 @@ const DEFAULTS = {
     listenWith: 'human',      // human | device
     narrator: 'souer',        // recorded reader (see lib/audio.js)
     voice: '',                // device voice URI, '' = best available
+    narratorBy: {},           // chosen recording per translation (other than the BSB): { KJV: 'lv-kjv' }
+    own: {},                  // Bibles added from the reader's own files: id -> { name, verses, t, file }
     esvKey: '',
     nltKey: '',
     canonOrder: 'english',    // english | tanak
@@ -26,6 +28,7 @@ const DEFAULTS = {
   history: [],                // [{ b, c, t }]
   courses: {},                // courseId -> { done: {lessonId: t}, quiz: {lessonId: [score,total]}, last: lessonId }
   reflections: {},            // key -> text
+  docs: {},                   // notebook pages: id -> { title, body, verses: [{ g, n, text? }], t, created }
   plans: {},                  // planId -> { start, done: {dayIndex: t} }
   streak: { last: '', n: 0 },
 };
@@ -133,6 +136,41 @@ export function setReflection(key, text) {
   save();
 }
 
+// ---- notebook: your own notes, each with any verses you attach -----------------
+const newDocId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+export const docList = () => Object.entries(state.docs).map(([id, d]) => ({ id, ...d })).sort((a, z) => (z.t || 0) - (a.t || 0));
+export function createDoc(title = '', verses = []) {
+  const id = newDocId(), now = Date.now();
+  state.docs[id] = { title: title.trim(), body: '', verses: [...new Set(verses)], t: now, created: now };
+  save(); emit('docs');
+  return id;
+}
+/** silent: skip the change event (used while typing, so the editor is not redrawn under the cursor). */
+export function updateDoc(id, patch, silent = false) {
+  const d = state.docs[id];
+  if (!d) return;
+  Object.assign(d, patch, { t: Date.now() });
+  save();
+  if (!silent) emit('docs', id);
+}
+export function deleteDoc(id) { delete state.docs[id]; save(); emit('docs'); }
+/** Attach verses (global verse numbers) to a note. Returns how many were new. */
+export function addToDoc(id, gs) {
+  const d = state.docs[id];
+  if (!d) return 0;
+  let n = 0;
+  for (const g of gs) if (!d.verses.includes(g)) { d.verses.push(g); n++; }
+  d.t = Date.now(); save(); emit('docs', id);
+  return n;
+}
+export function removeFromDoc(id, gs) {
+  const d = state.docs[id];
+  if (!d) return;
+  const drop = new Set(gs);
+  d.verses = d.verses.filter((g) => !drop.has(g));
+  d.t = Date.now(); save(); emit('docs', id);
+}
+
 // ---- plans ------------------------------------------------------------------
 export function planState(id) { return state.plans[id] || null; }
 export function startPlan(id) { state.plans[id] = { start: today(), done: {} }; save(); emit('plans'); }
@@ -157,11 +195,11 @@ export function importData(json) {
     if (k === 'settings' || data[k] == null) continue;
     state[k] = Array.isArray(DEFAULTS[k]) ? data[k] : { ...state[k], ...data[k] };
   }
-  save(); emit('marks'); emit('courses'); emit('read'); emit('plans');
+  save(); emit('marks'); emit('courses'); emit('read'); emit('plans'); emit('docs');
 }
 export function wipe() {
   const fresh = structuredClone(DEFAULTS);
   fresh.settings = settings;                       // keep the same settings object (and its values)
   Object.assign(state, fresh);
-  save(); emit('marks'); emit('courses'); emit('read'); emit('plans');
+  save(); emit('marks'); emit('courses'); emit('read'); emit('plans'); emit('docs');
 }

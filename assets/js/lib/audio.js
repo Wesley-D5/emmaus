@@ -1,19 +1,63 @@
-// Listening. Human narration is streamed chapter by chapter from the Berean Bible's free
-// recordings (openbible.com); nothing is bundled. Where no recording matches the
-// translation on screen, or the device is offline, the best voice on the device is used.
+// Listening. Nothing is bundled: every recording is streamed, chapter by chapter, from where its
+// owner publishes it.
+//   BSB   – the Berean Bible's own narrators (openbible.com, CC0)
+//   KJV / ASV / YLT – LibriVox volunteer readings (archive.org, public domain) for the books that have one
+//   ESV   – Crossway's "Hear the Word" recording, streamed from esv.org's audio host
+// Other translations have no free recording that may be played inside another app. For those a
+// narrator reads the BSB while you follow along, and the menu links to the publisher's own free player.
+// Offline, or when the reader prefers it, the best voice on the device reads the text on screen.
+import { BOOKS } from './books.js';
+import { LIBRIVOX } from './audio-lv.js';
 
 const HOST = 'https://openbible.com/audio/';
 const CODES = ['Gen', 'Exo', 'Lev', 'Num', 'Deu', 'Jos', 'Jdg', 'Rut', '1Sa', '2Sa', '1Ki', '2Ki', '1Ch', '2Ch', 'Ezr', 'Neh', 'Est', 'Job', 'Psa', 'Pro', 'Ecc', 'Sng', 'Isa', 'Jer', 'Lam', 'Ezk', 'Dan', 'Hos', 'Jol', 'Amo', 'Oba', 'Jon', 'Mic', 'Nam', 'Hab', 'Zep', 'Hag', 'Zec', 'Mal',
   'Mat', 'Mrk', 'Luk', 'Jhn', 'Act', 'Rom', '1Co', '2Co', 'Gal', 'Eph', 'Php', 'Col', '1Th', '2Th', '1Ti', '2Ti', 'Tts', 'Phm', 'Heb', 'Jas', '1Pe', '2Pe', '1Jn', '2Jn', '3Jn', 'Jud', 'Rev'];
+const openbible = (dir, pre, suf) => (b, c) => `${HOST}${dir}/${pre}_${String(b + 1).padStart(2, '0')}_${CODES[b]}_${String(c).padStart(3, '0')}${suf}.mp3`;
+const librivox = (tr) => (b, c) => {
+  const [item, files] = LIBRIVOX[tr][b];
+  const file = Array.isArray(files) ? files[c - 1] : files.replace(/\{(\d)\}/, (_, w) => String(c).padStart(+w, '0'));
+  return `https://archive.org/download/${item}/${file}`;
+};
+// esv.org names a chapter "John+3"; a one-chapter book is just its name ("Jude").
+const esv = (b, c) => `https://audio.esv.org/hw/mq/${BOOKS[b].name.replace(/ /g, '+')}${BOOKS[b].v.length === 1 ? '' : `+${c}`}.mp3`;
 
+/**
+ * kind 'human' = a known person reading. kind 'other' = a recording whose maker does not say.
+ * has(b)       = the recording covers that book (omitted: all of them).
+ * needs        = the reader must have added their own key for that publisher.
+ */
 export const NARRATORS = [
-  { id: 'souer', name: 'Bob Souer', tr: 'BSB', dir: 'souer', pre: 'BSB', suf: '' },
-  { id: 'hays', name: 'Barry Hays', tr: 'BSB', dir: 'hays', pre: 'BSB', suf: '_H' },
-  { id: 'gilbert', name: 'Jordan Gilbert', tr: 'BSB', dir: 'gilbert', pre: 'BSB', suf: '_G' },
-  { id: 'kjv', name: 'King James recording', tr: 'KJV', dir: 'kjv', pre: 'KJV', suf: '' },
+  { id: 'souer', name: 'Bob Souer', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('souer', 'BSB', '') },
+  { id: 'hays', name: 'Barry Hays', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('hays', 'BSB', '_H') },
+  { id: 'gilbert', name: 'Jordan Gilbert', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('gilbert', 'BSB', '_G') },
+  { id: 'lv-kjv', name: 'LibriVox volunteer', tr: 'KJV', kind: 'human', note: 'A person reading the KJV · public domain · archive.org', has: (b) => !!LIBRIVOX.KJV[b], url: librivox('KJV') },
+  { id: 'kjv', name: 'King James recording', tr: 'KJV', kind: 'other', note: 'From openbible.com, which does not say who or what the voice is', url: openbible('kjv', 'KJV', '') },
+  { id: 'lv-asv', name: 'LibriVox volunteer', tr: 'ASV', kind: 'human', note: 'A person reading the ASV · public domain · archive.org', has: (b) => !!LIBRIVOX.ASV[b], url: librivox('ASV') },
+  { id: 'lv-ylt', name: 'LibriVox volunteer', tr: 'YLT', kind: 'human', note: 'A person reading Young’s Literal · public domain · archive.org', has: (b) => !!LIBRIVOX.YLT[b], url: librivox('YLT') },
+  { id: 'esv-heath', name: 'David Cochran Heath', tr: 'ESV', kind: 'human', note: 'Hear the Word · streamed from esv.org · ℗ Crossway', needs: 'ESV', url: esv },
 ];
-export const narratorsFor = (trId) => NARRATORS.filter((n) => n.tr === trId);
-export const audioUrl = (n, b, c) => `${HOST}${n.dir}/${n.pre}_${String(b + 1).padStart(2, '0')}_${CODES[b]}_${String(c).padStart(3, '0')}${n.suf}.mp3`;
+/** Recordings of this translation that cover this book. */
+export const narratorsFor = (trId, b = 0) => NARRATORS.filter((n) => n.tr === trId && (!n.has || n.has(b)));
+/** Narrators who can stand in when a translation has no recording of its own: they read the BSB. */
+export const standIns = () => NARRATORS.filter((n) => n.tr === 'BSB');
+export const audioUrl = (n, b, c) => n.url(b, c);
+
+// ---------------------------------------------------------------- the publishers' own free players
+// Copyrighted recordings are not streamed here. These open the right chapter on the owner's site.
+const BG = ['Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth', '1Sam', '2Sam', '1Kgs', '2Kgs', '1Chr', '2Chr', 'Ezra', 'Neh', 'Esth', 'Job', 'Ps', 'Prov', 'Eccl', 'Song', 'Isa', 'Jer', 'Lam', 'Ezek', 'Dan', 'Hos', 'Joel', 'Amos', 'Obad', 'Jonah', 'Mic', 'Nah', 'Hab', 'Zeph', 'Hag', 'Zech', 'Mal',
+  'Matt', 'Mark', 'Luke', 'John', 'Acts', 'Rom', '1Cor', '2Cor', 'Gal', 'Eph', 'Phil', 'Col', '1Thess', '2Thess', '1Tim', '2Tim', 'Titus', 'Phlm', 'Heb', 'Jas', '1Pet', '2Pet', '1John', '2John', '3John', 'Jude', 'Rev'];
+const gateway = (path, by) => ({ site: 'Bible Gateway', by, href: (b, c) => `https://www.biblegateway.com/audio/${path}/${BG[b]}.${c}` });
+const youversion = (id, code, by) => ({ site: 'YouVersion', by, href: (b, c) => `https://www.bible.com/audio-bible/${id}/${BOOKS[b].id.toUpperCase()}.${c}.${code}` });
+const OFFICIAL = {
+  NIV: [gateway('mclean/niv', 'Max McLean'), youversion(111, 'NIV', 'Max McLean')],
+  CSB: [gateway('audio/csb', 'Jon Mohr'), youversion(1713, 'CSB', 'Jon Mohr')],
+  NASB: [gateway('mcconachie/nasb', 'Dale McConachie'), youversion(2692, 'NASB2020', '')],
+  NLT: [youversion(116, 'NLT', '')],
+  ESV: [{ site: 'ESV.org', by: 'David Cochran Heath', href: (b, c) => `https://www.esv.org/${BOOKS[b].name.replace(/ /g, '+')}+${c}/` }, gateway('heath/esv', 'David Cochran Heath')],
+  KJV: [gateway('mclean/kjv', 'Max McLean')],
+};
+/** Where the publisher lets you hear this translation for free: [{ site, by, href }] for this chapter. */
+export const officialAudio = (trId, b, c) => (OFFICIAL[trId] || []).map((o) => ({ site: o.site, by: o.by, href: o.href(b, c) }));
 
 /**
  * Rough start time of every verse in a chapter recording: time is shared out by verse

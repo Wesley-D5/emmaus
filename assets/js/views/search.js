@@ -29,7 +29,7 @@ export default async function view(ctx) {
 
   const go = debounce(() => {
     const next = `#/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`;
-    if (location.hash !== next) history.replaceState(null, '', next);
+    if (location.hash !== next) history.replaceState(history.state, '', next);
     runSearch();
   }, 220);
   input.addEventListener('input', () => { q = input.value; bookFilter = -1; go(); });

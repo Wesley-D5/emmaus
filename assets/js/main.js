@@ -21,7 +21,7 @@ const ROUTES = [
   { re: /^\/learn\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/, nav: 'learn', load: () => import('./views/lesson.js') },
   { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'explore', load: () => import('./views/explore.js') },
   { re: /^\/plans(?:\/([a-z0-9-]+))?\/?$/, nav: 'home', load: () => import('./views/plans.js') },
-  { re: /^\/notes\/?$/, nav: 'home', load: () => import('./views/notes.js') },
+  { re: /^\/notes(?:\/(n[a-z0-9]+))?\/?$/, nav: 'notes', load: () => import('./views/notes.js') },
   { re: /^\/(settings|about)\/?$/, nav: '', load: () => import('./views/settings.js') },
 ];
 const NAV = [
@@ -30,6 +30,7 @@ const NAV = [
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
   { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
   { key: 'explore', label: 'Explore', href: '#/explore', icon: 'compass' },
+  { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
 ];
 
 // ---------------------------------------------------------------- theme
@@ -66,6 +67,7 @@ function buildShell() {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const links = h('div.nav-links', h('i.nav-pill'), NAV.map((n) => h('a', { href: n.href, 'data-nav': n.key, html: `${icon(n.icon)}<span>${n.label}</span>` })));
   const nav = h('nav.nav', { 'aria-label': 'Main' },
+    h('button.icon-btn.back-btn', { 'aria-label': 'Back', title: 'Back', hidden: true, onclick: goBack, html: icon('back') }),
     h('a.brand', { href: '#/', 'aria-label': `${CONFIG.name} home`, html: `${LOGO}<span>${CONFIG.name}</span>` }),
     links,
     h('div.nav-tools',
@@ -74,7 +76,7 @@ function buildShell() {
       h('a.icon-btn', { href: '#/settings', 'aria-label': 'Settings', html: icon('settings') })));
   const tabbar = h('nav.tabbar', { 'aria-label': 'Sections' }, NAV.map((n) => h('a', { href: n.href, 'data-nav': n.key, html: `${icon(n.icon)}<span>${n.label}</span>` })));
   const bar = h('div.route-bar');
-  app.prepend(nav);
+  app.prepend(h('div.status-shade', { 'aria-hidden': 'true' }), nav);
   app.append(tabbar, bar);
   applyTheme();
 }
@@ -84,6 +86,34 @@ function setActiveNav(key) {
   if (!pill) return;
   if (!on) { pill.style.opacity = '0'; return; }
   pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+
+// ---------------------------------------------------------------- back
+// Installed on a phone's home screen there is no browser Back button, so the app carries its own.
+// Each history entry is numbered as it is first shown; `depth` is how far this visit is from where it began.
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+document.documentElement.classList.toggle('standalone', STANDALONE);
+let depth = 0, tracked = false;
+function trackEntry() {
+  const i = history.state?.i;
+  if (typeof i === 'number') depth = i;
+  else { depth = tracked ? depth + 1 : 0; try { history.replaceState({ ...(history.state || {}), i: depth }, ''); } catch { /* ignore */ } }
+  tracked = true;
+}
+/** Where "up" leads from a page, for when there is nothing behind it to go back to. */
+function parentOf(path) {
+  if (/^\/learn\/[^/]+\/[^/]+/.test(path)) return `#${path.replace(/\/[^/]+\/?$/, '')}`;
+  for (const [re, to] of [[/^\/learn\/./, '#/learn'], [/^\/library\/./, '#/library'], [/^\/notes\/./, '#/notes'], [/^\/plans\/./, '#/plans'], [/^\/(word|search)\b/, '#/read']]) if (re.test(path)) return to;
+  return '#/';
+}
+function goBack() {
+  if (depth > 0) { history.back(); return; }
+  history.replaceState(history.state, '', parentOf(parseHash().path));     // nothing behind this page: go up a level, in place
+  navigate();
+}
+function paintBack() {
+  const btn = $('.back-btn');
+  if (btn) btn.hidden = depth <= 0 && /^\/(read|learn|library|explore|notes)?\/?$/.test(parseHash().path);   // a tab's own front page, with nothing behind it
 }
 
 // hide the top bar while reading down the page, bring it back on the way up
@@ -108,8 +138,10 @@ function parseHash() {
 async function navigate() {
   const { path, query, raw } = parseHash();
   const token = ++navToken;
+  trackEntry(); paintBack();
+  try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
-  if (!route) { location.replace('#/'); return; }
+  if (!route) { history.replaceState(history.state, '', '#/'); return navigate(); }
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
   const bar = $('.route-bar'); bar?.classList.add('on');
@@ -165,11 +197,41 @@ subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 
 addEventListener('hashchange', navigate);
 addEventListener('resize', () => setActiveNav(current?.route?.nav || ''));
 document.fonts?.ready.then(() => setActiveNav(current?.route?.nav || ''));
+// The home-screen app always launches at its start page, and a phone drops it from memory quickly:
+// pick up where the reader was if they were here in the last half hour.
+if (STANDALONE && !location.hash.replace(/^#\/?$/, '')) {
+  try {
+    const last = JSON.parse(localStorage.getItem('emmaus:last') || 'null');
+    if (last?.hash && last.hash.length > 2 && Date.now() - last.t < 30 * 60e3) history.replaceState(history.state, '', last.hash);
+  } catch { /* ignore */ }
+}
 navigate();
+// keep what is saved here from being cleared when the device runs low on space
+if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */ } }
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+
+// ---------------------------------------------------------------- install hint
+// A one-time nudge to put Emmaus on the home screen, where it runs full screen and keeps its data.
+function installHint(prompt) {
+  if (STANDALONE || $('.install-hint')) return;
+  if ($('.menu, .modal, .player')) { setTimeout(() => installHint(prompt), 8000); return; }      // never on top of something the reader is using
+  try { if (localStorage.getItem('emmaus:install-hint')) return; } catch { return; }
+  const close = () => { try { localStorage.setItem('emmaus:install-hint', '1'); } catch { /* ignore */ } box.classList.remove('in'); setTimeout(() => box.remove(), 400); };
+  const box = h('div.install-hint', { role: 'note' },
+    h('span.ih-icon', { html: LOGO }),
+    h('div', h('b', 'Put Emmaus on your home screen'),
+      prompt ? h('small', 'It opens full screen and works offline.') : h('small', 'Tap ', h('span.ih-share', { html: icon('share') }), ' Share, then “Add to Home Screen”.')),
+    prompt ? h('button.btn.btn-gold.btn-sm', { onclick: async () => { close(); try { await prompt.prompt(); } catch { /* dismissed */ } } }, 'Install') : null,
+    h('button.icon-btn', { 'aria-label': 'Dismiss', onclick: close, html: icon('x') }));
+  document.body.append(box);
+  requestAnimationFrame(() => box.classList.add('in'));
+}
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (IOS && !STANDALONE && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Android|Chrome\//.test(navigator.userAgent)) setTimeout(() => installHint(null), 6000);
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); setTimeout(() => installHint(e), 6000); });
 
 // Views call this after they add content later (lazy sections, pagination).
 export function refresh(root = view) { reveal(root); hydrateWords(root); }

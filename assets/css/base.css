@@ -17,7 +17,9 @@
   --font-grk: 'Literata', 'Gentium Plus', 'Times New Roman', serif;
 
   --r-sm: 10px; --r: 16px; --r-lg: 24px; --r-xl: 32px;
-  --nav-h: 64px;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  --tab-b: max(8px, calc(var(--safe-b) - 12px));   /* where the phone tab bar sits above the home indicator */
+  --nav-h: calc(64px + var(--safe-t));
   --maxw: 1180px;
   --read-size: 19px;
   --read-lh: 1.78;
@@ -68,7 +70,7 @@
 [data-color='coral'] { --accent: var(--c-coral); } [data-color='magenta'] { --accent: var(--c-magenta); }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-color: var(--line-2) transparent; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-color: var(--line-2) transparent; -webkit-tap-highlight-color: transparent; background: var(--bg); }
 /* entrance animations slide in from the side; they must never make the page scroll sideways */
 /* never put overflow on <html>: it would stop <body>'s from reaching the viewport and break sticky bars */
 @supports (overflow: clip) { #view { overflow-x: clip; } }
@@ -107,7 +109,7 @@ img, svg, canvas { display: block; max-width: 100%; }
 .wrap { width: min(var(--maxw), 100% - 40px); margin-inline: auto; }
 .wrap-narrow { width: min(760px, 100% - 40px); margin-inline: auto; }
 
-.nav { position: fixed; z-index: 60; top: 12px; left: 50%; transform: translateX(-50%); width: min(1080px, calc(100% - 24px));
+.nav { position: fixed; z-index: 60; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(1080px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
   height: 54px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 14px;
   background: var(--glass); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid var(--line-2); border-radius: 999px; box-shadow: var(--shadow);
@@ -133,20 +135,47 @@ img, svg, canvas { display: block; max-width: 100%; }
 .kbd-btn svg { width: 16px; height: 16px; }
 kbd { font-family: var(--font-ui); font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--muted); background: var(--line); }
 
+.back-btn { flex: none; margin: 0 2px 0 -6px; color: var(--text); }
+.back-btn svg { width: 20px; height: 20px; }
+.back-btn[hidden] { display: none; }
+/* under a phone's clock and battery when the app runs full screen from the home screen */
+.status-shade { position: fixed; z-index: 59; top: 0; left: 0; right: 0; height: var(--safe-t); pointer-events: none; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+[data-theme='light'] .status-shade { background: rgba(12, 13, 20, .92); }
+body:has(.home) .status-shade, body:has(.lesson) .status-shade { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
 .tabbar { display: none; }
 @media (max-width: 860px) {
-  :root { --nav-h: 56px; }
-  .nav { top: 8px; height: 48px; width: calc(100% - 16px); padding-left: 12px; }
+  :root { --nav-h: calc(56px + var(--safe-t)); }
+  .nav { top: calc(8px + var(--safe-t)); height: 48px; width: calc(100% - 16px - var(--safe-l) - var(--safe-r)); padding-left: 12px; }
   .nav-links { display: none; }
   .nav-tools { margin-left: auto; }
   .kbd-btn span, .kbd-btn kbd { display: none; } .kbd-btn { width: 38px; padding: 0; justify-content: center; border: 0; }
-  .tabbar { position: fixed; z-index: 60; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); height: 60px; display: grid; grid-template-columns: repeat(5, 1fr);
+  .tabbar { position: fixed; z-index: 60; left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); bottom: var(--tab-b); height: 60px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
     background: var(--glass); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); border: 1px solid var(--line-2); border-radius: 22px; box-shadow: var(--shadow); }
-  .tabbar a { display: grid; place-items: center; align-content: center; gap: 3px; font-size: 10.5px; font-weight: 560; color: var(--muted); transition: color .25s, transform .4s var(--ease-spring); }
+  /* Text scrolling past the floating tab bar fades out instead of peeking through under it. */
+  body::after { content: ''; position: fixed; z-index: 58; left: 0; right: 0; bottom: 0; height: calc(var(--tab-b) + 34px); pointer-events: none; background: linear-gradient(to bottom, transparent, var(--bg) 62%); }
+  body:has(.home)::after, body:has(.lesson)::after { display: none; }
+  .tabbar a { display: grid; place-items: center; align-content: center; gap: 3px; min-width: 0; font-size: 10.5px; font-weight: 560; color: var(--muted); transition: color .25s, transform .4s var(--ease-spring); }
   .tabbar a svg { width: 21px; height: 21px; }
   .tabbar a.on { color: var(--gold); transform: translateY(-2px); }
-  #view { padding-bottom: 92px; }
+  #view { padding-bottom: calc(84px + var(--tab-b)); }
+  .tabbar a:active { transform: scale(.94); }
 }
+@media (max-width: 380px) { .tabbar a { font-size: 10px; } .brand span { display: none; } }
+
+/* ---------- touch devices ---------- */
+a, button, label, summary, [role='button'], [role='switch'] { touch-action: manipulation; }
+.nav, .tabbar, .btn, .seg, .icon-btn, .menu-item, .pal-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) {
+  /* iPhone zooms the page when a field's text is under 16px */
+  :where(input:not([type='range']), textarea, select) { font-size: max(16px, 1em); }      /* :where = no extra weight, so larger fields keep their size */
+  .search-opts select, .atlas-search input, textarea.area { font-size: 16px; }
+  .icon-btn { width: 42px; height: 42px; }
+  .btn:active, .card:active { filter: brightness(1.08); }
+}
+@media (hover: none) { .btn-ghost:hover, .btn-accent:hover { transform: none; } }
+.standalone body { -webkit-touch-callout: none; }
+.standalone .wrap, .standalone .wrap-narrow { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 
 /* ---------- buttons ---------- */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 15px; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; isolation: isolate;
@@ -238,7 +267,7 @@ button.chip:hover, a.chip:hover { border-color: var(--line-2); color: var(--text
 .pal-item.sel svg { color: var(--gold); }
 
 .toast-host { position: fixed; z-index: 120; left: 50%; bottom: 28px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-@media (max-width: 860px) { .toast-host { bottom: 86px; } }
+@media (max-width: 860px) { .toast-host { bottom: calc(78px + var(--tab-b)); } }
 .toast { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); font-size: 14px; font-weight: 520; animation: toast-in .5s var(--ease-spring) both; }
 .toast svg { width: 16px; height: 16px; color: var(--gold); }
 .toast.out { animation: toast-out .3s var(--ease) both; }
@@ -314,3 +343,11 @@ textarea.area:focus { border-color: color-mix(in srgb, var(--gold) 70%, transpar
 html.reduce-motion { scroll-behavior: auto; }
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 html.reduce-motion [data-reveal] { opacity: 1; transform: none; filter: none; }
+
+/* ---------- install hint ---------- */
+.install-hint { position: fixed; z-index: 110; left: 50%; bottom: calc(var(--tab-b) + 76px); width: min(460px, calc(100% - 20px)); display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 14px;
+  border-radius: 20px; background: var(--surface-3, var(--surface-2)); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); transform: translate(-50%, 30px); opacity: 0; pointer-events: none; transition: transform .5s var(--ease-spring), opacity .3s; }
+.install-hint.in { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.install-hint > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .install-hint b { font-size: 14.5px; } .install-hint small { font-size: 13px; color: var(--muted); }
+.ih-icon svg { width: 30px; height: 30px; color: var(--gold); display: block; } .ih-share svg { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; color: var(--c-lapis, var(--gold)); }
+@media (min-width: 861px) { .install-hint { bottom: 24px; } }
