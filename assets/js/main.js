@@ -362,6 +362,9 @@ function installHint(prompt) {
     h('button.icon-btn', { 'aria-label': 'Dismiss', onclick: close, html: icon('x') }));
   document.body.append(box);
   requestAnimationFrame(() => box.classList.add('in'));
+  // A nudge should never sit on top of the app: retire it on its own, and the moment the reader navigates.
+  const auto = setTimeout(close, 14000);
+  addEventListener('hashchange', () => { clearTimeout(auto); close(); }, { once: true });
 }
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (IOS && !STANDALONE && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Android|Chrome\//.test(navigator.userAgent)) setTimeout(() => installHint(null), 6000);

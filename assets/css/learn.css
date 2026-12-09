@@ -32,6 +32,8 @@
 .co-h { font-size: 26px; margin-bottom: 18px; }
 .co-path { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; position: relative; }
 .co-path::before { content: ''; position: absolute; left: 19px; top: 24px; bottom: 24px; width: 2px; background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 10%, transparent)); opacity: .5; }
+/* the living spine: a glowing fill that grows with course progress */
+.co-path::after { content: ''; position: absolute; left: 19px; top: 24px; width: 2px; height: calc(100% - 48px); border-radius: 2px; transform-origin: top center; transform: scaleY(var(--p, 0)); transition: transform 1.2s var(--ease-spring); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
 .co-path li { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: center; position: relative; }
 .co-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 14px; background: var(--surface-2); border: 2px solid var(--line-2); color: var(--muted); z-index: 1; transition: transform .5s var(--ease-spring); }
 .co-node svg { width: 18px; height: 18px; }

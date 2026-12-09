@@ -30,7 +30,8 @@ export default async function view(ctx) {
         h('a.btn.btn-accent', { href: `#/learn/${course.id}/${nextLesson.id}`, html: `${icon('play')}<span>${p.pct === 100 ? 'Review the course' : started ? `Continue: ${nextLesson.title}` : 'Start the course'}</span>` }),
         p.done ? h('div.row', { style: { gap: '10px' } }, ring(p.pct, `${p.pct}%`, 46), h('span.muted', { style: { fontSize: '13.5px' } }, `${p.done} of ${p.total} lessons`)) : null)));
 
-  const path = h('ol.co-path', course.lessons.map((l, i) => {
+  const fill = p.total ? Math.max(0, Math.min(1, p.done / p.total)) : 0;
+  const path = h('ol.co-path', { style: { '--p': 0 } }, course.lessons.map((l, i) => {
     const done = lessonDone(course.id, l.id), here = !done && l.id === nextLesson.id;
     const q = quiz[l.id];
     return h(`li${done ? '.done' : ''}${here ? '.here' : ''}`, { 'data-reveal': '', style: { '--i': Math.min(i, 8) } },
@@ -54,7 +55,7 @@ export default async function view(ctx) {
   let scene = null;
   return {
     el, title: course.title,
-    mounted() { scene = mountScene(canvas, course.lessons[0].scene); requestAnimationFrame(() => title.classList.add('in')); },
+    mounted() { scene = mountScene(canvas, course.lessons[0].scene); requestAnimationFrame(() => { title.classList.add('in'); path.style.setProperty('--p', fill); }); },
     destroy() { scene?.destroy(); },
   };
 }

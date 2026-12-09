@@ -128,7 +128,11 @@ export default async function view(ctx) {
   const chips = h('div.ask-chips', ACTIONS.map(([label, ic, make, tag]) =>
     h('button.ai-chip', { html: `${icon(ic)}<span>${esc(label)}</span>`, onclick: () => send(make(formatRef(ref, { short: true })), tag) })));
 
-  const input = h('textarea', { placeholder: 'Ask about the Scriptures…  Enter sends, Shift+Enter adds a line', 'aria-label': 'Message Emmaus', rows: '1' });
+  const input = h('textarea', { placeholder: 'Ask about the Scriptures…', 'aria-label': 'Message Emmaus', rows: '1' });
+  // The long keyboard hint only fits on a wide screen; on a phone it wrapped behind the send button.
+  const wide = matchMedia('(min-width: 701px)');
+  const setPh = () => { input.placeholder = wide.matches ? 'Ask about the Scriptures…  Enter sends, Shift+Enter adds a line' : 'Ask about the Scriptures…'; };
+  setPh(); wide.addEventListener('change', setPh);
   const sendBtn = h('button.icon-btn.ask-send', { 'aria-label': 'Send', html: icon('arrow-r'), onclick: () => send() });
   const composer = h('div.ask-composer', chips, h('div.ask-input-row', input, sendBtn));
 
