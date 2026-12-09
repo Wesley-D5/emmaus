@@ -577,7 +577,7 @@ export default async function reader(ctx) {
     if (links.length) {
       items.push(h('div.menu-title', `Hear the ${tr} itself`));
       for (const l of links) items.push(h('a.menu-item', { href: l.href, target: '_blank', rel: 'noopener', onclick: () => { closeMenu(); if (speaking && !isPaused()) togglePause(); } },
-        h('b', { html: icon('external') }), h('span', h('strong', `${l.site}${l.by ? ` · ${l.by}` : ''}`), h('small', `Free on the publisher’s player · opens ${title()}`))));
+        h('b', { html: icon('external') }), h('span', h('strong', `${l.site}${l.by ? ` · ${l.by}` : ''}`), h('small', l.note || `Free on the publisher’s player · opens ${title()}`))));
     }
     const voices = deviceVoices().slice(0, 4);
     if (voices.length) {

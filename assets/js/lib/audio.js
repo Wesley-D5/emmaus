@@ -46,13 +46,17 @@ const OFFICIAL = {
   NIV: [gateway('mclean/niv', 'Max McLean'), youversion(111, 'NIV', 'Max McLean')],
   CSB: [gateway('audio/csb', 'Jon Mohr'), youversion(1713, 'CSB', 'Jon Mohr')],
   NASB: [gateway('mcconachie/nasb', 'Dale McConachie'), youversion(2692, 'NASB2020', '')],
-  NLT: [youversion(116, 'NLT', '')],
-  ESV: [{ site: 'ESV.org', by: 'David Cochran Heath', href: (b, c) => `https://www.esv.org/${BOOKS[b].name.replace(/ /g, '+')}+${c}/` }, gateway('heath/esv', 'David Cochran Heath')],
+  NLT: [youversion(116, 'NLT', 'Theon Hill')],
+  ESV: [{ site: 'ESV.org', by: 'David Cochran Heath', href: (b, c) => `https://www.esv.org/${BOOKS[b].name.replace(/ /g, '+')}+${c}/` }, gateway('heath/esv', 'David Cochran Heath'), youversion(59, 'ESV', '')],
   KJV: [gateway('mclean/kjv', 'Max McLean')],
-  NRSV: [{ site: 'Human readings', by: 'Stephen Johnston reads the complete NRSV aloud — sold by Olive Tree / Hendrickson and audiobook sellers', href: () => 'https://www.google.com/search?q=%22NRSV%22+audiobook+%22Stephen+Johnston%22+bible' }],
+  NRSV: [
+    { site: 'Olive Tree', by: 'Stephen Johnston reads the complete NRSV aloud', note: 'Paid · about $29.99 for the whole Bible (Hendrickson)', href: () => 'https://www.olivetree.com/store/product/45382' },
+    { site: 'Audible', by: 'Michael Beck reads the NRSVue aloud', note: 'Paid · audiobook, free with a trial', href: () => 'https://www.audible.com/search?keywords=B0CJB4NCHY' },
+    { site: 'Logos', by: 'Michael Beck reads the NRSVue New Testament', note: 'Paid · about $24.95', href: () => 'https://www.logos.com/product/261673' },
+  ],
 };
-/** Where the publisher lets you hear this translation for free: [{ site, by, href }] for this chapter. */
-export const officialAudio = (trId, b, c) => (OFFICIAL[trId] || []).map((o) => ({ site: o.site, by: o.by, href: o.href(b, c) }));
+/** Where you can hear this translation: [{ site, by, note?, href }] for this chapter. */
+export const officialAudio = (trId, b, c) => (OFFICIAL[trId] || []).map((o) => ({ site: o.site, by: o.by, note: o.note, href: o.href(b, c) }));
 
 /**
  * Rough start time of every verse in a chapter recording: time is shared out by verse

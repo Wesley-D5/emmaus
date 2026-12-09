@@ -7,24 +7,25 @@ import { owned, isOwned, ownBook } from './own.js';
 // Two kinds of translation:
 //   bundled  – public-domain text shipped with Emmaus
 //   own      – a translation added from your own e-book file; kept on the device, never in this repository
+// Ordered by popularity (most-used English translations first), then by era.
 export const TRANSLATIONS = [
-  { id: 'BSB', name: 'Berean Standard Bible', note: 'Modern English · public domain' },
-  { id: 'KJV', name: 'King James Version', note: '1611/1769 · public domain' },
-  { id: 'ASV', name: 'American Standard Version', note: '1901 · public domain' },
-  { id: 'YLT', name: 'Young’s Literal Translation', note: '1898 · very literal · public domain' },
-  { id: 'NHEB', name: 'New Heart English Bible', note: 'Modern English · public domain' },
+  { id: 'NIV', name: 'New International Version', note: 'Between literal and thought for thought', own: true,
+    notice: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.' },
   { id: 'ESV', name: 'English Standard Version', note: 'Essentially literal', own: true,
     notice: 'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.' },
   { id: 'NLT', name: 'New Living Translation', note: 'Thought for thought, easy to read', own: true,
     notice: 'Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.' },
-  { id: 'NIV', name: 'New International Version', note: 'Between literal and thought for thought', own: true,
-    notice: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.' },
-  { id: 'NASB', name: 'New American Standard Bible', note: 'Very literal', own: true,
-    notice: 'Scripture quotations marked NASB are taken from the New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995, 2020 by The Lockman Foundation. Used by permission. All rights reserved.' },
+  { id: 'KJV', name: 'King James Version', note: '1611/1769 · public domain' },
   { id: 'CSB', name: 'Christian Standard Bible', note: 'Clear and close to the original', own: true,
     notice: 'Scripture quotations marked CSB have been taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission. Christian Standard Bible® and CSB® are federally registered trademarks of Holman Bible Publishers.' },
+  { id: 'NASB', name: 'New American Standard Bible', note: 'Very literal', own: true,
+    notice: 'Scripture quotations marked NASB are taken from the New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995, 2020 by The Lockman Foundation. Used by permission. All rights reserved.' },
   { id: 'NRSV', name: 'New Revised Standard Version', note: 'Widely used in churches and study', own: true,
     notice: 'Scripture quotations marked NRSV are from the New Revised Standard Version Bible, copyright © 1989 National Council of the Churches of Christ in the United States of America. Used by permission. All rights reserved worldwide.' },
+  { id: 'BSB', name: 'Berean Standard Bible', note: 'Modern English · public domain' },
+  { id: 'ASV', name: 'American Standard Version', note: '1901 · public domain' },
+  { id: 'YLT', name: 'Young’s Literal Translation', note: '1898 · very literal · public domain' },
+  { id: 'NHEB', name: 'New Heart English Bible', note: 'Modern English · public domain' },
 ];
 /** Keep the list in step with Bibles added on this device (including ones Emmaus has no entry for). */
 export function syncOwned() {
@@ -34,7 +35,7 @@ export function syncOwned() {
   for (let i = TRANSLATIONS.length - 1; i >= 0; i--) if (TRANSLATIONS[i].custom && !isOwned(TRANSLATIONS[i].id)) TRANSLATIONS.splice(i, 1);
 }
 syncOwned();
-export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS[0];
+export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS.find((t) => t.id === 'BSB') || TRANSLATIONS[0];
 export { isOwned };
 /** The text is on this device: bundled, or added from your own file. */
 export const isLocal = (id) => { const t = translation(id); return isOwned(t.id) || !t.own; };

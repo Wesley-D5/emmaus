@@ -262,13 +262,17 @@ async function navigate() {
     const instance = await mod.default(ctx);
     if (token !== navToken) { instance?.destroy?.(); return; }
     const old = current;
+    // Commit the new view before the animation plays: a navigation that arrives mid-transition
+    // must see this view as current, not the one being animated out, or it takes the in-place
+    // update path against a detached instance and the screen never changes.
+    current = { route, mod, instance };
     await viewTransition(() => {
       old?.instance?.destroy?.();
       view.replaceChildren(instance.el);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       setActiveNav(route.nav);
     });
-    current = { route, mod, instance };
+    if (token !== navToken) return;   // a newer view took over while the animation was playing
     document.title = titleOf(instance);
     instance.mounted?.();
     reveal(view); hydrateWords(view);
