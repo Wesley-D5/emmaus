@@ -6,7 +6,7 @@
 //   GET  /__pin/check    204 signed in, 401 not (also renews the cookie)
 //   POST /__pin/health   { token } JSON: proves the store can be written, touches nothing else
 //
-// A short PIN is only as strong as the limit on guesses: after 5 wrong tries the gate locks for 5 minutes, and the
+// A 7-digit PIN (10 million possibilities) is only as strong as the limit on guesses: after 5 wrong tries the gate locks for 5 minutes, and the
 // lock doubles with every further wrong try, up to a day. Each try first claims its turn in the store, so a flood
 // of guesses sent at once still counts one by one. The setup link clears a lock.
 //
@@ -16,7 +16,8 @@ const YEAR = 400 * 86400;                       // seconds; browsers cap cookies
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-const validPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
+export const PIN_LENGTH = 7;
+const validPin = (p) => typeof p === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(p);
 export const lockFor = (fails) => (fails < 5 ? 0 : Math.min(86400e3, 300e3 * 2 ** (fails - 5)));
 
 async function pinHash(pin, salt) {
@@ -83,7 +84,7 @@ export function createGate({ store, setupToken, sessionSecret, now = () => Date.
       if (request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
         if (!same(String(body.token || ''), setupToken)) return json({ ok: false, error: 'This setup link is not valid.' }, 403);
-        if (!validPin(body.pin)) return json({ ok: false, error: 'Use 4 to 8 digits.' }, 400);
+        if (!validPin(body.pin)) return json({ ok: false, error: `Use exactly ${PIN_LENGTH} digits.` }, 400);
         if (!(await setPin(body.pin))) return json({ ok: false, error: 'Could not save it. Try again.' }, 503);
         return json({ ok: true }, 200, { 'set-cookie': await cookie() });
       }
@@ -129,14 +130,15 @@ button:disabled{opacity:.5}
 .msg{min-height:1.5em;margin:14px 0 0;color:#f0a08a;font-size:14.5px}
 label{display:block;text-align:left;font-size:13px;color:#9f998b;margin:0 4px 6px}
 </style></head><body><main><div class="mark" aria-hidden="true">✦</div>${body}</main></body></html>`;
-const login = (msg) => `<h1>Emmaus</h1><p>Enter your PIN to open your Bible.</p>
+const login = (msg) => `<h1>Emmaus</h1><p>Enter your 7-digit PIN to open your Bible.</p>
 <form method="post" action="/__pin" autocomplete="off">
-<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8" autocomplete="current-password" aria-label="PIN" autofocus required>
-<button type="submit">Open</button></form><p class="msg" role="alert">${esc(msg || '')}</p>`;
+<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{7}" minlength="7" maxlength="7" autocomplete="current-password" aria-label="7-digit PIN" autofocus required>
+<button type="submit">Open</button></form><p class="msg" role="alert">${esc(msg || '')}</p>
+<script>const i=document.querySelector('input[name=pin]');i.addEventListener('input',()=>{i.value=i.value.replace(/\\D/g,'').slice(0,7);if(i.value.length===7)i.form.requestSubmit()});</script>`;
 const SETUP = `<h1>Choose your PIN</h1><p>You will type it once on each device. Keep this setup link: it is also how you change the PIN later.</p>
 <form id="f" autocomplete="off">
-<label for="a">New PIN (4 to 8 digits)</label><input id="a" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8" autocomplete="new-password" required autofocus>
-<label for="b">Again</label><input id="b" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8" autocomplete="new-password" required>
+<label for="a">New PIN (7 digits)</label><input id="a" type="password" inputmode="numeric" pattern="[0-9]{7}" minlength="7" maxlength="7" autocomplete="new-password" required autofocus>
+<label for="b">Again</label><input id="b" type="password" inputmode="numeric" pattern="[0-9]{7}" minlength="7" maxlength="7" autocomplete="new-password" required>
 <button type="submit">Save PIN</button></form><p class="msg" id="m" role="alert"></p>
 <script>
 const f=document.getElementById('f'),m=document.getElementById('m'),token=decodeURIComponent(location.hash.slice(1));
