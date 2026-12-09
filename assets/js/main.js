@@ -220,10 +220,12 @@ if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */
 // So start again on the new version: at once if the reader is not in the middle of anything, otherwise at the next
 // change of screen or when the app goes to the background. Nothing is lost: notes save as they are typed.
 function midTask() { return !!$('.reader.listening, .modal') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); }
-function freshen() { if (stale) return; stale = true; if (!midTask()) location.reload(); }
-function retryOnce() {
-  try { if (Date.now() - (+sessionStorage.getItem('emmaus:retry') || 0) < 60e3) return false; sessionStorage.setItem('emmaus:retry', String(Date.now())); return true; } catch { return false; }
+function freshen() { if (stale) return; stale = true; if (!midTask() && once('emmaus:fresh')) location.reload(); }
+/** True at most once a minute per key, so an automatic reload can never turn into a loop. */
+function once(key) {
+  try { if (Date.now() - (+sessionStorage.getItem(key) || 0) < 60e3) return false; sessionStorage.setItem(key, String(Date.now())); return true; } catch { return false; }
 }
+const retryOnce = () => once('emmaus:retry');
 document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {

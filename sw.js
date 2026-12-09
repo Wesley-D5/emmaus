@@ -2,7 +2,7 @@
 //  - App shell (HTML, CSS, JS, fonts): precached, then served stale-while-revalidate.
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Other origins (the ESV / NLT APIs): never cached, always live.
-const VERSION = 'dccada5532';                         // rewritten by tools/build-precache.mjs
+const VERSION = '2b215d9bbd';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
 
@@ -28,13 +28,26 @@ self.addEventListener('activate', (event) => {
     let update = false;
     for (const key of await caches.keys()) if (key.startsWith('emmaus-shell-') && key !== SHELL) { update = true; await caches.delete(key); }
     await self.clients.claim();
-    if (!update) return;
-    const pages = await self.clients.matchAll({ type: 'window' });
-    for (const page of pages) page.postMessage({ type: 'emmaus-update', version: VERSION });
-    await new Promise((done) => setTimeout(done, 2500));
-    for (const page of pages) if (!answered.has(page.id)) { try { await page.navigate(page.url); } catch { /* already gone or reloading */ } }
+    // Deliberately not waited for: a page reload started from here cannot be answered until activation has finished,
+    // so waiting on it inside this event would leave both stuck.
+    if (update) announce();
   })());
 });
+
+async function announce() {
+  try {
+    const pages = await self.clients.matchAll({ type: 'window' });
+    for (const page of pages) page.postMessage({ type: 'emmaus-update', version: VERSION });
+    await new Promise((done) => setTimeout(done, 1500));
+    for (const page of pages) {
+      if (answered.has(page.id)) continue;
+      const url = new URL(page.url);
+      if (url.searchParams.has('v')) continue;                  // reloaded this way once already: never loop
+      url.searchParams.set('v', VERSION);                       // a changed address, so every browser really reloads
+      page.navigate(url.href).catch(() => { /* already gone or reloading */ });
+    }
+  } catch { /* nothing open */ }
+}
 
 async function cacheFirst(request) {
   const cache = await caches.open(DATA);
@@ -48,7 +61,9 @@ async function cacheFirst(request) {
 async function staleWhileRevalidate(request, event, key = request) {
   const cache = await caches.open(SHELL);
   const hit = await cache.match(key, { ignoreSearch: true });
-  const fresh = fetch(request).then((res) => { if (res.ok) cache.put(key, res.clone()); return res; });
+  // 'no-cache' asks the server every time (a cheap “not modified” when nothing changed). Without it the browser may
+  // hand back its own copy from minutes ago, and an older file would overwrite a newer one saved here.
+  const fresh = fetch(key, { cache: 'no-cache' }).then((res) => { if (res.ok) cache.put(key, res.clone()); return res; });
   if (hit) { event.waitUntil(fresh.catch(() => {})); return hit; }
   return fresh;
 }
