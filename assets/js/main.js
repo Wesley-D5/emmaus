@@ -94,6 +94,7 @@ function setActiveNav(key) {
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.classList.toggle('standalone', STANDALONE);
 let depth = 0, tracked = false;
+let stale = false;                    // a newer version has taken over; see “updates” below
 function trackEntry() {
   const i = history.state?.i;
   if (typeof i === 'number') depth = i;
@@ -142,12 +143,15 @@ async function navigate() {
   try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
   if (!route) { history.replaceState(history.state, '', '#/'); return navigate(); }
+  if (stale && current && current.route !== route) { location.reload(); return; }      // a new version is waiting: open the next screen on it
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
   const bar = $('.route-bar'); bar?.classList.add('on');
   document.body.classList.remove('nav-hidden');
+  let loaded = false;
   try {
     const mod = await route.load();
+    loaded = true;
     if (token !== navToken) return;
     // same view can update in place (reader chapter changes keep their panel and animate themselves)
     if (current && current.mod === mod && current.instance?.update) {
@@ -172,6 +176,8 @@ async function navigate() {
   } catch (e) {
     console.error(e);
     if (token !== navToken) return;
+    // a screen that will not load right after an update is nearly always old and new files meeting: start clean, once
+    if ((!loaded || e instanceof SyntaxError) && navigator.serviceWorker?.controller && retryOnce()) { location.reload(); return; }
     current?.instance?.destroy?.(); current = null;
     view.replaceChildren(h('div.wrap', errorBox(e, () => navigate())));
   } finally {
@@ -209,8 +215,26 @@ navigate();
 // keep what is saved here from being cleared when the device runs low on space
 if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */ } }
 
+// ---------------------------------------------------------------- updates
+// When a new version takes over while this page still runs the old one, files from the two must never be mixed.
+// So start again on the new version: at once if the reader is not in the middle of anything, otherwise at the next
+// change of screen or when the app goes to the background. Nothing is lost: notes save as they are typed.
+function midTask() { return !!$('.reader.listening, .modal') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); }
+function freshen() { if (stale) return; stale = true; if (!midTask()) location.reload(); }
+function retryOnce() {
+  try { if (Date.now() - (+sessionStorage.getItem('emmaus:retry') || 0) < 60e3) return false; sessionStorage.setItem('emmaus:retry', String(Date.now())); return true; } catch { return false; }
+}
+document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
+
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  const updating = !!navigator.serviceWorker.controller;           // false on a first visit, where there is nothing old to mix
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) freshen(); });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type !== 'emmaus-update') return;
+    e.source?.postMessage({ type: 'emmaus-ack' });
+    freshen();
+  });
 }
 
 // ---------------------------------------------------------------- install hint
