@@ -3,7 +3,6 @@ import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, bookIndex, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
 import { addToNote } from '../lib/notebook.js';
-import { addBibles } from '../lib/addbible.js';
 import { translation, availableTranslations, isAvailable, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
 import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead, addMemoryCard } from '../lib/store.js';
 import { parseMorph, lexPos } from '../lib/morph.js';
@@ -371,14 +370,6 @@ export default async function reader(ctx) {
         },
       }, h('b', t.id), h('span', h('strong', t.name), h('small', t.note))));
     }
-    // your own Bibles are added straight from here: pick the files, and they join the list
-    items.push(h('button.menu-item.menu-add', {
-      onclick: async () => {
-        closeMenu();
-        const added = await addBibles({ onStatus: (t) => toast(t, 'book') });
-        if (added) toast(added.length === 1 ? `Added ${added[0]}` : `Added ${added.length} Bibles`);
-      },
-    }, h('b', { html: icon('plus') }), h('span', h('strong', 'Add a Bible'), h('small', 'NIV, ESV, NASB, CSB, NLT, NRSV… from your own files'))));
     popMenu(anchor, [h('div.menu-title', parallel ? 'Compare with' : 'Translation'), ...items]);
   }
   function typeMenu(anchor) {

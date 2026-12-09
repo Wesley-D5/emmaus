@@ -22,14 +22,12 @@ const ROUTES = [
   { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'explore', load: () => import('./views/explore.js') },
   { re: /^\/plans(?:\/([a-z0-9-]+))?\/?$/, nav: 'home', load: () => import('./views/plans.js') },
   { re: /^\/notes(?:\/(n[a-z0-9]+))?\/?$/, nav: 'notes', load: () => import('./views/notes.js') },
-  { re: /^\/ask\/?$/, nav: 'ask', load: () => import('./views/ask.js') },
   { re: /^\/cards\/?$/, nav: 'cards', load: () => import('./views/cards.js') },
   { re: /^\/(settings|about)\/?$/, nav: '', load: () => import('./views/settings.js') },
 ];
 const NAV = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
-  { key: 'ask', label: 'Ask', href: '#/ask', icon: 'sparkle' },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
   { key: 'cards', label: 'Cards', href: '#/cards', icon: 'seed' },
   { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
@@ -37,12 +35,11 @@ const NAV = [
   { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
 ];
 
-// On a phone the dock carries the four places people actually go; Ask gets the centre stage,
-// lifted out of the bar as a glowing orb. Everything else lives one tap away in the More sheet.
+// On a phone the dock carries the places people actually go. Everything else lives one tap
+// away in the More sheet.
 const DOCK = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
-  { key: 'ask', label: 'Ask', href: '#/ask', icon: 'sparkle', hero: true },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
 ];
 const SHEET_ITEMS = [
@@ -126,10 +123,10 @@ function setActiveNav(key) {
 }
 
 // ---------------------------------------------------------------- the dock and its More sheet
-// Which dock slot owns the current screen: the four named places, or “more” for everything else.
+// Which dock slot owns the current screen: a named place, or “more” for everything else.
 function dockKeyOf(key) {
   if (key === 'home') return /^\/plans\b/.test(parseHash().path) ? 'more' : 'home';
-  return key === 'read' || key === 'ask' || key === 'learn' ? key : 'more';
+  return key === 'read' || key === 'learn' ? key : 'more';
 }
 function paintDock(key) {
   const dk = dockKeyOf(key);
@@ -137,7 +134,7 @@ function paintDock(key) {
   $$('.sheet-tile[data-dock]').forEach((el) => el.classList.toggle('on', el.dataset.dock === dk));
   const pill = $('.tab-pill'); const on = $(`.tabbar [data-dock="${dk}"]`);
   if (!pill) return;
-  if (!on || dk === 'ask' || !on.offsetWidth) { pill.style.opacity = '0'; return; }   // the Ask orb is its own indicator
+  if (!on || !on.offsetWidth) { pill.style.opacity = '0'; return; }
   pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 let sheet = null, sheetBackdrop = null, sheetLastFocus = null, sheetOrigin = null;
@@ -332,9 +329,6 @@ function once(key) {
 }
 const retryOnce = () => once('emmaus:retry');
 document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
-
-// a private copy (tools/build-private.mjs) loads its built-in Bibles and keeps an eye on its sign-in
-if (CONFIG.bundle || CONFIG.gate) import('./lib/private.js').then((m) => m.initPrivate()).catch(() => {});
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   const updating = !!navigator.serviceWorker.controller;           // false on a first visit, where there is nothing old to mix

@@ -16,11 +16,8 @@ const DEFAULTS = {
     narrator: 'souer',        // recorded reader (see lib/audio.js)
     voice: '',                // device voice URI, '' = best available
     narratorBy: {},           // chosen recording per translation (other than the BSB): { KJV: 'lv-kjv' }
-    own: {},                  // Bibles added from the reader's own files: id -> { name, verses, t, file }
     canonOrder: 'english',    // english | tanak
     accent: 'gold',           // highlight color of the whole app: gold | ember | rose | violet | lapis | teal | olive | sky | coral | magenta
-    aiEndpoint: '',           // OpenAI-compatible server for Ask Emmaus, '' = discover automatically
-    aiModel: '',              // chosen chat model id, '' = best available
   },
   highlights: {},             // gv -> color
   notes: {},                  // gv -> { text, t }
@@ -32,8 +29,6 @@ const DEFAULTS = {
   docs: {},                   // notebook pages: id -> { title, body, verses: [{ g, n, text? }], t, created }
   plans: {},                  // planId -> { start, done: {dayIndex: t} }
   memory: [],                 // memorization cards: [{ id, ref: {b,c,v,ce,ve}, text, tr, box, due, reps, t }]
-  aiChats: {},               // chatId -> { title, t, msgs: [{ role, content, t }] }
-  aiPlans: {},               // planId -> { title, text, glyph, days: [[{b,c,n}]], t }   (built by Ask Emmaus)
   streak: { last: '', n: 0 },
 };
 
@@ -225,27 +220,7 @@ export function memoryStats() {
   return { total: all.length, due, learned };
 }
 
-// ---- Ask Emmaus chats and AI-built reading plans -----------------------------------
-export const chatList = () => Object.entries(state.aiChats).map(([id, c]) => ({ id, ...c })).sort((a, z) => (z.t || 0) - (a.t || 0));
-export function saveChat(id, title, msgs) {
-  state.aiChats[id] = { title: title || 'Chat', t: Date.now(), msgs };
-  const ids = Object.keys(state.aiChats).sort((a, z) => (state.aiChats[z].t || 0) - (state.aiChats[a].t || 0));
-  for (const old of ids.slice(30)) delete state.aiChats[old];   // keep the 30 most recent
-  save(); emit('ai');
-}
-export function deleteChat(id) { delete state.aiChats[id]; save(); emit('ai'); }
-export function chatMsgs(id) { return state.aiChats[id]?.msgs || null; }
-
-export const aiPlanList = () => Object.entries(state.aiPlans).map(([id, p]) => ({ id, ...p })).sort((a, z) => (z.t || 0) - (a.t || 0));
-export function saveAiPlan(plan) {
-  state.aiPlans[plan.id] = { ...plan, t: Date.now() };
-  const ids = Object.keys(state.aiPlans).sort((a, z) => (state.aiPlans[z].t || 0) - (state.aiPlans[a].t || 0));
-  for (const old of ids.slice(12)) delete state.aiPlans[old];
-  save(); emit('ai');
-}
-export function deleteAiPlan(id) { delete state.aiPlans[id]; delete state.plans[id]; save(); emit('ai'); }
-
-/** Count a study session toward the daily streak (reviewing cards, finishing an AI plan day). */
+/** Count a study session toward the daily streak (reviewing cards, finishing a plan day). */
 export function studyStreak() { touchStreak(); save(); }
 
 // ---- backup -----------------------------------------------------------------

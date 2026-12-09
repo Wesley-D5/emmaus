@@ -3,11 +3,7 @@ import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import CONFIG from '../../../config.js';
 import { settings, setSetting, exportData, importData, wipe, state } from '../lib/store.js';
-import { probe, aiState, onAI, forgetEndpoint } from '../lib/ai.js';
-import { TRANSLATIONS, availableTranslations, isOwned, syncOwned, forgetCorpus, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
-import { addBibles } from '../lib/addbible.js';
-import { owned, saveOwn, removeOwn, ownAll } from '../lib/own.js';
-import { fmt } from '../lib/dom.js';
+import { TRANSLATIONS, availableTranslations, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
 import { toast } from '../lib/ui.js';
 
 const row = (title, sub, control) => h('div.set-row', h('div', h('b', title), sub ? h('small', sub) : null), control);
@@ -33,32 +29,6 @@ function accentRow() {
   })));
   return wrap;
 }
-/** Ask Emmaus · local AI — the connection card. */
-function aiSection(onCleanup) {
-  const dot = h('span.ai-dot');
-  const status = h('small', { style: { display: 'block', marginTop: '8px' } }, 'Looking for a model…');
-  const modelSel = h('select', { 'aria-label': 'Chat model', style: { maxWidth: '340px' } });
-  const ep = h('input', { type: 'text', value: settings.aiEndpoint || '', placeholder: 'Auto-discover (blank)', 'aria-label': 'AI server endpoint', style: { maxWidth: '340px' } });
-  const off = onAI((s) => {
-    dot.className = `ai-dot ${s.state}`;
-    status.textContent = s.state === 'ready' ? `Connected — ${s.base}` : s.state === 'probing' ? 'Looking for a model server…' : 'No model server found. Run LM Studio with Qwen 4 loaded, or set an endpoint below.';
-    const keep = settings.aiModel;
-    modelSel.replaceChildren(...(s.models.length ? s.models.map((m) => h('option', { value: m, selected: m === keep }, m)) : [h('option', {}, '—')]));
-  });
-  if (onCleanup) onCleanup(off);
-  ep.addEventListener('change', () => { setSetting('aiEndpoint', ep.value.trim()); probe(true); });
-  modelSel.addEventListener('change', () => setSetting('aiModel', modelSel.value));
-  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Ask Emmaus · local AI'),
-    h('p', 'The AI study companion runs on your own machine — never in the cloud. By default Emmaus looks for LM Studio on this computer, with Qwen 4 35B A3B loaded.'),
-    row('Connection', 'Emmaus probes localhost for a model server.', h('div.row', dot, status)),
-    row('Model', 'Which loaded model answers your questions.', h('label.field', { style: { maxWidth: '340px' } }, modelSel)),
-    row('Server endpoint', 'Leave blank to auto-discover. Set any OpenAI-compatible server URL to study from another device.', h('div.row', ep,
-      h('button.btn.btn-soft.btn-sm', { onclick: () => probe(true), html: `${icon('refresh')}<span>Try connecting</span>` }),
-      h('button.btn.btn-ghost.btn-sm', { onclick: () => { ep.value = ''; setSetting('aiEndpoint', ''); forgetEndpoint(); probe(true); }, html: `${icon('x')}<span>Reset</span>` }))),
-    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'To study from other devices, bridge this machine: '), h('code', 'node tools/ai-server.mjs'),
-    h('p.muted', { style: { fontSize: '13px', margin: '6px 0 0' } }, 'then point the endpoint at '), h('code', 'http://<this-machine>:4173/v1'));
-}
-
 function appearance() {
   const size = h('input', { type: 'range', min: '15', max: '28', step: '1', value: String(settings.fontSize), 'aria-label': 'Reading text size', style: { width: '180px' } });
   const sample = h('span.serif', { style: { fontSize: `${settings.fontSize}px` } }, 'In the beginning');
@@ -73,50 +43,6 @@ function appearance() {
     row('Layout', 'Flowing paragraphs, or one verse per line.', seg([['paragraph', 'Paragraphs'], ['lines', 'Verse per line']], settings.layout, (v) => setSetting('layout', v))),
     row('Verse numbers', null, toggle('verseNumbers', 'Verse numbers')),
     row('Reduce motion', 'Turns off animation everywhere. Your system setting is respected automatically.', toggle('reduceMotion', 'Reduce motion')));
-}
-
-/** Bibles added from your own e-book files. They live on this device. */
-function ownBibles(refresh, note = '') {
-  const bar = h('i');
-  const line = h('div.progress-line', { hidden: true }, bar);
-  const status = h('small', { style: { display: 'block', marginTop: '8px' } }, note);
-  let busy = false;
-  const add = async () => {
-    if (busy) return;
-    busy = true;
-    const added = await addBibles({ onStatus: (t) => { line.hidden = false; status.textContent = t; }, onProgress: (p) => { bar.style.width = `${Math.max(2, p * 100)}%`; } });
-    busy = false;
-    if (!added) return;
-    toast(added.length === 1 ? `Added ${added[0]}` : 'Finished adding Bibles');
-    refresh(`Added: ${added.join(' · ')}`);
-  };
-  const sendCopy = async (ids, btn) => {
-    btn.disabled = true;
-    try {
-      const { makePack } = await import('../lib/import.js');
-      const blob = await makePack(await Promise.all(ids.map(async (id) => ({ id, name: owned()[id].name, books: await ownAll(id) }))));
-      const name = ids.length > 1 ? 'My Bibles.emmausbible' : `${ids[0]}.emmausbible`;
-      const shareFile = new File([blob], name, { type: 'application/octet-stream' });
-      if (navigator.canShare?.({ files: [shareFile] })) { try { await navigator.share({ files: [shareFile], title: 'Bibles for Emmaus' }); btn.disabled = false; return; } catch (e) { if (e?.name === 'AbortError') { btn.disabled = false; return; } } }
-      const a = h('a', { href: URL.createObjectURL(blob), download: name });
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast('Saved — open that file in Emmaus on your other device');
-    } catch (e) { toast(e.message || 'Could not make a copy', 'alert'); }
-    btn.disabled = false;
-  };
-  const ids = Object.keys(owned()).sort();
-  const list = ids.map((id) => row(`${id} — ${owned()[id].name}`, `${fmt(owned()[id].verses || 0)} verses · works offline`,
-    h('div.row', h('button.btn.btn-soft.btn-sm', { onclick: (e) => sendCopy([id], e.currentTarget), html: `${icon('share')}<span>Send copy</span>` }),
-      h('button.btn.btn-ghost.btn-sm', { 'aria-label': `Remove the ${id}`, onclick: async () => { if (!confirm(`Remove the ${id} from this device?`)) return; await removeOwn(id); forgetCorpus(id); syncOwned(); if (settings.translation === id) setSetting('translation', 'BSB'); if (settings.parallel === id) setSetting('parallel', ''); refresh(`Removed the ${id}.`); }, html: `${icon('trash')}<span>Remove</span>` }))));
-  return h('section.card.set-card#bibles', { 'data-reveal': '' }, h('h2', 'Your Bibles'),
-    h('p', 'Add the Bibles you own — NIV, ESV, NASB, CSB, NLT, NRSV or any other — from their e-book files. Each one becomes a full translation here: reading, side by side, search, notes and offline.'),
-    ...list,
-    ids.length > 1 ? row('All of them in one file', 'For your phone or another computer: one file, opened there once.',
-      h('button.btn.btn-soft.btn-sm', { onclick: (e) => sendCopy(ids, e.currentTarget), html: `${icon('share')}<span>Send all ${ids.length}</span>` })) : null,
-    row(ids.length ? 'Add more' : 'Add your Bibles', 'Choose one file or several at once: EPUB, Kindle (.mobi), or a file sent from Emmaus on another device.',
-      h('button.btn.btn-gold.btn-sm', { onclick: add, html: `${icon('plus')}<span>Choose files</span>` })),
-    line, status,
-    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'On an iPhone: get the file onto the phone (AirDrop, Files or iCloud Drive), then tap “Choose files” here.'));
 }
 
 function offline() {
@@ -168,10 +94,6 @@ function offline() {
   };
   return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Offline'),
     h('p', live ? 'Offline mode is on. The app itself is already saved; anything you open is kept for next time.' : 'Once you open Emmaus from its web address, the app saves itself and everything you open is kept for next time.'),
-    supported ? row('Study pack', 'Berean Standard Bible, Hebrew and Greek, lexicon and cross-references. About 42 MB.',
-      h('button.btn.btn-soft.btn-sm', { onclick: () => grab((p) => p.core, 'Study pack'), html: `${icon('download')}<span>Download</span>` })) : null,
-    supported ? row('Other translations', 'KJV, ASV, YLT and NHEB. About 16 MB.',
-      h('button.btn.btn-soft.btn-sm', { onclick: () => grab((p) => Object.values(p.translations).flat(), 'Translations'), html: `${icon('download')}<span>Download</span>` })) : null,
     row('Update', 'Get the newest version of Emmaus and reload. Your notes and Bibles are kept.',
       h('button.btn.btn-soft.btn-sm', { onclick: update, html: `${icon('refresh')}<span>Check for updates</span>` })),
     supported ? null : h('p.muted', 'This browser does not support offline storage.'),
@@ -207,7 +129,7 @@ function about() {
     h('div.credit', h('b', 'Bible text. '), 'Berean Standard Bible, King James Version, American Standard Version, Young’s Literal Translation and New Heart English Bible are in the public domain. Text files come from the ', link('https://github.com/scrollmapper/bible_databases', 'scrollmapper Bible databases'), '.'),
     h('div.credit', h('b', 'Hebrew, Greek and lexicons. '), 'Tagged Hebrew Old Testament (TAHOT), tagged Greek New Testament (TAGNT) and the brief lexicons (TBESH, TBESG) are from ', link('https://github.com/STEPBible/STEPBible-Data', 'STEPBible Data'), ', created by Tyndale House, Cambridge (', link('https://www.stepbible.org', 'STEPBible.org'), '), licensed ', link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '. The data has been reformatted for this app.'),
     h('div.credit', h('b', 'Cross-references. '), 'From ', link('https://www.openbible.info/labs/cross-references/', 'OpenBible.info'), ', licensed CC BY. Emmaus keeps the most-agreed references for each verse.'),
-    ...TRANSLATIONS.filter((t) => t.notice && isOwned(t.id)).map((t) => h('div.credit', h('b', `${t.id}. `), t.notice, ' From your own copy, kept on this device.')),
+    ...TRANSLATIONS.filter((t) => t.notice).map((t) => h('div.credit', h('b', `${t.id}. `), t.notice)),
     h('div.credit', h('b', 'Narration. '), 'The Berean Standard Bible is read by Bob Souer, Barry Hays and Jordan Gilbert; their recordings are dedicated to the public domain and streamed from ', link('https://openbible.com/audio/', 'openbible.com'), '. Parts of the King James, American Standard and Young’s Literal versions are read by ', link('https://librivox.org', 'LibriVox'), ' volunteers; those recordings are in the public domain and streamed from the ', link('https://archive.org', 'Internet Archive'), '. Recordings of the ESV, NIV, NLT, CSB and NASB belong to their publishers, so Emmaus links to the publishers’ own free players instead of playing them.'),
     h('div.credit', h('b', 'Typefaces. '), 'Fraunces, Literata, Inter and Noto Serif Hebrew, each under the SIL Open Font License.'),
     h('div.credit', h('b', 'Courses and introductions. '), 'Written for Emmaus. They draw on widely shared scholarship about how biblical literature works, and they will contain mistakes: test everything against the text itself.'),
@@ -218,13 +140,8 @@ function about() {
 export default async function view(ctx) {
   const isAbout = ctx.params[0] === 'about';
   const body = h('div.settings');
-  let offAI = null;
-  const render = (note) => {
-    body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [aiSection((off) => { offAI = off; }), appearance(), ownBibles(render, note), offline(), data(), about()]));
-    if (note != null) body.querySelectorAll('[data-reveal]').forEach((n) => n.removeAttribute('data-reveal'));    // a redraw in place: nothing to animate in
-  };
-  render();
+  body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [appearance(), offline(), data(), about()]));
   const el = h('div.wrap-narrow',
     h('header.page-head', h('div.kicker', isAbout ? 'About' : 'Settings'), h('h1', isAbout ? 'What this is, and who to thank.' : 'Make it yours.')), body);
-  return { el, title: isAbout ? 'About' : 'Settings', mounted() { if (ctx.query?.has('bibles')) setTimeout(() => body.querySelector('#bibles')?.scrollIntoView({ block: 'center' }), 60); }, destroy() { offAI?.(); offAI = null; } };
+  return { el, title: isAbout ? 'About' : 'Settings' };
 }

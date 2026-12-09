@@ -2,8 +2,6 @@
 .raw/
 node_modules/
 *.log
-data/own/
-data/own/
 data/tts/
 data/audio/
 tools/.venv-tts/

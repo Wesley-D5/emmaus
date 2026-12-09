@@ -2,49 +2,34 @@
 import { BOOKS, parseRef, expandRef, gv, fromGv, spanRef, TOTAL_VERSES, verseCount } from './ref.js';
 import { settings } from './store.js';
 
-import { owned, isOwned, ownBook } from './own.js';
-
-// Two kinds of translation:
-//   bundled  – public-domain text shipped with Emmaus
-//   own      – a translation added from your own e-book file; kept on the device, never in this repository
-// Ordered by popularity (most-used English translations first), then by era.
+// Every translation below ships with Emmaus, in data/text/<TR>/. Ordered by
+// popularity (most-used English translations first), then by era.
 export const TRANSLATIONS = [
-  { id: 'NIV', name: 'New International Version', note: 'Between literal and thought for thought', own: true,
+  { id: 'NIV', name: 'New International Version', note: 'Between literal and thought for thought',
     notice: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.' },
-  { id: 'ESV', name: 'English Standard Version', note: 'Essentially literal', own: true,
+  { id: 'ESV', name: 'English Standard Version', note: 'Essentially literal',
     notice: 'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.' },
-  { id: 'NLT', name: 'New Living Translation', note: 'Thought for thought, easy to read', own: true,
+  { id: 'NLT', name: 'New Living Translation', note: 'Thought for thought, easy to read',
     notice: 'Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.' },
   { id: 'KJV', name: 'King James Version', note: '1611/1769 · public domain' },
-  { id: 'CSB', name: 'Christian Standard Bible', note: 'Clear and close to the original', own: true,
+  { id: 'CSB', name: 'Christian Standard Bible', note: 'Clear and close to the original',
     notice: 'Scripture quotations marked CSB have been taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission. Christian Standard Bible® and CSB® are federally registered trademarks of Holman Bible Publishers.' },
-  { id: 'NASB', name: 'New American Standard Bible', note: 'Very literal', own: true,
+  { id: 'NASB', name: 'New American Standard Bible', note: 'Very literal',
     notice: 'Scripture quotations marked NASB are taken from the New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995, 2020 by The Lockman Foundation. Used by permission. All rights reserved.' },
-  { id: 'NRSV', name: 'New Revised Standard Version', note: 'Widely used in churches and study', own: true,
+  { id: 'NRSV', name: 'New Revised Standard Version', note: 'Widely used in churches and study',
     notice: 'Scripture quotations marked NRSV are from the New Revised Standard Version Bible, copyright © 1989 National Council of the Churches of Christ in the United States of America. Used by permission. All rights reserved worldwide.' },
   { id: 'BSB', name: 'Berean Standard Bible', note: 'Modern English · public domain' },
   { id: 'ASV', name: 'American Standard Version', note: '1901 · public domain' },
   { id: 'YLT', name: 'Young’s Literal Translation', note: '1898 · very literal · public domain' },
   { id: 'NHEB', name: 'New Heart English Bible', note: 'Modern English · public domain' },
 ];
-/** Keep the list in step with Bibles added on this device (including ones Emmaus has no entry for). */
-export function syncOwned() {
-  for (const [id, o] of Object.entries(owned())) {
-    if (!TRANSLATIONS.some((t) => t.id === id)) TRANSLATIONS.push({ id, name: o.name || id, note: 'Your own copy', own: true, custom: true });
-  }
-  for (let i = TRANSLATIONS.length - 1; i >= 0; i--) if (TRANSLATIONS[i].custom && !isOwned(TRANSLATIONS[i].id)) TRANSLATIONS.splice(i, 1);
-}
-syncOwned();
-export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS.find((t) => t.id === 'BSB') || TRANSLATIONS[0];
-export { isOwned };
-/** The text is on this device: bundled, or added from your own file. */
-export const isLocal = (id) => { const t = translation(id); return isOwned(t.id) || !t.own; };
-/** Translations usable right now. */
-export const availableTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id));
-export const isAvailable = (id) => isLocal(id) && translation(id).id === id;
+export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS[0];
+export const availableTranslations = () => TRANSLATIONS;
 export const localTranslations = availableTranslations;
-/** A translation id that is safe to use (falls back to the BSB when one has been removed). */
-export const localId = (id = settings.translation) => (isLocal(id) ? translation(id).id : 'BSB');
+export const isAvailable = (id) => translation(id).id === id;
+export const isLocal = isAvailable;
+/** A translation id that is safe to use (falls back to the first known translation). */
+export const localId = (id = settings.translation) => translation(id).id;
 
 const BASE = new URL('../../../data/', import.meta.url).href;
 export const DATA_BASE = BASE;
@@ -61,13 +46,11 @@ function json(path) {
 }
 
 // ---------------------------------------------------------------- text
-export const loadBook = (tr, b) => (isOwned(tr) ? ownBook(tr, b) : json(`text/${tr}/${BOOKS[b].id}.json`));
+export const loadBook = (tr, b) => json(`text/${tr}/${BOOKS[b].id}.json`);
 
 /** Verses of a chapter as an array of strings (index 0 = verse 1). */
 export async function getChapter(tr, b, c) {
-  const t = translation(tr);
-  if (!isLocal(t.id)) throw new Error(`Add the ${t.id} from your own file in Settings to read it here.`);
-  return (await loadBook(t.id, b))[c - 1] || [];
+  return (await loadBook(translation(tr).id, b))[c - 1] || [];
 }
 
 /** [{ b, c, v, text }] for any reference, using bundled translations only. */

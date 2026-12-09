@@ -2,7 +2,7 @@
 import { h, fmt, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, CHAPTERS, bookIndex, parseRef, chapterCount } from '../lib/ref.js';
-import { planState, startPlan, leavePlan, togglePlanDay, isRead, aiPlanList, deleteAiPlan } from '../lib/store.js';
+import { planState, startPlan, leavePlan, togglePlanDay, isRead } from '../lib/store.js';
 import { ring, toast } from '../lib/ui.js';
 import { burstFrom, reveal } from '../lib/motion.js';
 
@@ -62,22 +62,13 @@ function list() {
         h('div.row', h('span', plural(days.length, 'day')), h('span.spacer'), st ? h('span', { style: { color: 'var(--accent)' } }, `${pct}% done`) : h('span', 'Not started')),
         h('div.bar', { style: { '--p': pct } }, h('i')));
     });
-    const ai = aiPlanList().map((p, i) => {
-      const days = daysOf(p); const st = planState(p.id);
-      const done = st ? Object.keys(st.done).length : 0, pct = days.length ? Math.round((done / days.length) * 100) : 0;
-      return h('a.card.card-hover.plan-card', { href: `#/plans/${p.id}`, dataset: { color: 'violet' }, 'data-reveal': '', style: { '--i': PLANS.length + i } },
-        h('div.course-glyph', { html: icon('sparkle') }), h('h3', p.title), h('p', p.text || 'Built to order by Ask Emmaus.'),
-        h('div.row', h('span', plural(days.length, 'day')), h('span.chip.chip-accent', 'AI-built'), h('span.spacer'),
-          h('button.icon-btn', { 'aria-label': 'Delete this AI plan', title: 'Delete this AI plan', html: icon('trash'), onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (confirm(`Delete the plan “${p.title}”?`)) { deleteAiPlan(p.id); paint(); } } })),
-        h('div.bar', { style: { '--p': pct } }, h('i')));
-    });
-    grid.replaceChildren(...builtin, ...ai);
+    grid.replaceChildren(...builtin);
     reveal(grid);
   };
   paint();
   return {
     el: h('div.wrap', h('header.page-head', h('div.kicker', 'Reading plans'), h('h1', 'A little, every day.'),
-      h('p', 'Pick a plan and tick off each day as you go. Chapters you finish in the reader are ticked for you. Plans built to order by Ask Emmaus live here too. Nothing is tracked anywhere but this device.')),
+      h('p', 'Pick a plan and tick off each day as you go. Chapters you finish in the reader are ticked for you. Nothing is tracked anywhere but this device.')),
       grid),
     title: 'Reading plans',
   };
@@ -122,6 +113,6 @@ function detail(p) {
 }
 
 export default async function view(ctx) {
-  const p = PLANS.find((x) => x.id === ctx.params[0]) || aiPlanList().find((x) => x.id === ctx.params[0]);
+  const p = PLANS.find((x) => x.id === ctx.params[0]);
   return p ? detail(p) : list();
 }

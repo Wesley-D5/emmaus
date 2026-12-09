@@ -53,15 +53,10 @@ export default async function home() {
   el.append(statsSec);
   onVisible(statsSec, () => statEls.forEach((s, i) => setTimeout(() => countUp(s.firstChild, stats[i][0]), i * 120)));
 
-  // ---------------------------------------------------------------- study tools: Ask Emmaus + Memory cards
+  // ---------------------------------------------------------------- study tools: Memory cards
   const mem = memoryStats();
   const toolsSec = h('section.wrap.home-tools',
-    h('a.card.card-hover.tilt.tool-card', { href: '#/ask', dataset: { color: 'violet' }, 'data-reveal': '', style: { '--i': 0 } },
-      h('div.course-glyph', { html: icon('sparkle') }),
-      h('h3', 'Ask Emmaus'),
-      h('p', 'Your own AI study companion, running locally on Qwen 4 35B A3B — explains any passage, the original languages, and how it all fits together.'),
-      h('div.course-meta', h('span.chip.chip-accent', 'Local AI'), h('span.spacer'), h('span.cont-go', { html: icon('arrow-r') }))),
-    h('a.card.card-hover.tilt.tool-card', { href: '#/cards', dataset: { color: 'olive' }, 'data-reveal': '', style: { '--i': 1 } },
+    h('a.card.card-hover.tilt.tool-card', { href: '#/cards', dataset: { color: 'olive' }, 'data-reveal': '', style: { '--i': 0 } },
       h('div.course-glyph', { html: icon('seed') }),
       h('h3', 'Memory cards'),
       h('p', 'Spaced repetition for hidden treasure: add verses as you read, and each one returns right before you would forget it.'),

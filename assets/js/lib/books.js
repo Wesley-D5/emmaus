@@ -67,4 +67,4 @@ export const BOOKS = [
   { id: 'jud', code: 'Jud', name: "Jude", sec: 'general', t: 'nt', v: [25] },
   { id: 'rev', code: 'Rev', name: "Revelation", sec: 'apocalypse', t: 'nt', v: [20,29,22,11,14,17,17,13,21,11,19,17,18,20,8,21,18,24,21,15,27,21] },
 ];
-export const TRANSLATIONS = ["BSB","KJV","ASV","YLT","NHEB"];
+export const TRANSLATIONS = ["NIV","ESV","NLT","KJV","CSB","NASB","NRSV","BSB","ASV","YLT","NHEB"];

@@ -2,7 +2,7 @@
 //  - App shell (HTML, CSS, JS, fonts): precached, then served stale-while-revalidate.
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Other origins (audio): never cached, always live.
-const VERSION = 'd61032b41f';                         // rewritten by tools/build-precache.mjs
+const VERSION = '8e32da8cbf';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
 

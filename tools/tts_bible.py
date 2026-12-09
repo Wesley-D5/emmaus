@@ -2,8 +2,7 @@
 """
 Emmaus — generate Bible audio locally with Kokoro-82M (Apache 2.0).
 
-Reads a translation from the private bundle (data/own/bibles.emmausbible) or from
-the bundled public-domain texts (data/text/<TR>/), synthesises every chapter with
+Reads a translation from the bundled texts (data/text/<TR>/), synthesises every chapter with
 Kokoro, encodes each chapter to a small M4A, and keeps a resumable index so an
 interrupted run picks up where it stopped.
 
@@ -19,7 +18,6 @@ Output:
   data/audio/<TR>/index.json   { tr, voice, speed, books: { <bookId>: [{f, d, v}] } }
 """
 import argparse
-import gzip
 import json
 import multiprocessing as mp
 import os
@@ -33,7 +31,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = ROOT / "data/tts/kokoro.onnx"
 VOICES = ROOT / "data/tts/voices.bin"
-BUNDLE = ROOT / "data/own/bibles.emmausbible"
 TEXT_DIR = ROOT / "data/text"
 BOOKS_JS = ROOT / "assets/js/lib/books.js"
 
@@ -119,15 +116,6 @@ def book_order():
 def load_translation(tr):
     """[(bookId, [chapter verse arrays])] for a translation, in canonical order."""
     order = book_order()
-    if BUNDLE.exists():
-        with gzip.open(BUNDLE, "rt", encoding="utf-8") as f:
-            data = json.load(f)
-        for b in data.get("bibles", []):
-            if b.get("id", "").upper() == tr.upper():
-                books = b["books"]
-                if len(books) != 66:
-                    sys.exit(f"bundle translation {tr} has {len(books)} books, expected 66")
-                return list(zip(order, books))
     d = TEXT_DIR / tr.upper()
     if d.is_dir():
         out = []
@@ -137,7 +125,7 @@ def load_translation(tr):
                 sys.exit(f"missing text for {tr} book {bid}")
             out.append((bid, json.loads(p.read_text(encoding="utf-8"))))
         return out
-    sys.exit(f"no text found for translation {tr} (looked in the bundle and {TEXT_DIR})")
+    sys.exit(f"no text found for translation {tr} (looked in {TEXT_DIR})")
 
 
 def verse_text(chapter):

@@ -242,7 +242,6 @@ export function openPalette(initial = '') {
           for (const l of c.lessons) if (l.title.toLowerCase().includes(lq) && out.length < 14) out.push({ group: 'Courses', icon: 'cap', title: l.title, sub: c.title, href: `#/learn/${c.id}/${l.id}` });
         }
         out.push({ group: 'Search', icon: 'search', html: `Search the Bible for <strong>“${esc(q)}”</strong>`, title: q, href: `#/search?q=${encodeURIComponent(q)}` });
-        out.push({ group: 'AI', icon: 'sparkle', title: `Ask Emmaus about “${q}”`, href: parseRef(q) ? `#/ask?ref=${encodeURIComponent(q)}` : '#/ask' });
         items = out; sel = 0; paint();
         const words = await searchLexicon(q, 6).catch(() => []);
         if (my !== token) return;
