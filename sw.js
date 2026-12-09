@@ -1,8 +1,8 @@
 // Emmaus service worker: makes the app load instantly and work with no connection.
 //  - App shell (HTML, CSS, JS, fonts): precached, then served stale-while-revalidate.
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
-//  - Other origins (the ESV / NLT APIs): never cached, always live.
-const VERSION = 'aa2d714436';                         // rewritten by tools/build-precache.mjs
+//  - Other origins (audio): never cached, always live.
+const VERSION = '14717c4e60';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
 
@@ -73,6 +73,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/__pin')) return;                      // a private copy's PIN pages always go to the server
   if (url.pathname.includes('/data/')) { event.respondWith(cacheFirst(request)); return; }
   if (request.mode === 'navigate') {
     // one page app: every navigation is index.html

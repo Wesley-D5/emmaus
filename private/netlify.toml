@@ -1,0 +1,13 @@
+# A private copy of Emmaus: the static site in site/ behind the PIN gate in netlify/edge-functions/gate.js.
+[build]
+  publish = "site"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+
+# local testing with "netlify dev": plain files, no framework
+[dev]
+  framework = "#static"

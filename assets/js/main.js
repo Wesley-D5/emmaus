@@ -228,6 +228,9 @@ function once(key) {
 const retryOnce = () => once('emmaus:retry');
 document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
 
+// a private copy (tools/build-private.mjs) loads its built-in Bibles and keeps an eye on its sign-in
+if (CONFIG.bundle || CONFIG.gate) import('./lib/private.js').then((m) => m.initPrivate()).catch(() => {});
+
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   const updating = !!navigator.serviceWorker.controller;           // false on a first visit, where there is nothing old to mix
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
