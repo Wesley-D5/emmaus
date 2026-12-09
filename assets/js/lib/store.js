@@ -17,8 +17,6 @@ const DEFAULTS = {
     voice: '',                // device voice URI, '' = best available
     narratorBy: {},           // chosen recording per translation (other than the BSB): { KJV: 'lv-kjv' }
     own: {},                  // Bibles added from the reader's own files: id -> { name, verses, t, file }
-    esvKey: '',
-    nltKey: '',
     canonOrder: 'english',    // english | tanak
   },
   highlights: {},             // gv -> color
@@ -184,7 +182,6 @@ export function togglePlanDay(id, i) {
 // ---- backup -----------------------------------------------------------------
 export function exportData() {
   const copy = structuredClone(state);
-  copy.settings.esvKey = ''; copy.settings.nltKey = '';
   return JSON.stringify({ app: 'emmaus', version: 1, exported: new Date().toISOString(), data: copy }, null, 2);
 }
 export function importData(json) {

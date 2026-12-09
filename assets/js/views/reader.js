@@ -3,7 +3,8 @@ import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, bookIndex, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
 import { addToNote } from '../lib/notebook.js';
-import { TRANSLATIONS, translation, availableTranslations, isAvailable, isOwned, onlineKey, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
+import { addBibles } from '../lib/addbible.js';
+import { translation, availableTranslations, isAvailable, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
 import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead } from '../lib/store.js';
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
@@ -161,12 +162,10 @@ export default async function reader(ctx) {
       }
     }
     const prev = prevChapter(b, c), next = nextChapter(b, c);
-    const notices = [settings.translation, settings.parallel].map((id) => id && translation(id).notice).filter(Boolean);
     const foot = h('footer.ch-foot',
       h('div.ch-nav',
         prev ? h('a.card.card-hover.ch-nav-card', { href: refHref(chRef(prev.b, prev.c)) }, h('span', { html: icon('arrow-l') }), h('div', h('small', 'Previous'), h('b', formatRef(chRef(prev.b, prev.c))))) : h('span'),
-        next ? h('a.card.card-hover.ch-nav-card.next', { href: refHref(chRef(next.b, next.c)) }, h('div', h('small', 'Next'), h('b', formatRef(chRef(next.b, next.c)))), h('span', { html: icon('arrow-r') })) : h('span')),
-      notices.map((t) => h('p.ch-notice', t)));
+        next ? h('a.card.card-hover.ch-nav-card.next', { href: refHref(chRef(next.b, next.c)) }, h('div', h('small', 'Next'), h('b', formatRef(chRef(next.b, next.c)))), h('span', { html: icon('arrow-r') })) : h('span')));
     chapterEl.replaceChildren(head, body, foot);
     document.title = `${title()} · Emmaus`;
     observeEnd(foot);
@@ -322,7 +321,6 @@ export default async function reader(ctx) {
     const texts = await Promise.all(list.map((t) => getChapter(t.id, b, c).then((ch) => ch[ref.v - 1] || '').catch(() => '')));
     const wrap = h('div.compare');
     list.forEach((t, i) => { if (texts[i]) wrap.append(h('div.cmp', { 'data-in': '' }, h('div.cmp-head', h('b', t.id), h('span', t.name)), h('p.serif', texts[i]))); });
-    if (!onlineKey('ESV') || !onlineKey('NLT')) wrap.append(h('p.study-hint', { 'data-in': '', html: 'Want the ESV or NLT here too? Add a free API key in <a class="ref-link" href="#/settings">Settings</a>.' }));
     return wrap;
   }
 
@@ -361,18 +359,24 @@ export default async function reader(ctx) {
     const cur = parallel ? settings.parallel : settings.translation;
     const items = [];
     if (parallel) items.push(h(`button.menu-item${!cur ? '.on' : ''}`, { onclick: () => { closeMenu(); setSetting('parallel', ''); reload(); } }, h('b', '—'), h('span', h('strong', 'Single column'), h('small', 'Turn off side-by-side'))));
-    for (const t of [...TRANSLATIONS].sort((x, y) => isAvailable(y.id) - isAvailable(x.id))) {
-      const locked = !isAvailable(t.id);
+    for (const t of availableTranslations()) {
       if (parallel && t.id === settings.translation) continue;
-      items.push(h(`button.menu-item${cur === t.id ? '.on' : ''}${locked ? '.locked' : ''}`, {
+      items.push(h(`button.menu-item${cur === t.id ? '.on' : ''}`, {
         onclick: () => {
           closeMenu();
-          if (locked) { location.hash = '#/settings?bibles'; return; }
           if (parallel) setSetting('parallel', t.id); else { setSetting('translation', t.id); if (settings.parallel === t.id) setSetting('parallel', ''); }
           if (parallel && interlinear) setInterlinear(false); else reload();
         },
-      }, h('b', t.id), h('span', h('strong', t.name), h('small', locked ? (t.online ? 'Add your copy or a free key in Settings →' : 'Add your own copy in Settings →') : isOwned(t.id) ? 'Your copy · saved on this device' : t.online ? 'Live from the publisher with your key' : t.note)), locked ? h('i', { html: icon('lock') }) : null));
+      }, h('b', t.id), h('span', h('strong', t.name), h('small', t.note))));
     }
+    // your own Bibles are added straight from here: pick the files, and they join the list
+    items.push(h('button.menu-item.menu-add', {
+      onclick: async () => {
+        closeMenu();
+        const added = await addBibles({ onStatus: (t) => toast(t, 'book') });
+        if (added) toast(added.length === 1 ? `Added ${added[0]}` : `Added ${added.length} Bibles`);
+      },
+    }, h('b', { html: icon('plus') }), h('span', h('strong', 'Add a Bible'), h('small', 'NIV, ESV, NASB, CSB, NLT, NRSV… from your own files'))));
     popMenu(anchor, [h('div.menu-title', parallel ? 'Compare with' : 'Translation'), ...items]);
   }
   function typeMenu(anchor) {
@@ -409,8 +413,8 @@ export default async function reader(ctx) {
   el.append(player);
 
   const isPaused = () => (mode === 'human' ? audio.paused : devPaused);
-  /** Recordings of the translation on screen that cover this book (and whose publisher's key, if one is needed, is here). */
-  const ownNarrators = () => narratorsFor(settings.translation, b).filter((n) => !n.needs || onlineKey(n.needs));
+  /** Recordings of the translation on screen that cover this book. */
+  const ownNarrators = () => narratorsFor(settings.translation, b);
   const standIn = () => { const list = standIns(); return list.find((x) => x.id === settings.narrator) || list[0]; };
   function listenPlan() {
     if (settings.listenWith !== 'device' && navigator.onLine !== false) {
@@ -565,10 +569,7 @@ export default async function reader(ctx) {
     if (tr !== 'BSB') {
       // a narrator reading the BSB while you follow in your own translation
       items.push(h('div.menu-title', people.length ? 'Or a narrator reading the BSB' : 'Human narration · reads the BSB'));
-      if (!own.length) {
-        const locked = narratorsFor(tr, b).find((n) => n.needs && !onlineKey(n.needs));
-        items.push(h('p.menu-note', locked ? `${locked.name}’s ${tr} recording plays here once you add your free ${tr} key in Settings.` : `No free recording of the ${tr} may be played inside another app, so a narrator reads the Berean Standard Bible while you follow along. The wording will differ a little.`));
-      }
+      if (!own.length) items.push(h('p.menu-note', `There is no free recording of the ${tr} that can play here, so a narrator reads the Berean Standard Bible while you follow along. The wording will differ a little.`));
       for (const n of standIns().slice(0, people.length ? 1 : 3)) items.push(row(n, playing(n, true), n.name, 'Recorded reading of the BSB · public domain'));
     }
     const links = officialAudio(tr, b, c);

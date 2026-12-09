@@ -2,7 +2,6 @@
 // owner publishes it.
 //   BSB   – the Berean Bible's own narrators (openbible.com, CC0)
 //   KJV / ASV / YLT – LibriVox volunteer readings (archive.org, public domain) for the books that have one
-//   ESV   – Crossway's "Hear the Word" recording, streamed from esv.org's audio host
 // Other translations have no free recording that may be played inside another app. For those a
 // narrator reads the BSB while you follow along, and the menu links to the publisher's own free player.
 // Offline, or when the reader prefers it, the best voice on the device reads the text on screen.
@@ -18,13 +17,9 @@ const librivox = (tr) => (b, c) => {
   const file = Array.isArray(files) ? files[c - 1] : files.replace(/\{(\d)\}/, (_, w) => String(c).padStart(+w, '0'));
   return `https://archive.org/download/${item}/${file}`;
 };
-// esv.org names a chapter "John+3"; a one-chapter book is just its name ("Jude").
-const esv = (b, c) => `https://audio.esv.org/hw/mq/${BOOKS[b].name.replace(/ /g, '+')}${BOOKS[b].v.length === 1 ? '' : `+${c}`}.mp3`;
-
 /**
  * kind 'human' = a known person reading. kind 'other' = a recording whose maker does not say.
  * has(b)       = the recording covers that book (omitted: all of them).
- * needs        = the reader must have added their own key for that publisher.
  */
 export const NARRATORS = [
   { id: 'souer', name: 'Bob Souer', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('souer', 'BSB', '') },
@@ -34,7 +29,6 @@ export const NARRATORS = [
   { id: 'kjv', name: 'King James recording', tr: 'KJV', kind: 'other', note: 'From openbible.com, which does not say who or what the voice is', url: openbible('kjv', 'KJV', '') },
   { id: 'lv-asv', name: 'LibriVox volunteer', tr: 'ASV', kind: 'human', note: 'A person reading the ASV · public domain · archive.org', has: (b) => !!LIBRIVOX.ASV[b], url: librivox('ASV') },
   { id: 'lv-ylt', name: 'LibriVox volunteer', tr: 'YLT', kind: 'human', note: 'A person reading Young’s Literal · public domain · archive.org', has: (b) => !!LIBRIVOX.YLT[b], url: librivox('YLT') },
-  { id: 'esv-heath', name: 'David Cochran Heath', tr: 'ESV', kind: 'human', note: 'Hear the Word · streamed from esv.org · ℗ Crossway', needs: 'ESV', url: esv },
 ];
 /** Recordings of this translation that cover this book. */
 export const narratorsFor = (trId, b = 0) => NARRATORS.filter((n) => n.tr === trId && (!n.has || n.has(b)));

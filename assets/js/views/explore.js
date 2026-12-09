@@ -40,7 +40,9 @@ async function versePairs(ciA, ciB) {
 }
 
 export default async function view(ctx) {
-  let D = null, atlas = null, sel = null, pair = null, expanded = false, placeholder = null, openRow = null, hintTimer = 0;
+  let D = null, atlas = null, sel = null, pair = null, expanded = false, auto = false, placeholder = null, openRow = null, hintTimer = 0;
+  // a phone on its side: too short for a page, so the map takes the whole screen with the details beside it
+  const sideways = matchMedia('(orientation: landscape) and (max-height: 500px)');
   const filter = { mode: 'all', minW: 2 };
   const coarse = matchMedia('(pointer: coarse)').matches;
   const fromParams = (p) => { const b = p[0] ? bookIndex(p[0]) : -1; if (b < 0) return null; const c = +p[1]; return c >= 1 && c <= chapterCount(b) ? { b, c } : { b }; };
@@ -51,6 +53,7 @@ export default async function view(ctx) {
   const zoomTag = h('span.atlas-zoom', { 'aria-live': 'off' }, '1×');
   const tool = (ic, label, fn) => h('button.icon-btn', { type: 'button', 'aria-label': label, title: label, onclick: fn, html: icon(ic) });
   const expandBtn = tool('expand', 'Fill the screen', () => toggleExpand());
+  const leaveBtn = h('button.icon-btn.atlas-leave', { type: 'button', 'aria-label': 'Back', title: 'Back', html: icon('chev-l'), onclick: () => { if (history.state?.i > 0) history.back(); else location.hash = '#/'; } });
   const tools = h('div.atlas-tools', zoomTag, tool('minus', 'Zoom out', () => atlas?.zoomBy(0.5)), tool('plus', 'Zoom in', () => atlas?.zoomBy(2)),
     tool('fit', 'Show the whole Bible', () => atlas?.reset()), expandBtn);
   const hintText = coarse ? 'Drag to move · pinch to zoom · tap a book, then a chapter · double-tap to dive in'
@@ -73,7 +76,7 @@ export default async function view(ctx) {
   seg.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.dataset.m === filter.mode) return;
     filter.mode = b.dataset.m; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    atlas?.setFilter({ mode: filter.mode }); renderPanel(false);
+    atlas?.setFilter({ mode: filter.mode }); markFilter(); renderPanel(false);
   });
   const strengthOut = h('output', 'All links');
   const strength = h('input', { type: 'range', min: '2', max: '30', step: '1', value: '2', 'aria-label': 'Only show links at least this strong' });
@@ -81,16 +84,34 @@ export default async function view(ctx) {
   strength.addEventListener('input', () => {
     filter.minW = +strength.value;
     strengthOut.textContent = filter.minW <= 2 ? 'All links' : `${filter.minW}+ shared verses`;
-    atlas?.setFilter({ minW: filter.minW });
+    atlas?.setFilter({ minW: filter.minW }); markFilter();
     cancelAnimationFrame(strengthRaf); strengthRaf = requestAnimationFrame(() => renderPanel(false));
   });
 
+  const filterBtn = h('button.icon-btn.atlas-filter-btn', { type: 'button', 'aria-label': 'Filters', title: 'Filters', 'aria-expanded': 'false', html: icon('sliders') });
+  filterBtn.addEventListener('click', () => { const on = stage.classList.toggle('filters-open'); filterBtn.setAttribute('aria-expanded', String(on)); requestAnimationFrame(() => atlas?.resize()); });
+  const markFilter = () => filterBtn.classList.toggle('on', filter.mode !== 'all' || filter.minW > 2);
   const stage = h('section.card.atlas', { dataset: { color: 'gold' } },
-    h('div.atlas-bar', form, seg, h('label.atlas-strength', h('span', 'Strength'), strength, strengthOut)),
+    h('div.atlas-bar', form, filterBtn, h('div.atlas-filters', seg, h('label.atlas-strength', h('span', 'Strength'), strength, strengthOut))),
     h('div.atlas-main',
-      h('div.atlas-map', h('div.atlas-head', crumbs, tools), h('div.atlas-cv', canvas), hint),
+      h('div.atlas-map', h('div.atlas-head', leaveBtn, crumbs, tools), h('div.atlas-cv', canvas), hint),
       h('aside.atlas-panel', { 'aria-label': 'Details' }, panel)));
   const ranks = h('div.explore-grid');
+
+  // ?fps in the address shows how long frames take while the map moves (for checking a slow device)
+  let meter = null;
+  if (/[?&]fps\b/.test(location.search)) {
+    const tag = h('span.atlas-fps', '–'); let last = 0, until = 0, on = false, gaps = [];
+    const tick = (t) => {
+      if (last) gaps.push(t - last); last = t;
+      if (t < until) return requestAnimationFrame(tick);
+      on = false; last = 0;
+      if (gaps.length > 5) { const s = [...gaps].sort((x, y) => x - y); tag.textContent = `${gaps.length}f · avg ${(s.reduce((p, c) => p + c, 0) / s.length).toFixed(1)} · p90 ${s[Math.floor(s.length * 0.9)].toFixed(0)} · max ${s[s.length - 1].toFixed(0)} ms`; }
+      gaps = [];
+    };
+    meter = () => { until = performance.now() + 250; if (!on) { on = true; requestAnimationFrame(tick); } };
+    canvas.after(tag);
+  }
 
   // ---------------------------------------------------------------- navigation
   function go(t, fly, scroll) {
@@ -112,13 +133,21 @@ export default async function view(ctx) {
     crumbs.replaceChildren(...parts); crumbs.scrollLeft = crumbs.scrollWidth;
   }
   function toggleExpand(force) {
-    const next = force ?? !expanded; if (next === expanded) return;
-    expanded = next;
+    const next = force ?? !expanded;
+    if (next === expanded) return;
+    if (!next && sideways.matches) return;                  // on its side a phone always shows the full-screen map
+    expanded = next; auto = expanded && sideways.matches;
     if (expanded) { placeholder = h('div', { style: { height: `${stage.offsetHeight}px` } }); stage.before(placeholder); document.body.append(stage); }
     else { placeholder?.replaceWith(stage); placeholder = null; }
     stage.classList.toggle('expanded', expanded); document.documentElement.classList.toggle('atlas-lock', expanded);
     expandBtn.innerHTML = icon(expanded ? 'shrink' : 'expand');
     const label = expanded ? 'Back to the page' : 'Fill the screen'; expandBtn.title = label; expandBtn.setAttribute('aria-label', label);
+    requestAnimationFrame(() => atlas?.resize());
+  }
+  /** Turning the phone: sideways fills the screen, upright goes back to the page (unless you had filled the screen yourself). */
+  function onTurn() {
+    if (sideways.matches) { if (!expanded) toggleExpand(true); }
+    else if (expanded && auto) { auto = false; toggleExpand(false); }
     requestAnimationFrame(() => atlas?.resize());
   }
 
@@ -217,7 +246,8 @@ export default async function view(ctx) {
         h('li', h('i.lg-height'), h('span', h('b', 'Height'), ' is distance. Tall arcs cross centuries; low ones stay inside a book.')),
         h('li', h('i.lg-hue'), h('span', h('b', 'Colour'), ' follows height: gold stays close, violet spans the canon.')),
         h('li', h('i.lg-glow'), h('span', h('b', 'Brightness'), ' is strength: the more verses two chapters share, the brighter the thread.')),
-        h('li', h('i.lg-bars'), h('span', h('b', 'Bars'), ' are chapters, as tall as they are long, coloured by section.')))),
+        h('li', h('i.lg-bars'), h('span', h('b', 'Bars'), ' are chapters, as tall as they are long, coloured by section.')),
+        coarse ? h('li', h('i.lg-touch'), h('span', h('b', 'Touch.'), ' Drag to move, pinch to zoom, tap a book and then a chapter, double-tap to dive in. Turn the phone sideways for a wider map.')) : null)),
     ];
   }
   function bookPanel(b) {
@@ -266,6 +296,12 @@ export default async function view(ctx) {
     const kids = !sel ? wholePanel() : pair != null ? pairPanel(sel.b, pair) : sel.c != null ? chapterPanel(sel.b, sel.c) : bookPanel(sel.b);
     panel.replaceChildren(...kids.flat());
     panel.parentElement.scrollTop = 0; panel.scrollTop = 0;
+    // on a phone the map stays pinned while the page scrolls under it: start each new panel at its top
+    const map = stage.querySelector('.atlas-map'), main = stage.querySelector('.atlas-main');
+    if (!expanded && getComputedStyle(map).position === 'sticky') {
+      const pin = parseFloat(getComputedStyle(map).top) || 0, gap = main.getBoundingClientRect().top - pin;
+      if (gap < -1) window.scrollBy(0, gap);
+    }
     if (animate && !reduced()) panel.animate?.([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
   }
 
@@ -299,14 +335,16 @@ export default async function view(ctx) {
       renderCrumbs();
       atlas = createAtlas(canvas, {
         wheelZoom: () => expanded,
+        gl: !/[?&]atlas=2d\b/.test(location.search),             // ?atlas=2d draws without the graphics chip, for comparing
         onSelect: (s, p) => { sel = s; pair = p; stage.dataset.color = s ? secColor(s.b) : 'gold'; renderCrumbs(); renderPanel(); syncUrl(); },
         onHover: (t) => { canvas.style.cursor = t ? 'pointer' : ''; },
-        onView: ({ zoom }) => { zoomTag.textContent = `${zoom < 10 ? (Math.round(zoom * 10) / 10) : Math.round(zoom)}×`; },
+        onView: ({ zoom }) => { zoomTag.textContent = `${zoom < 10 ? (Math.round(zoom * 10) / 10) : Math.round(zoom)}×`; meter?.(); },
         onHint: () => {
           if (coarse) return;
           hint.classList.add('flash'); clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.classList.remove('flash'), 1600);
         },
       });
+      sideways.addEventListener('change', onTurn); if (sideways.matches) onTurn();
       atlas.ready.then((data) => {
         D = data; renderPanel(); renderRanks();
         const first = fromParams(ctx.params);
@@ -319,10 +357,10 @@ export default async function view(ctx) {
     },
     key(e) {
       if (e.key !== 'Escape') return;
-      if (expanded) toggleExpand(false); else if (sel) { atlas.select(null); }
+      if (expanded && !sideways.matches) toggleExpand(false); else if (sel) { atlas.select(null); }
     },
     destroy() {
-      clearTimeout(hintTimer); cancelAnimationFrame(strengthRaf);
+      clearTimeout(hintTimer); cancelAnimationFrame(strengthRaf); sideways.removeEventListener('change', onTurn);
       if (expanded) { stage.remove(); document.documentElement.classList.remove('atlas-lock'); }
       atlas?.destroy();
     },

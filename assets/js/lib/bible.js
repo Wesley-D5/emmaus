@@ -1,31 +1,29 @@
 // Bible data access: translations, interlinear, lexicon, cross-references, search.
-import CONFIG from '../../../config.js';
 import { BOOKS, parseRef, expandRef, gv, fromGv, spanRef, TOTAL_VERSES, verseCount } from './ref.js';
 import { settings } from './store.js';
 
 import { owned, isOwned, ownBook } from './own.js';
 
-// Three kinds of translation:
+// Two kinds of translation:
 //   bundled  – public-domain text shipped with Emmaus
-//   online   – read live from the publisher's API with the reader's own free key (ESV, NLT)
-//   own      – copyrighted text the reader adds from an e-book they own; stored on their device only
+//   own      – a translation added from your own e-book file; kept on the device, never in this repository
 export const TRANSLATIONS = [
   { id: 'BSB', name: 'Berean Standard Bible', note: 'Modern English · public domain' },
   { id: 'KJV', name: 'King James Version', note: '1611/1769 · public domain' },
   { id: 'ASV', name: 'American Standard Version', note: '1901 · public domain' },
   { id: 'YLT', name: 'Young’s Literal Translation', note: '1898 · very literal · public domain' },
   { id: 'NHEB', name: 'New Heart English Bible', note: 'Modern English · public domain' },
-  { id: 'ESV', name: 'English Standard Version', note: 'Add your copy, or read live with a free API key', online: true, own: true,
+  { id: 'ESV', name: 'English Standard Version', note: 'Essentially literal', own: true,
     notice: 'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.' },
-  { id: 'NLT', name: 'New Living Translation', note: 'Add your copy, or read live with a free API key', online: true, own: true,
+  { id: 'NLT', name: 'New Living Translation', note: 'Thought for thought, easy to read', own: true,
     notice: 'Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.' },
-  { id: 'NIV', name: 'New International Version', note: 'Add your own copy from a file', own: true,
+  { id: 'NIV', name: 'New International Version', note: 'Between literal and thought for thought', own: true,
     notice: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.' },
-  { id: 'NASB', name: 'New American Standard Bible', note: 'Add your own copy from a file', own: true,
+  { id: 'NASB', name: 'New American Standard Bible', note: 'Very literal', own: true,
     notice: 'Scripture quotations marked NASB are taken from the New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995, 2020 by The Lockman Foundation. Used by permission. All rights reserved.' },
-  { id: 'CSB', name: 'Christian Standard Bible', note: 'Add your own copy from a file', own: true,
+  { id: 'CSB', name: 'Christian Standard Bible', note: 'Clear and close to the original', own: true,
     notice: 'Scripture quotations marked CSB have been taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission. Christian Standard Bible® and CSB® are federally registered trademarks of Holman Bible Publishers.' },
-  { id: 'NRSV', name: 'New Revised Standard Version', note: 'Add your own copy from a file', own: true,
+  { id: 'NRSV', name: 'New Revised Standard Version', note: 'Widely used in churches and study', own: true,
     notice: 'Scripture quotations marked NRSV are from the New Revised Standard Version Bible, copyright © 1989 National Council of the Churches of Christ in the United States of America. Used by permission. All rights reserved worldwide.' },
 ];
 /** Keep the list in step with Bibles added on this device (including ones Emmaus has no entry for). */
@@ -37,15 +35,14 @@ export function syncOwned() {
 }
 syncOwned();
 export const translation = (id) => TRANSLATIONS.find((t) => t.id === id) || TRANSLATIONS[0];
-export const onlineKey = (id) => (id === 'ESV' ? settings.esvKey || CONFIG.esvKey : id === 'NLT' ? settings.nltKey || CONFIG.nltKey : '') || '';
 export { isOwned };
-/** Text is on this device (bundled, or added from the reader's own file). */
-export const isLocal = (id) => { const t = translation(id); return isOwned(t.id) || (!t.online && !t.own); };
+/** The text is on this device: bundled, or added from your own file. */
+export const isLocal = (id) => { const t = translation(id); return isOwned(t.id) || !t.own; };
 /** Translations usable right now. */
-export const availableTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id) || (t.online && onlineKey(t.id)));
-export const isAvailable = (id) => availableTranslations().some((t) => t.id === id);
-export const localTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id));
-/** A translation id that is safe to use for on-device features (search, previews). */
+export const availableTranslations = () => TRANSLATIONS.filter((t) => isLocal(t.id));
+export const isAvailable = (id) => isLocal(id) && translation(id).id === id;
+export const localTranslations = availableTranslations;
+/** A translation id that is safe to use (falls back to the BSB when one has been removed). */
 export const localId = (id = settings.translation) => (isLocal(id) ? translation(id).id : 'BSB');
 
 const BASE = new URL('../../../data/', import.meta.url).href;
@@ -68,10 +65,7 @@ export const loadBook = (tr, b) => (isOwned(tr) ? ownBook(tr, b) : json(`text/${
 /** Verses of a chapter as an array of strings (index 0 = verse 1). */
 export async function getChapter(tr, b, c) {
   const t = translation(tr);
-  if (!isLocal(t.id)) {
-    if (t.online && onlineKey(t.id)) return onlineChapter(t.id, b, c);
-    throw new Error(t.online ? `Add your own copy of the ${t.id}, or a free ${t.id} API key, in Settings.` : `Add your own copy of the ${t.id} in Settings to read it here.`);
-  }
+  if (!isLocal(t.id)) throw new Error(`Add the ${t.id} from your own file in Settings to read it here.`);
   return (await loadBook(t.id, b))[c - 1] || [];
 }
 
@@ -85,50 +79,6 @@ export async function getPassage(ref, tr = localId()) {
 export async function getVerseText(g, tr = localId()) {
   const { b, c, v } = fromGv(g);
   return (await loadBook(localId(tr), b))[c - 1]?.[v - 1] || '';
-}
-
-// ---------------------------------------------------------------- licensed translations (live)
-const onlineCache = new Map();
-async function onlineChapter(id, b, c) {
-  const k = `${id}/${b}/${c}`;
-  if (onlineCache.has(k)) return onlineCache.get(k);
-  const key = onlineKey(id);
-  if (!key) throw new Error(`Add your free ${id} API key in Settings to read the ${id}.`);
-  const p = (id === 'ESV' ? esvChapter(key, b, c) : nltChapter(key, b, c)).catch((e) => { onlineCache.delete(k); throw e; });
-  onlineCache.set(k, p);
-  return p;
-}
-async function esvChapter(key, b, c) {
-  const q = `${BOOKS[b].name} ${c}:1-${verseCount(b, c)}`;
-  const opts = 'include-passage-references=false&include-verse-numbers=true&include-first-verse-numbers=true&include-footnotes=false&include-footnote-body=false&include-headings=false&include-short-copyright=false&include-copyright=false&include-passage-horizontal-lines=false&include-heading-horizontal-lines=false&include-selahs=true&indent-poetry=false&indent-paragraphs=0&indent-poetry-lines=0&indent-declares=0&indent-psalm-doxology=0&line-length=0';
-  const r = await fetch(`https://api.esv.org/v3/passage/text/?q=${encodeURIComponent(q)}&${opts}`, { headers: { Authorization: `Token ${key}` } });
-  if (r.status === 401 || r.status === 403) throw new Error('The ESV API rejected this key. Check it in Settings.');
-  if (r.status === 429) throw new Error('The ESV API limit has been reached for now. Try again later.');
-  if (!r.ok) throw new Error(`The ESV API is unavailable (${r.status}).`);
-  const data = await r.json();
-  const text = (data.passages || []).join(' ');
-  const out = [];
-  const parts = text.split(/\[(\d+)\]/);
-  for (let i = 1; i < parts.length; i += 2) out[+parts[i] - 1] = parts[i + 1].replace(/\s+/g, ' ').trim();
-  for (let i = 0; i < out.length; i++) if (out[i] == null) out[i] = '';
-  if (!out.length) throw new Error('The ESV API returned no text for this chapter.');
-  return out;
-}
-async function nltChapter(key, b, c) {
-  const r = await fetch(`https://api.nlt.to/api/passages?ref=${encodeURIComponent(BOOKS[b].name)}.${c}&version=NLT&key=${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`The NLT API is unavailable (${r.status}).`);
-  const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-  const out = [];
-  for (const ve of doc.querySelectorAll('verse_export')) {
-    const n = +ve.getAttribute('vn');
-    if (!n) continue;
-    ve.querySelectorAll('h1,h2,h3,h4,h5,.vn,.tn,a.a-tn,.subhead,.chapter-number').forEach((x) => x.remove());
-    const text = [...ve.querySelectorAll('p')].map((p) => p.textContent.trim()).filter(Boolean).join(' ') || ve.textContent;
-    out[n - 1] = (out[n - 1] ? out[n - 1] + ' ' : '') + text.replace(/\s+/g, ' ').trim();
-  }
-  for (let i = 0; i < out.length; i++) if (out[i] == null) out[i] = '';
-  if (!out.length) throw new Error('The NLT API returned no text. Check your key in Settings.');
-  return out;
 }
 
 // ---------------------------------------------------------------- interlinear

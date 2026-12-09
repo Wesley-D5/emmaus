@@ -443,18 +443,23 @@ function parseMobiFont(bin, out) {
 
 // ---------------------------------------------------------------- packs (device-to-device copies)
 const PACK = 'emmaus-bible';
-export async function makePack({ id, name, books }) {
-  const json = JSON.stringify({ format: PACK, v: 1, id, name, books });
+/** One Bible ({ id, name, books }) or several in a single file. */
+export async function makePack(bibles) {
+  const list = Array.isArray(bibles) ? bibles : [bibles];
+  const json = JSON.stringify(list.length === 1 ? { format: PACK, v: 1, ...list[0] } : { format: PACK, v: 2, bibles: list });
   if (typeof CompressionStream === 'undefined') return new Blob([json], { type: 'application/json' });
   return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 async function readPack(blob, head) {
   const text = head[0] === 0x1f && head[1] === 0x8b ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await blob.text();
   const data = JSON.parse(text);
-  if (data.format !== PACK || !Array.isArray(data.books) || data.books.length !== 66) throw new Error('This file is not an Emmaus Bible copy.');
-  const out = new Out();
-  out.books = data.books;
-  return { ...finish(out), id: String(data.id).slice(0, 8), name: String(data.name).slice(0, 60), layout: 'pack' };
+  const list = data.format === PACK && Array.isArray(data.bibles) ? data.bibles : [data];
+  if (data.format !== PACK || !list.length || list.some((x) => !Array.isArray(x.books) || x.books.length !== 66)) throw new Error('This file is not an Emmaus Bible copy.');
+  return list.map((x) => {
+    const out = new Out();
+    out.books = x.books;
+    return { ...finish(out), id: String(x.id).slice(0, 8), name: String(x.name).slice(0, 60), layout: 'pack' };
+  });
 }
 
 // ---------------------------------------------------------------- entry point
@@ -462,11 +467,18 @@ async function readPack(blob, head) {
  * Read a Bible e-book. Returns { id, name, books[66][chapter][verse], verses, chapters, missing[], layout }.
  * onProgress(fraction 0..1) is called as it works.
  */
+const isPack = (head) => (head[0] === 0x1f && head[1] === 0x8b) || head[0] === 0x7b;
+/** Every Bible in a file: one for an e-book, one or more for a copy made in Emmaus. */
+export async function importBibles(file, onProgress = () => {}) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (isPack(head)) { const list = await readPack(file, head); onProgress(1); return list; }
+  return [await importBible(file, onProgress)];
+}
 export async function importBible(file, onProgress = () => {}) {
   const head = new Uint8Array(await file.slice(0, 68).arrayBuffer());
   const fileName = file.name || '';
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  if ((head[0] === 0x1f && head[1] === 0x8b) || head[0] === 0x7b) return readPack(file, head);
+  if (isPack(head)) return (await readPack(file, head))[0];
 
   if (head[0] === 0x50 && head[1] === 0x4b) {
     const { zip, title, docs } = await readEpub(file);

@@ -92,11 +92,69 @@ export function pairLinks(D, b1, b2, { mode = 'all', minW = 2 } = {}) {
 
 // ---------------------------------------------------------------- engine
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const MODE_ID = { all: 0, cross: 1, ot: 2, nt: 3 };
+const RISE = 0.7;                           // arc height grows with distance^RISE, so zooming is a pure stretch
+const RISE_GL = RISE.toFixed(3);
+
+// The arcs are drawn by the graphics chip (WebGL 2): every arc is one instance of a thin ribbon that the vertex
+// shader bends into a half-ellipse, so all 42,000 can be redrawn every frame while you pan and pinch. Only the part
+// of an arc that is on screen gets vertices, which keeps close-ups smooth. Labels, bars and the minimap stay on the
+// 2D canvas above. Without WebGL 2 the older 2D drawing below is used instead.
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aV;      // x: 0..1 along the arc, y: -1 or +1 across it
+layout(location=1) in vec2 aAZ;     // the chapter at each end
+layout(location=2) in vec4 aCol;    // colour and strength
+layout(location=3) in vec2 aWD;     // x: line width in px, y: 0 grows from the left end, 1 from the right
+uniform vec4 uView;                 // first chapter, chapters across, left padding, width of the line of chapters
+uniform vec4 uGeom;                 // baseline y, tallest arc, canvas width, canvas height
+uniform vec4 uOpt;                  // strength multiplier, extra width, how much of the arc is drawn (0..1), filter
+uniform float uOtEnd;
+uniform vec4 uFrag;
+out vec4 vCol; out float vAcross; out float vHalf;
+const float PI = 3.141592653589793;
+void main() {
+  float a = aAZ.x, z = aAZ.y, k = uView.w / uView.y;
+  float lo = uView.x - 0.5, hi = uView.x + uView.y - 0.5;
+  bool seen = (a >= lo && a <= hi) || (z >= lo && z <= hi);
+  int mode = int(uOpt.w + 0.5);
+  bool ok = mode == 0 || (mode == 1 && a < uOtEnd && z >= uOtEnd) || (mode == 2 && z < uOtEnd) || (mode == 3 && a >= uOtEnd);
+  float x1 = uView.z + (a + 0.5 - uView.x) * k, x2 = uView.z + (z + 0.5 - uView.x) * k;
+  float rx = max((x2 - x1) * 0.5, 0.0001), cx = x1 + rx;
+  float ry = max(1.5, uGeom.y * pow(rx / (uView.w * 0.5), ${RISE_GL}));
+  float t0 = acos(clamp((cx + 4.0) / rx, -1.0, 1.0));
+  float t1 = acos(clamp((cx - uGeom.z - 4.0) / rx, -1.0, 1.0));
+  if (aWD.y < 0.5) t1 = min(t1, PI * uOpt.z); else t0 = max(t0, PI * (1.0 - uOpt.z));
+  if (!seen || !ok || t1 <= t0) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
+  float t = mix(t0, t1, aV.x), sn = sin(t), cs = cos(t);
+  vec2 p = vec2(cx - rx * cs, uGeom.x - ry * sn);
+  vec2 n = normalize(vec2(ry * cs, rx * sn) + vec2(0.0, 1e-6));
+  float halfW = 0.5 * (aWD.x + uOpt.y);
+  float edge = halfW + 1.0 / uFrag.y;
+  p += n * aV.y * edge;
+  gl_Position = vec4(p.x / uGeom.z * 2.0 - 1.0, 1.0 - p.y / uGeom.w * 2.0, 0.0, 1.0);
+  vCol = vec4(aCol.rgb, min(1.0, aCol.a * uOpt.x));
+  vAcross = aV.y * edge; vHalf = halfW;
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec4 vCol; in float vAcross; in float vHalf;
+uniform vec4 uFrag;                 // canvas height, device pixel ratio, how far the top fades out (0..1)
+out vec4 o;
+void main() {
+  float a = vCol.a * clamp((vHalf - abs(vAcross)) * uFrag.y + 0.5, 0.0, 1.0);
+  float y = uFrag.x - gl_FragCoord.y / uFrag.y;
+  a *= mix(1.0, clamp(y / 44.0, 0.0, 1.0), uFrag.z);
+  o = vec4(vCol.rgb * a, a);
+}`;
+function hsl(hDeg, sat, lit) {
+  const f = (n) => { const k = (n + hDeg / 30) % 12; return lit - sat * Math.min(lit, 1 - lit) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0), f(8), f(4)];
+}
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const AL = [0.035, 0.07, 0.15, 0.34];      // base arc alpha by strength
 const HA = [0.16, 0.3, 0.56, 0.95];        // highlighted arc alpha by strength
 const HW = [1, 1.2, 1.6, 2.2];
-const RISE = 0.7;                           // arc height grows with distance^RISE, so zooming is a pure stretch
 const strength = (w) => (w >= 30 ? 3 : w >= 10 ? 2 : w >= 4 ? 1 : 0);
 
 /**
@@ -117,6 +175,114 @@ export function createAtlas(canvas, opts = {}) {
   let pal = null, light = false;
   const pointers = new Map(); let gesture = null, lastTap = null, inertia = 0, gs = null;
   const widths = new Map();
+  // WebGL layer under the 2D canvas
+  const glc = document.createElement('canvas'); glc.className = 'atlas-gl'; glc.setAttribute('aria-hidden', 'true');
+  let G = null, palGen = 0, detail = 1, goodFrames = 0, wasMoving = false, lastFrameT = 0, introT0 = 0;
+  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  probe.canvas.width = probe.canvas.height = 1;
+  const rgbOf = (css) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = '#000'; probe.fillStyle = css; probe.fillRect(0, 0, 1, 1); const d = probe.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255]; };
+
+  function initGL() {
+    let gl = null;
+    try { gl = glc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false }); } catch { /* no WebGL here */ }
+    if (!gl) return null;
+    try {
+      const shader = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      const u = {}; for (const n of ['uView', 'uGeom', 'uOpt', 'uFrag', 'uOtEnd']) u[n] = gl.getUniformLocation(prog, n);
+      const strip = gl.createBuffer();
+      const slot = () => {
+        const vao = gl.createVertexArray(), buf = gl.createBuffer();
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, strip); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 8); gl.vertexAttribDivisor(2, 1);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 32, 24); gl.vertexAttribDivisor(3, 1);
+        gl.bindVertexArray(null);
+        return { vao, buf, n: 0, src: null, neutral: null, gen: -1 };
+      };
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
+      return { gl, prog, u, strip, nv: 0, seg: 0, base: slot(), hl: slot(), hv: slot() };
+    } catch (e) { console.warn('Atlas: drawing in 2D instead', e); return null; }
+  }
+  /** The ribbon every arc is an instance of: more segments on a wide screen, fewer on a phone. */
+  function setSegments(n) {
+    if (!G || G.seg === n) return;
+    const data = new Float32Array((n + 1) * 4);
+    for (let i = 0; i <= n; i++) { data[i * 4] = data[i * 4 + 2] = i / n; data[i * 4 + 1] = -1; data[i * 4 + 3] = 1; }
+    G.gl.bindBuffer(G.gl.ARRAY_BUFFER, G.strip); G.gl.bufferData(G.gl.ARRAY_BUFFER, data, G.gl.STATIC_DRAW);
+    G.seg = n; G.nv = (n + 1) * 2;
+  }
+  /** Every arc, strongest first, with the colour and strength the 2D drawing used. */
+  function fillBase() {
+    const data = new Float32Array(D.M * 8);
+    for (let i = 0; i < D.M; i++) {
+      const a = D.A[i], z = D.Z[i], st = strength(D.Wt[i]), hb = Math.round((42 + ((z - a) / N) * 230) / 10);
+      const [r, g, b] = light ? hsl(hb * 10, 0.78, 0.38) : hsl(hb * 10, 0.9, 0.62), o = i * 8;
+      data[o] = a; data[o + 1] = z; data[o + 2] = r; data[o + 3] = g; data[o + 4] = b;
+      data[o + 5] = AL[st] * (0.34 + 0.66 * Math.min(1, (hb - 4) / 14)) * (light ? 1.5 : 1);
+      data[o + 6] = st === 3 ? 1.35 : 1; data[o + 7] = 0;
+    }
+    G.gl.bindBuffer(G.gl.ARRAY_BUFFER, G.base.buf); G.gl.bufferData(G.gl.ARRAY_BUFFER, data, G.gl.STATIC_DRAW);
+    G.base.n = D.M; G.base.gen = palGen;
+  }
+  /** The arcs of a selection (or of what the pointer is over), coloured by where they land. */
+  function fillSet(slot, set, neutral) {
+    const { idx, lo, hi } = set, data = new Float32Array(idx.length * 8), wide = idx.length < 400 ? 1.25 : 1;
+    for (let n = 0; n < idx.length; n++) {
+      const i = idx[n], a = D.A[i], z = D.Z[i], fromLeft = a >= lo && a <= hi, st = strength(D.Wt[i]), o = n * 8;
+      const c = neutral ? pal.textRGB : pal.secRGB[chSec[fromLeft ? z : a]];
+      data[o] = a; data[o + 1] = z; data[o + 2] = c[0]; data[o + 3] = c[1]; data[o + 4] = c[2];
+      data[o + 5] = HA[st]; data[o + 6] = HW[st] * wide; data[o + 7] = fromLeft ? 0 : 1;
+    }
+    G.gl.bindBuffer(G.gl.ARRAY_BUFFER, slot.buf); G.gl.bufferData(G.gl.ARRAY_BUFFER, data, G.gl.DYNAMIC_DRAW);
+    slot.n = idx.length; slot.src = set; slot.neutral = neutral; slot.gen = palGen;
+  }
+  function drawSet(slot, set, neutral, fade, grow) {
+    if (!set.idx.length) return;
+    if (slot.src !== set || slot.neutral !== neutral || slot.gen !== palGen) fillSet(slot, set, neutral);
+    // a big selection piles hundreds of arcs on the same pixels, and here each one adds: thin the ink as the count grows
+    const gl = G.gl, n = set.idx.length, kk = clamp(26 / Math.sqrt(n + 1), 0.16, 1.7) * fade * clamp(15 / Math.sqrt(n + 1), 0.14, 1) * (0.55 + 0.45 * clamp(innerW / 800, 0.3, 1));
+    gl.uniform4f(G.u.uOpt, kk * (neutral ? 0.45 : 1) * (light ? 1.25 : 1), 0, grow, 0);
+    gl.bindVertexArray(slot.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, G.nv, slot.n);
+  }
+  /** One frame of arcs. Returns true while more frames are wanted. */
+  function drawGL(now, boost, baseAlpha, grow, zoomIn) {
+    const gl = G.gl; let again = false;
+    const moving = pointers.size > 0 || !!fly || !!inertia || now - lastMove < 140;
+    // While things move, a slow device draws only its strongest arcs and gets the rest back the moment it stops.
+    if (moving && wasMoving) {
+      const dt = now - lastFrameT;
+      if (dt > 24 && dt < 250) { detail = Math.max(0.1, detail * 0.8); goodFrames = 0; } else if (++goodFrames > 30 && detail < 1) { detail = Math.min(1, detail * 1.15); goodFrames = 0; }
+    }
+    wasMoving = moving; lastFrameT = now;
+    let count = Mw;
+    if (moving && detail < 1) { count = Math.min(Mw, Math.max(4000, Math.floor(Mw * detail))); again = true; }
+    if (introT0 >= 0) {                                                 // the web draws itself in, strongest threads first
+      if (!introT0) introT0 = now;
+      const t = reduced() ? 1 : Math.min(1, (now - introT0) / 1100);
+      if (t < 1) { count = Math.min(count, Math.ceil(Mw * t * t)); again = true; } else introT0 = -1;
+    }
+    if (G.base.gen !== palGen) fillBase();
+    gl.viewport(0, 0, glc.width, glc.height);
+    gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.floor((H - base - 1) * dpr), glc.width, Math.ceil((base + 1) * dpr));
+    if (light) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(G.prog);
+    gl.uniform4f(G.u.uView, view.x0, view.span, padX, innerW);
+    gl.uniform4f(G.u.uGeom, base, maxH, W, H);
+    gl.uniform4f(G.u.uFrag, H, dpr, zoomIn, 0);
+    gl.uniform1f(G.u.uOtEnd, OT_END);
+    gl.uniform4f(G.u.uOpt, boost * density() * baseAlpha * ink(), boost > 2.5 ? 0.35 : 0, 1, MODE_ID[mode]);
+    gl.bindVertexArray(G.base.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, G.nv, count);
+    if (hl) drawSet(G.hl, hl, false, 1, grow);
+    if (hv && !same(sel, hover)) drawSet(G.hv, hv, !!sel, sel ? 1 : 0.6, 1);
+    gl.bindVertexArray(null);
+    return again;
+  }
 
   // ---- setup
   function palette() {
@@ -125,16 +291,20 @@ export function createAtlas(canvas, opts = {}) {
     pal = { text: v('--text') || '#f1eadb', muted: v('--muted') || '#9f998b', faint: v('--faint') || '#6d695f', chip: v('--surface-3') || '#232843', bg: v('--surface') || '#131624',
       line: light ? 'rgba(70,48,12,.22)' : 'rgba(255,244,220,.16)', gold: v('--c-gold') || '#ecbb4f', font: v('--font-ui') || 'system-ui, sans-serif',
       sec: SEC_KEYS.map((k) => v(`--c-${SECTIONS[k].color}`) || '#ecbb4f') };
+    pal.secRGB = pal.sec.map(rgbOf); pal.textRGB = rgbOf(pal.text); palGen++;
     widths.clear();
   }
   function measure() {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return false;
+    if (G && !glc.parentNode) canvas.before(glc);
     dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
     small = W < 520; padX = small ? 10 : 16; barMax = small ? 20 : 28;
     base = H - (barMax + 58 + miniH); top = 10; maxH = Math.max(40, base - top); innerW = W - padX * 2;
     row1 = base + 3 + barMax + 14; row2 = row1 + 19; miniY = row2 + 15;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    glc.width = canvas.width; glc.height = canvas.height;
+    setSegments(W < 620 ? 26 : 40);
     bump(); buildStrip(); clampView();
     return true;
   }
@@ -169,6 +339,9 @@ export function createAtlas(canvas, opts = {}) {
   }
   const boostFor = (n) => clamp(Math.sqrt(42000 / Math.max(1, n)) * 0.95, 1, 6);
   const density = () => clamp(innerW / 1000, 0.42, 1);
+  // Every GL arc adds its light (the 2D drawing merged each colour into one stroke), and on a narrow screen far more
+  // of them share each pixel, so the whole web gets less ink there.
+  const ink = () => { const far = clamp(innerW / 800, 0.36, 1), near = clamp(innerW / 520, 0.62, 1), t = clamp((N / view.span - 1) / 3, 0, 1); return (light ? 0.9 : 0.74) * (far + (near - far) * t); };
 
   function strokeBase(c, from, to, boost) {
     const ok = MODES[mode], A = D.A, Z = D.Z, Wt = D.Wt;
@@ -248,14 +421,11 @@ export function createAtlas(canvas, opts = {}) {
     pending = { cv, c, x0: view.x0, span: view.span, gen, i: Mw, boost, h: base + 2 };
   }
   function stepBuild() {
-    const t0 = performance.now(), slow = firstBuild && !reduced();
-    const chunk = slow ? Math.ceil(Mw / 64) : 2500; let quota = slow ? chunk : Infinity;
-    while (pending.i > 0 && quota > 0) {
-      const from = Math.max(0, pending.i - chunk);
-      strokeBase(pending.c, from, pending.i, pending.boost);
-      quota -= pending.i - from; pending.i = from;
-      if (performance.now() - t0 > 10) break;
-    }
+    const slow = firstBuild && !reduced();
+    const chunk = slow ? Math.ceil(Mw / 64) : 1500;
+    const from = Math.max(0, pending.i - chunk);
+    strokeBase(pending.c, from, pending.i, pending.boost);
+    pending.i = from;
     if (pending.i === 0) {
       const old = cache, done = pending; pending = null; cache = done; firstBuild = false;
       if (done.span >= N - 0.01) { const o = overview; overview = done; free(o); }
@@ -436,28 +606,10 @@ export function createAtlas(canvas, opts = {}) {
     ctx.restore();
   }
 
-  // ---- frame
-  function frame(now) {
-    raf = 0;
-    if (!alive || !D || !W) return;
+  /** The same picture without WebGL: slower, so the full web is drawn once into a bitmap and stretched while moving. */
+  function draw2D(now, boost, baseAlpha, g, zoomIn) {
     let again = false;
-    if (fly) {
-      const t = Math.min(1, (now - fly.t0) / fly.dur), e = ease(t);
-      view.span = Math.exp(fly.ls0 + (fly.ls1 - fly.ls0) * e); view.x0 = fly.c0 + (fly.c1 - fly.c0) * e - view.span / 2;
-      clampView(); lastMove = now; emitView();
-      if (t >= 1) fly = null; else again = true;
-    }
-    if (inertia && !pointers.size) {
-      view.x0 -= (inertia / innerW) * view.span; clampView(); inertia *= 0.93; lastMove = now; emitView();
-      if (Math.abs(inertia) < 0.4 || view.x0 <= 0 || view.x0 >= N - view.span) inertia = 0; else again = true;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round';
-    visCount = countVisible();
-    const boost = boostFor(visCount), live = visCount <= (small ? 1800 : 2800);
-    const wantDim = sel || hover || hot ? 1 : 0;
-    dimA += (wantDim - dimA) * (reduced() ? 1 : 0.22); if (Math.abs(wantDim - dimA) > 0.01) again = true; else dimA = wantDim;
-    const baseAlpha = 1 - dimA * (sel || hot ? (light ? 0.72 : 0.8) : 0.55);
-
+    const live = visCount <= (small ? 700 : 1400);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, base + 1); ctx.clip();
     if (live) {
       if (pending) { const p = pending; pending = null; free(p); }
@@ -475,16 +627,43 @@ export function createAtlas(canvas, opts = {}) {
       ctx.globalAlpha = 1;
       if (pending || !at(cache)) again = true;
     }
-    const grow = reduced() ? 1 : clamp((now - hlT0) / 620, 0, 1), g = 1 - Math.pow(1 - grow, 3);
-    if (grow < 1) again = true;
     if (hl) strokeHL(hl, g, false);
     if (hv && !same(sel, hover)) strokeHL(hv, 1, !!sel, sel ? 1 : 0.6);
-    const zoomIn = clamp(N / view.span - 1, 0, 1);
     if (zoomIn > 0) {
       const gr = ctx.createLinearGradient(0, 0, 0, 44); gr.addColorStop(0, `rgba(0,0,0,${zoomIn})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, 44); ctx.globalCompositeOperation = 'source-over';
     }
     ctx.restore();
+    return again;
+  }
+
+  // ---- frame
+  function frame(now) {
+    raf = 0;
+    if (!alive || !D || !W) return;
+    let again = false;
+    if (fly) {
+      const t = Math.min(1, (now - fly.t0) / fly.dur), e = ease(t);
+      view.span = Math.exp(fly.ls0 + (fly.ls1 - fly.ls0) * e); view.x0 = fly.c0 + (fly.c1 - fly.c0) * e - view.span / 2;
+      clampView(); lastMove = now; emitView();
+      if (t >= 1) fly = null; else again = true;
+    }
+    if (inertia && !pointers.size) {
+      view.x0 -= (inertia / innerW) * view.span; clampView(); inertia *= 0.93; lastMove = now; emitView();
+      if (Math.abs(inertia) < 0.4 || view.x0 <= 0 || view.x0 >= N - view.span) inertia = 0; else again = true;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round';
+    visCount = countVisible();
+    const boost = boostFor(visCount);
+    const wantDim = sel || hover || hot ? 1 : 0;
+    dimA += (wantDim - dimA) * (reduced() ? 1 : 0.22); if (Math.abs(wantDim - dimA) > 0.01) again = true; else dimA = wantDim;
+    const baseAlpha = 1 - dimA * (sel || hot ? (light ? 0.72 : 0.8) : 0.55);
+
+    const grow = reduced() ? 1 : clamp((now - hlT0) / 620, 0, 1), g = 1 - Math.pow(1 - grow, 3);
+    if (grow < 1) again = true;
+    const zoomIn = clamp(N / view.span - 1, 0, 1);
+    if (G) { if (drawGL(now, boost, baseAlpha, g, zoomIn)) again = true; }
+    else if (draw2D(now, boost, baseAlpha, g, zoomIn)) again = true;
     if (hot) drawHot();
     axisAgain = false;
     drawAxis();
@@ -628,13 +807,18 @@ export function createAtlas(canvas, opts = {}) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const ro = 'ResizeObserver' in window ? new ResizeObserver(() => { if (D && measure()) invalidate(); }) : null;
+  // the graphics chip can drop its context (the app was in the background): draw in 2D until it is back
+  glc.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = null; glc.style.visibility = 'hidden'; bump(); invalidate(); });
+  glc.addEventListener('webglcontextrestored', () => { if (!alive) return; G = initGL(); glc.style.visibility = ''; if (G) { G.seg = 0; measure(); } invalidate(); });
   const themeObs = new MutationObserver(() => { if (!D) return; palette(); bump(); buildStrip(); invalidate(); });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   const api = {
     ready: loadAtlasData().then((data) => {
       if (!alive) return data;
-      D = data; Mw = limitOf(D, minW); palette();
+      D = data; Mw = limitOf(D, minW);
+      if (opts.gl !== false) G = initGL();
+      palette();
       if (measure()) invalidate();
       ro?.observe(canvas); emitView();
       return data;
@@ -670,7 +854,7 @@ export function createAtlas(canvas, opts = {}) {
     frameBook(b, frac = 0.7) { frame2(bLo[b], bHi[b], frac); },
     frameChapter(ci, chapters = 24) { flyTo(ci + 0.5 - chapters / 2, chapters); },
     resize() { if (D && measure()) invalidate(); },
-    destroy() { alive = false; cancelAnimationFrame(raf); ro?.disconnect(); themeObs.disconnect(); bump(); if (strip) { strip.width = 0; strip.height = 0; } },
+    destroy() { alive = false; cancelAnimationFrame(raf); ro?.disconnect(); themeObs.disconnect(); bump(); if (strip) { strip.width = 0; strip.height = 0; } if (G) { G.gl.getExtension('WEBGL_lose_context')?.loseContext(); G = null; } glc.remove(); },
   };
   return api;
 }

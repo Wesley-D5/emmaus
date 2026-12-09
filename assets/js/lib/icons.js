@@ -12,6 +12,7 @@ const P = {
   moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
   settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4',
   'chev-l': 'M15 5l-7 7 7 7', 'chev-r': 'M9 5l7 7-7 7', 'chev-d': 'M5 9l7 7 7-7', 'chev-u': 'M5 15l7-7 7 7',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
   play: 'M7 4.5v15l12-7.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', stop: 'M6 6h12v12H6z',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
