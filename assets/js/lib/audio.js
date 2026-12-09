@@ -2,6 +2,8 @@
 // owner publishes it.
 //   BSB   – the Berean Bible's own narrators (openbible.com, CC0)
 //   KJV / ASV / YLT – LibriVox volunteer readings (archive.org, public domain) for the books that have one
+// Translations generated on this machine (data/audio/<TR>/) are offered too, once tools/tts_bible.py
+// has written their index.json — see registerLocalAudio below.
 // Other translations have no free recording that may be played inside another app. For those a
 // narrator reads the BSB while you follow along, and the menu links to the publisher's own free player.
 // Offline, or when the reader prefers it, the best voice on the device reads the text on screen.
@@ -32,6 +34,29 @@ export const NARRATORS = [
 ];
 /** Recordings of this translation that cover this book. */
 export const narratorsFor = (trId, b = 0) => NARRATORS.filter((n) => n.tr === trId && (!n.has || n.has(b)));
+
+// ---------------------------------------------------------------- locally generated audio
+// A translation whose audio was generated on this machine keeps its index at data/audio/<TR>/index.json.
+// When that file answers, the generated reading joins the narrator list like any other recording, and
+// its chapters are fetched (and cached by the service worker) one chapter at a time, on demand.
+const LOCAL_REG = {};
+export function registerLocalAudio(trId) {
+  if (!trId || LOCAL_REG[trId]) return;
+  LOCAL_REG[trId] = fetch(`data/audio/${trId}/index.json`, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((idx) => {
+      if (!idx || !idx.books) throw new Error('no local audio');
+      const id = `local-${trId}`;
+      if (!NARRATORS.some((n) => n.id === id)) {
+        NARRATORS.push({
+          id, name: `Local voice · ${idx.voice || 'Kokoro'}`, tr: trId, kind: 'local',
+          note: 'Generated on this device with Kokoro-82M · no free human recording of this translation exists',
+          url: (b, c) => `data/audio/${trId}/${BOOKS[b].id}-${c}.m4a`,
+        });
+      }
+    })
+    .catch(() => { delete LOCAL_REG[trId]; });   // not generated yet: try again next time the menu opens
+}
 /** Narrators who can stand in when a translation has no recording of its own: they read the BSB. */
 export const standIns = () => NARRATORS.filter((n) => n.tr === 'BSB');
 export const audioUrl = (n, b, c) => n.url(b, c);

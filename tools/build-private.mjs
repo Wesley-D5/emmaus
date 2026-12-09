@@ -15,7 +15,10 @@ if (out === ROOT || out.startsWith(ROOT + path.sep)) { console.error('Choose an 
 
 fs.rmSync(site, { recursive: true, force: true });
 fs.mkdirSync(site, { recursive: true });
-for (const name of ['index.html', '404.html', 'manifest.webmanifest', 'sw.js', 'assets', 'data', 'tools/build-precache.mjs']) fs.cpSync(path.join(ROOT, name), path.join(site, name), { recursive: true });
+// data/tts (model weights, ~350MB) is build-time only: the generator runs on this machine, never in the browser.
+// data/audio (generated readings) is copied — it is what the private copy plays on every device.
+const noTts = (src) => !src.split(path.sep).includes('tts');
+for (const name of ['index.html', '404.html', 'manifest.webmanifest', 'sw.js', 'assets', 'data', 'tools/build-precache.mjs']) fs.cpSync(path.join(ROOT, name), path.join(site, name), { recursive: true, filter: noTts });
 for (const name of ['netlify', 'netlify.toml', 'package.json']) fs.cpSync(path.join(ROOT, 'private', name), path.join(out, name), { recursive: true });
 
 const { importBibles } = await import(pathToFileURL(path.join(ROOT, 'assets/js/lib/import.js')).href);

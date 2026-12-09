@@ -9,7 +9,7 @@ import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNot
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
-import { narratorsFor, standIns, officialAudio, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime } from '../lib/audio.js';
+import { narratorsFor, standIns, officialAudio, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime, registerLocalAudio } from '../lib/audio.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
@@ -61,6 +61,7 @@ export default async function reader(ctx) {
     const qt = (cx.query.get('t') || '').toUpperCase();
     if (qt && isAvailable(qt) && qt !== settings.translation) setSetting('translation', qt);
     if (!isAvailable(settings.translation)) setSetting('translation', 'BSB');
+    registerLocalAudio(settings.translation);   // fire-and-forget: offers a generated reading when one exists on this machine
     if (settings.parallel && (!isAvailable(settings.parallel) || settings.parallel === settings.translation)) setSetting('parallel', '');
     const dir = initial ? 0 : (nb * 1000 + nc) - (b * 1000 + c);
     const same = !initial && nb === b && nc === c;
@@ -531,7 +532,7 @@ export default async function reader(ctx) {
   audio.addEventListener('error', () => {
     if (mode !== 'human' || !speaking || !audio.getAttribute('src')) return;
     if (!window.speechSynthesis) { toast('The recording could not be reached', 'alert'); return stopSpeaking(); }
-    toast('The recording could not be reached — using this device’s voice', 'alert');
+    toast(narr?.kind === 'local' ? 'This chapter has not been generated yet — the device voice reads it for now' : 'The recording could not be reached — using this device’s voice', 'alert');
     mode = 'device'; speakFrom(curV || 1); paintPlayer();
   });
   plSeek.addEventListener('input', () => { seeking = true; if (audio.duration) plNow.textContent = fmtTime((plSeek.value / 1000) * audio.duration); });
@@ -547,6 +548,7 @@ export default async function reader(ctx) {
 
   function voiceMenu(anchor) {
     const tr = settings.translation;
+    registerLocalAudio(tr);
     const again = () => { closeMenu(); if (speaking) speak(curV || 1); };
     const choose = (n) => {
       setSetting('listenWith', 'human');
