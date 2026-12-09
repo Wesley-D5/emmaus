@@ -3,6 +3,7 @@ import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import CONFIG from '../../../config.js';
 import { settings, setSetting, exportData, importData, wipe, state } from '../lib/store.js';
+import { probe, aiState, onAI, forgetEndpoint } from '../lib/ai.js';
 import { TRANSLATIONS, availableTranslations, isOwned, syncOwned, forgetCorpus, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
 import { addBibles } from '../lib/addbible.js';
 import { owned, saveOwn, removeOwn, ownAll } from '../lib/own.js';
@@ -24,6 +25,40 @@ function toggle(key, label) {
   return sw;
 }
 
+const ACCENTS = ['gold', 'ember', 'rose', 'violet', 'lapis', 'teal', 'olive', 'sky', 'coral', 'magenta'];
+function accentRow() {
+  const wrap = h('div.accent-swatches', ACCENTS.map((a) => h(`button.swatch${a === (settings.accent || 'gold') ? '.on' : ''}`, {
+    'data-accent': a, 'aria-label': `Accent: ${a}`, title: a, style: { '--sw': `var(--c-${a})` },
+    onclick: (e) => { setSetting('accent', e.currentTarget.dataset.accent); wrap.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('on', x === e.currentTarget)); },
+  })));
+  return wrap;
+}
+/** Ask Emmaus · local AI — the connection card. */
+function aiSection(onCleanup) {
+  const dot = h('span.ai-dot');
+  const status = h('small', { style: { display: 'block', marginTop: '8px' } }, 'Looking for a model…');
+  const modelSel = h('select', { 'aria-label': 'Chat model', style: { maxWidth: '340px' } });
+  const ep = h('input', { type: 'text', value: settings.aiEndpoint || '', placeholder: 'Auto-discover (blank)', 'aria-label': 'AI server endpoint', style: { maxWidth: '340px' } });
+  const off = onAI((s) => {
+    dot.className = `ai-dot ${s.state}`;
+    status.textContent = s.state === 'ready' ? `Connected — ${s.base}` : s.state === 'probing' ? 'Looking for a model server…' : 'No model server found. Run LM Studio with Qwen 4 loaded, or set an endpoint below.';
+    const keep = settings.aiModel;
+    modelSel.replaceChildren(...(s.models.length ? s.models.map((m) => h('option', { value: m, selected: m === keep }, m)) : [h('option', {}, '—')]));
+  });
+  if (onCleanup) onCleanup(off);
+  ep.addEventListener('change', () => { setSetting('aiEndpoint', ep.value.trim()); probe(true); });
+  modelSel.addEventListener('change', () => setSetting('aiModel', modelSel.value));
+  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Ask Emmaus · local AI'),
+    h('p', 'The AI study companion runs on your own machine — never in the cloud. By default Emmaus looks for LM Studio on this computer, with Qwen 4 35B A3B loaded.'),
+    row('Connection', 'Emmaus probes localhost for a model server.', h('div.row', dot, status)),
+    row('Model', 'Which loaded model answers your questions.', h('label.field', { style: { maxWidth: '340px' } }, modelSel)),
+    row('Server endpoint', 'Leave blank to auto-discover. Set any OpenAI-compatible server URL to study from another device.', h('div.row', ep,
+      h('button.btn.btn-soft.btn-sm', { onclick: () => probe(true), html: `${icon('refresh')}<span>Try connecting</span>` }),
+      h('button.btn.btn-ghost.btn-sm', { onclick: () => { ep.value = ''; setSetting('aiEndpoint', ''); forgetEndpoint(); probe(true); }, html: `${icon('x')}<span>Reset</span>` }))),
+    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'To study from other devices, bridge this machine: '), h('code', 'node tools/ai-server.mjs'),
+    h('p.muted', { style: { fontSize: '13px', margin: '6px 0 0' } }, 'then point the endpoint at '), h('code', 'http://<this-machine>:4173/v1'));
+}
+
 function appearance() {
   const size = h('input', { type: 'range', min: '15', max: '28', step: '1', value: String(settings.fontSize), 'aria-label': 'Reading text size', style: { width: '180px' } });
   const sample = h('span.serif', { style: { fontSize: `${settings.fontSize}px` } }, 'In the beginning');
@@ -32,6 +67,7 @@ function appearance() {
   tr.addEventListener('change', () => setSetting('translation', tr.value));
   return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Reading & appearance'), h('p', 'These are remembered on this device.'),
     row('Theme', 'Ink at night, parchment by day.', seg([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match system']], settings.theme, (v) => setSetting('theme', v))),
+    row('Accent colour', 'The highlight that runs through the whole app.', accentRow()),
     row('Default translation', 'Used by the reader, search and verse previews.', h('label.field', { style: { maxWidth: '340px' } }, tr)),
     row('Reading size', null, h('div.row', size, sample)),
     row('Layout', 'Flowing paragraphs, or one verse per line.', seg([['paragraph', 'Paragraphs'], ['lines', 'Verse per line']], settings.layout, (v) => setSetting('layout', v))),
@@ -182,12 +218,13 @@ function about() {
 export default async function view(ctx) {
   const isAbout = ctx.params[0] === 'about';
   const body = h('div.settings');
+  let offAI = null;
   const render = (note) => {
-    body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [appearance(), ownBibles(render, note), offline(), data(), about()]));
+    body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [aiSection((off) => { offAI = off; }), appearance(), ownBibles(render, note), offline(), data(), about()]));
     if (note != null) body.querySelectorAll('[data-reveal]').forEach((n) => n.removeAttribute('data-reveal'));    // a redraw in place: nothing to animate in
   };
   render();
   const el = h('div.wrap-narrow',
     h('header.page-head', h('div.kicker', isAbout ? 'About' : 'Settings'), h('h1', isAbout ? 'What this is, and who to thank.' : 'Make it yours.')), body);
-  return { el, title: isAbout ? 'About' : 'Settings', mounted() { if (ctx.query?.has('bibles')) setTimeout(() => body.querySelector('#bibles')?.scrollIntoView({ block: 'center' }), 60); } };
+  return { el, title: isAbout ? 'About' : 'Settings', mounted() { if (ctx.query?.has('bibles')) setTimeout(() => body.querySelector('#bibles')?.scrollIntoView({ block: 'center' }), 60); }, destroy() { offAI?.(); offAI = null; } };
 }

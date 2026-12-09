@@ -5,7 +5,7 @@ import { BOOKS, SECTIONS, bookIndex, formatRef, refHref, gv, nextChapter, prevCh
 import { addToNote } from '../lib/notebook.js';
 import { addBibles } from '../lib/addbible.js';
 import { translation, availableTranslations, isAvailable, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
-import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead } from '../lib/store.js';
+import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead, addMemoryCard } from '../lib/store.js';
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
@@ -225,6 +225,7 @@ export default async function reader(ctx) {
       h('button.sel-btn', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
       h(`button.sel-btn${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
       h('button.sel-btn', { title: 'Copy', html: icon('copy'), onclick: () => copyText(selectionText(), 'Verse copied') }),
+      h('button.sel-btn', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
       h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
       h('button.sel-btn', { title: 'Clear selection', html: icon('x'), onclick: () => { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); } }));

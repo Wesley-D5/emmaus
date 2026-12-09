@@ -75,6 +75,16 @@ export function icon(name, cls = '') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
+/**
+ * The same icon as a real element. Use this wherever an icon is a child of h()/replaceChildren —
+ * passing the markup string as a child would render it as visible text.
+ */
+export function iconEl(name, cls = '') {
+  const t = document.createElement('template');
+  t.innerHTML = icon(name, cls);
+  return t.content.firstElementChild;
+}
+
 /** The Emmaus mark: an open road rising to a flame. */
 export const LOGO = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
   <path d="M5 27c2-7 6-10 11-10s9 3 11 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/>

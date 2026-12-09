@@ -2,9 +2,9 @@
 import { h, fmt, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, CHAPTERS, bookIndex, parseRef, chapterCount } from '../lib/ref.js';
-import { planState, startPlan, leavePlan, togglePlanDay, isRead } from '../lib/store.js';
+import { planState, startPlan, leavePlan, togglePlanDay, isRead, aiPlanList, deleteAiPlan } from '../lib/store.js';
 import { ring, toast } from '../lib/ui.js';
-import { burstFrom } from '../lib/motion.js';
+import { burstFrom, reveal } from '../lib/motion.js';
 
 const range = (from, to) => { const a = bookIndex(from), z = bookIndex(to); return CHAPTERS.filter((ch) => ch.b >= a && ch.b <= z); };
 /** Split a run of chapters into `days` readings of roughly equal length (by verse count). */
@@ -49,25 +49,42 @@ function ranges(chapters) {
 }
 const label = (r) => (chapterCount(r.b) === 1 ? BOOKS[r.b].name : `${BOOKS[r.b].name} ${r.from}${r.to > r.from ? `–${r.to}` : ''}`);
 
+/** Built-in plans compute their days; AI-built plans store them. */
+const daysOf = (p) => (typeof p.days === 'function' ? p.days() : (p.days || []));
 function list() {
-  const cards = PLANS.map((p, i) => {
-    const days = p.days(); const st = planState(p.id);
-    const done = st ? Object.keys(st.done).length : 0, pct = Math.round((done / days.length) * 100);
-    return h('a.card.card-hover.plan-card', { href: `#/plans/${p.id}`, dataset: { color: p.color }, 'data-reveal': '', style: { '--i': i } },
-      h('div.course-glyph', { html: icon(p.glyph) }), h('h3', p.title), h('p', p.text),
-      h('div.row', h('span', plural(days.length, 'day')), h('span.spacer'), st ? h('span', { style: { color: 'var(--accent)' } }, `${pct}% done`) : h('span', 'Not started')),
-      h('div.bar', { style: { '--p': pct } }, h('i')));
-  });
+  const grid = h('div.plan-grid');
+  const paint = () => {
+    const builtin = PLANS.map((p, i) => {
+      const days = daysOf(p); const st = planState(p.id);
+      const done = st ? Object.keys(st.done).length : 0, pct = Math.round((done / days.length) * 100);
+      return h('a.card.card-hover.plan-card', { href: `#/plans/${p.id}`, dataset: { color: p.color }, 'data-reveal': '', style: { '--i': i } },
+        h('div.course-glyph', { html: icon(p.glyph) }), h('h3', p.title), h('p', p.text),
+        h('div.row', h('span', plural(days.length, 'day')), h('span.spacer'), st ? h('span', { style: { color: 'var(--accent)' } }, `${pct}% done`) : h('span', 'Not started')),
+        h('div.bar', { style: { '--p': pct } }, h('i')));
+    });
+    const ai = aiPlanList().map((p, i) => {
+      const days = daysOf(p); const st = planState(p.id);
+      const done = st ? Object.keys(st.done).length : 0, pct = days.length ? Math.round((done / days.length) * 100) : 0;
+      return h('a.card.card-hover.plan-card', { href: `#/plans/${p.id}`, dataset: { color: 'violet' }, 'data-reveal': '', style: { '--i': PLANS.length + i } },
+        h('div.course-glyph', { html: icon('sparkle') }), h('h3', p.title), h('p', p.text || 'Built to order by Ask Emmaus.'),
+        h('div.row', h('span', plural(days.length, 'day')), h('span.chip.chip-accent', 'AI-built'), h('span.spacer'),
+          h('button.icon-btn', { 'aria-label': 'Delete this AI plan', title: 'Delete this AI plan', html: icon('trash'), onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (confirm(`Delete the plan “${p.title}”?`)) { deleteAiPlan(p.id); paint(); } } })),
+        h('div.bar', { style: { '--p': pct } }, h('i')));
+    });
+    grid.replaceChildren(...builtin, ...ai);
+    reveal(grid);
+  };
+  paint();
   return {
     el: h('div.wrap', h('header.page-head', h('div.kicker', 'Reading plans'), h('h1', 'A little, every day.'),
-      h('p', 'Pick a plan and tick off each day as you go. Chapters you finish in the reader are ticked for you. Nothing is tracked anywhere but this device.')),
-      h('div.plan-grid', cards)),
+      h('p', 'Pick a plan and tick off each day as you go. Chapters you finish in the reader are ticked for you. Plans built to order by Ask Emmaus live here too. Nothing is tracked anywhere but this device.')),
+      grid),
     title: 'Reading plans',
   };
 }
 
 function detail(p) {
-  const days = p.days();
+  const days = daysOf(p);
   const el = h('div.wrap', { dataset: { color: p.color } });
   const render = () => {
     const st = planState(p.id);
@@ -105,6 +122,6 @@ function detail(p) {
 }
 
 export default async function view(ctx) {
-  const p = PLANS.find((x) => x.id === ctx.params[0]);
+  const p = PLANS.find((x) => x.id === ctx.params[0]) || aiPlanList().find((x) => x.id === ctx.params[0]);
   return p ? detail(p) : list();
 }

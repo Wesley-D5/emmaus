@@ -40,6 +40,7 @@
   --line: rgba(255, 244, 220, .08); --line-2: rgba(255, 244, 220, .15);
   --text: #f1eadb; --text-2: #cfc7b6; --muted: #9f998b; --faint: #6d695f;
   --gold: #ecbb4f; --gold-2: #f9df9b; --gold-ink: #1b1403;
+  --accent: var(--c-gold);   /* the reader's chosen highlight; [data-color] on <html> overrides it */
   --c-gold: #ecbb4f; --c-ember: #f08454; --c-rose: #ee6b8b; --c-violet: #a78bfa; --c-lapis: #6b93ff;
   --c-teal: #3fd0bd; --c-olive: #a9cc6a; --c-sky: #5cc4f2; --c-coral: #ff8a73; --c-magenta: #e879c6;
   --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 20px 50px -20px rgba(0,0,0,.7);

@@ -21,7 +21,7 @@ fs.writeFileSync(swPath, fs.readFileSync(swPath, 'utf8').replace(/const VERSION 
 
 // data packs: [path relative to data/, bytes]
 const size = (f) => fs.statSync(path.join(ROOT, f)).size;
-const data = walk('data').filter((f) => f !== 'data/manifest.json').map((f) => [f.slice(5), size(f)]);
+const data = walk('data').filter((f) => f !== 'data/manifest.json' && !f.startsWith('data/own/')).map((f) => [f.slice(5), size(f)]);
 const packs = { core: data.filter(([f]) => !f.startsWith('text/') || f.startsWith('text/BSB/')), translations: {} };
 for (const [f, n] of data) {
   const m = /^text\/([^/]+)\//.exec(f);

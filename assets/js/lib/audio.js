@@ -49,6 +49,7 @@ const OFFICIAL = {
   NLT: [youversion(116, 'NLT', '')],
   ESV: [{ site: 'ESV.org', by: 'David Cochran Heath', href: (b, c) => `https://www.esv.org/${BOOKS[b].name.replace(/ /g, '+')}+${c}/` }, gateway('heath/esv', 'David Cochran Heath')],
   KJV: [gateway('mclean/kjv', 'Max McLean')],
+  NRSV: [{ site: 'Human readings', by: 'Stephen Johnston reads the complete NRSV aloud — sold by Olive Tree / Hendrickson and audiobook sellers', href: () => 'https://www.google.com/search?q=%22NRSV%22+audiobook+%22Stephen+Johnston%22+bible' }],
 };
 /** Where the publisher lets you hear this translation for free: [{ site, by, href }] for this chapter. */
 export const officialAudio = (trId, b, c) => (OFFICIAL[trId] || []).map((o) => ({ site: o.site, by: o.by, href: o.href(b, c) }));

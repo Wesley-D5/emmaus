@@ -18,6 +18,9 @@ const DEFAULTS = {
     narratorBy: {},           // chosen recording per translation (other than the BSB): { KJV: 'lv-kjv' }
     own: {},                  // Bibles added from the reader's own files: id -> { name, verses, t, file }
     canonOrder: 'english',    // english | tanak
+    accent: 'gold',           // highlight color of the whole app: gold | ember | rose | violet | lapis | teal | olive | sky | coral | magenta
+    aiEndpoint: '',           // OpenAI-compatible server for Ask Emmaus, '' = discover automatically
+    aiModel: '',              // chosen chat model id, '' = best available
   },
   highlights: {},             // gv -> color
   notes: {},                  // gv -> { text, t }
@@ -28,6 +31,9 @@ const DEFAULTS = {
   reflections: {},            // key -> text
   docs: {},                   // notebook pages: id -> { title, body, verses: [{ g, n, text? }], t, created }
   plans: {},                  // planId -> { start, done: {dayIndex: t} }
+  memory: [],                 // memorization cards: [{ id, ref: {b,c,v,ce,ve}, text, tr, box, due, reps, t }]
+  aiChats: {},               // chatId -> { title, t, msgs: [{ role, content, t }] }
+  aiPlans: {},               // planId -> { title, text, glyph, days: [[{b,c,n}]], t }   (built by Ask Emmaus)
   streak: { last: '', n: 0 },
 };
 
@@ -178,6 +184,69 @@ export function togglePlanDay(id, i) {
   if (p.done[i]) delete p.done[i]; else { p.done[i] = Date.now(); touchStreak(); }
   save(); emit('plans');
 }
+
+// ---- memory cards (spaced repetition) ---------------------------------------------
+// A card is one verse or verse-range. `box` is 0..5; `due` is a millisecond timestamp.
+const BOX_DAYS = [0, 1, 3, 7, 16, 35];
+const refKey = (r) => `${r.b}.${r.c}.${r.v}${r.ce && r.ce !== r.c ? `-${r.ce}` : ''}${r.ve && r.ve !== r.v ? `.${r.ve}` : ''}`;
+export const memoryKey = refKey;
+export const memoryList = () => state.memory;
+export function addMemoryCard({ ref, text, tr }) {
+  const key = refKey(ref);
+  if (state.memory.some((m) => memoryKey(m.ref) === key)) return 0;
+  state.memory.push({ id: `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, ref: { ...ref }, text: text || '', tr: tr || '', box: 0, due: 0, reps: 0, t: Date.now() });
+  save(); emit('memory');
+  return 1;
+}
+export function removeMemoryCard(id) {
+  const i = state.memory.findIndex((m) => m.id === id);
+  if (i < 0) return;
+  state.memory.splice(i, 1);
+  save(); emit('memory');
+}
+/** Grade a card: 'again' | 'good' | 'easy'. Returns the new due date. */
+export function gradeMemory(id, grade) {
+  const m = state.memory.find((x) => x.id === id);
+  if (!m) return 0;
+  m.reps = (m.reps || 0) + 1;
+  if (grade === 'again') m.box = 0;
+  else if (grade === 'easy') m.box = Math.min(5, m.box + 2);
+  else m.box = Math.min(5, m.box + 1);
+  const days = BOX_DAYS[m.box];
+  m.due = grade === 'again' ? Date.now() : Date.now() + days * 864e5;
+  touchStreak(); save(); emit('memory');
+  return m.due;
+}
+export const memoryDue = () => state.memory.filter((m) => (m.due || 0) <= Date.now());
+export function memoryStats() {
+  const all = state.memory;
+  const due = all.filter((m) => (m.due || 0) <= Date.now()).length;
+  const learned = all.filter((m) => m.box >= 4).length;
+  return { total: all.length, due, learned };
+}
+
+// ---- Ask Emmaus chats and AI-built reading plans -----------------------------------
+export const chatList = () => Object.entries(state.aiChats).map(([id, c]) => ({ id, ...c })).sort((a, z) => (z.t || 0) - (a.t || 0));
+export function saveChat(id, title, msgs) {
+  state.aiChats[id] = { title: title || 'Chat', t: Date.now(), msgs };
+  const ids = Object.keys(state.aiChats).sort((a, z) => (state.aiChats[z].t || 0) - (state.aiChats[a].t || 0));
+  for (const old of ids.slice(30)) delete state.aiChats[old];   // keep the 30 most recent
+  save(); emit('ai');
+}
+export function deleteChat(id) { delete state.aiChats[id]; save(); emit('ai'); }
+export function chatMsgs(id) { return state.aiChats[id]?.msgs || null; }
+
+export const aiPlanList = () => Object.entries(state.aiPlans).map(([id, p]) => ({ id, ...p })).sort((a, z) => (z.t || 0) - (a.t || 0));
+export function saveAiPlan(plan) {
+  state.aiPlans[plan.id] = { ...plan, t: Date.now() };
+  const ids = Object.keys(state.aiPlans).sort((a, z) => (state.aiPlans[z].t || 0) - (state.aiPlans[a].t || 0));
+  for (const old of ids.slice(12)) delete state.aiPlans[old];
+  save(); emit('ai');
+}
+export function deleteAiPlan(id) { delete state.aiPlans[id]; delete state.plans[id]; save(); emit('ai'); }
+
+/** Count a study session toward the daily streak (reviewing cards, finishing an AI plan day). */
+export function studyStreak() { touchStreak(); save(); }
 
 // ---- backup -----------------------------------------------------------------
 export function exportData() {

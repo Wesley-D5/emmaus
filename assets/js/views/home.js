@@ -4,7 +4,7 @@ import { h, esc, $, $$, fmt } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, parseRef, formatRef, refHref } from '../lib/ref.js';
 import { getPassage } from '../lib/bible.js';
-import { state, lastRead, courseProgress, lessonDone } from '../lib/store.js';
+import { state, lastRead, courseProgress, lessonDone, memoryStats } from '../lib/store.js';
 import { mountScene } from '../lib/scenes.js';
 import { createArcMap } from '../lib/arcs.js';
 import { splitWords, countUp, onVisible, tilt, reveal } from '../lib/motion.js';
@@ -52,6 +52,22 @@ export default async function home() {
   const statsSec = h('section.wrap.home-stats', statEls);
   el.append(statsSec);
   onVisible(statsSec, () => statEls.forEach((s, i) => setTimeout(() => countUp(s.firstChild, stats[i][0]), i * 120)));
+
+  // ---------------------------------------------------------------- study tools: Ask Emmaus + Memory cards
+  const mem = memoryStats();
+  const toolsSec = h('section.wrap.home-tools',
+    h('a.card.card-hover.tilt.tool-card', { href: '#/ask', dataset: { color: 'violet' }, 'data-reveal': '', style: { '--i': 0 } },
+      h('div.course-glyph', { html: icon('sparkle') }),
+      h('h3', 'Ask Emmaus'),
+      h('p', 'Your own AI study companion, running locally on Qwen 4 35B A3B — explains any passage, the original languages, and how it all fits together.'),
+      h('div.course-meta', h('span.chip.chip-accent', 'Local AI'), h('span.spacer'), h('span.cont-go', { html: icon('arrow-r') }))),
+    h('a.card.card-hover.tilt.tool-card', { href: '#/cards', dataset: { color: 'olive' }, 'data-reveal': '', style: { '--i': 1 } },
+      h('div.course-glyph', { html: icon('seed') }),
+      h('h3', 'Memory cards'),
+      h('p', 'Spaced repetition for hidden treasure: add verses as you read, and each one returns right before you would forget it.'),
+      h('div.course-meta', h('span.chip.chip-accent', mem.total ? `${fmt(mem.total)} cards · ${mem.due} due` : 'Start a deck'), h('span.spacer'), h('span.cont-go', { html: icon('arrow-r') }))));
+  el.append(toolsSec);
+  toolsSec.querySelectorAll('.tool-card').forEach((c) => tilt(c, 5));
 
   // ---------------------------------------------------------------- feature: word by word
   const demoRow = h('div.demo-words', { dir: 'rtl' }, DEMO.map(([w, t, g, id], i) =>

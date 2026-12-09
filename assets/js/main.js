@@ -22,12 +22,16 @@ const ROUTES = [
   { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'explore', load: () => import('./views/explore.js') },
   { re: /^\/plans(?:\/([a-z0-9-]+))?\/?$/, nav: 'home', load: () => import('./views/plans.js') },
   { re: /^\/notes(?:\/(n[a-z0-9]+))?\/?$/, nav: 'notes', load: () => import('./views/notes.js') },
+  { re: /^\/ask\/?$/, nav: 'ask', load: () => import('./views/ask.js') },
+  { re: /^\/cards\/?$/, nav: 'cards', load: () => import('./views/cards.js') },
   { re: /^\/(settings|about)\/?$/, nav: '', load: () => import('./views/settings.js') },
 ];
 const NAV = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
+  { key: 'ask', label: 'Ask', href: '#/ask', icon: 'sparkle' },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
+  { key: 'cards', label: 'Cards', href: '#/cards', icon: 'seed' },
   { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
   { key: 'explore', label: 'Explore', href: '#/explore', icon: 'compass' },
   { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
@@ -37,6 +41,7 @@ const NAV = [
 function resolvedTheme() {
   return settings.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : settings.theme;
 }
+function applyAccent() { document.documentElement.dataset.color = settings.accent || 'gold'; }
 function applyTheme() {
   const t = resolvedTheme();
   document.documentElement.dataset.theme = t;
@@ -78,7 +83,7 @@ function buildShell() {
   const bar = h('div.route-bar');
   app.prepend(h('div.status-shade', { 'aria-hidden': 'true' }), nav);
   app.append(tabbar, bar);
-  applyTheme();
+  applyTheme(); applyAccent();
 }
 function setActiveNav(key) {
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === key));
@@ -199,7 +204,7 @@ addEventListener('keydown', (e) => {
 buildShell();
 applyMotionPreference();
 initPopovers();
-subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 'reduceMotion') applyMotionPreference(); });
+subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 'accent') applyAccent(); if (key === 'reduceMotion') applyMotionPreference(); });
 addEventListener('hashchange', navigate);
 addEventListener('resize', () => setActiveNav(current?.route?.nav || ''));
 document.fonts?.ready.then(() => setActiveNav(current?.route?.nav || ''));

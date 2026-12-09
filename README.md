@@ -14,9 +14,12 @@ Emmaus is a free Bible study web app. It is a plain static site: no server, no a
 - **Search.** Whole-Bible search with exact phrases, prefixes and exclusions, plus Hebrew and Greek words by meaning, sound or Strong's number.
 - **Library.** A short introduction to each of the 66 books: what it is, how it is built, key verses, and where it fits.
 - **Courses.** Eleven interactive courses (67 lessons) that teach how to read biblical narrative, poetry and the storyline of the whole Bible. Lessons are built from interactive pieces: mirror structures, linked passages, timelines, threads traced across the canon, quizzes and reflection prompts.
-- **Reading plans**, progress tracking, backup and restore, light and dark themes, reduced-motion support, installable on a phone.
+- **Reading plans**, progress tracking, backup and restore, light and dark themes, reduced-motion support, installable on a phone. Plans Ask Emmaus builds for you live here too.
 - **Your own Bibles.** NIV, ESV, NASB, CSB, NLT, NRSV and other copyrighted translations are not in this repository. Add them from your own e-book files (EPUB or Kindle `.mobi`, without copy protection), from Settings or straight from the reader's translation menu: the file is opened in the browser and the text is kept in that browser's IndexedDB on that device. One file can carry all of them to another device.
 - **A private copy (optional).** `node tools/build-private.mjs "<My Bibles.emmausbible>" <folder outside this repo>` builds a copy of the app with your own Bibles built in, to host on Netlify behind the 7-digit PIN gate in `private/` (checked on the server, locks after wrong tries; needs the `SETUP_TOKEN` and `SESSION_SECRET` environment variables, and the PIN is chosen at `/__pin/setup#<SETUP_TOKEN>`). That output is never part of this repository.
+- **Ask Emmaus (AI study companion).** A chat that runs on your own machine — LM Studio with Qwen by default, any OpenAI-compatible server if you point it elsewhere. It knows the passage in view, answers with verses quoted and original-language words named, can build a reading plan for you on request, and turns any answer into memory cards. Nothing is ever sent anywhere unless you choose a server in Settings. Run `node tools/ai-server.mjs` and it serves the app and proxies the model from one origin — no CORS, no setup.
+- **Memory cards.** “Thy word have I hid in mine heart” — with a system. Add verses from the reader's selection bar, your highlights, or a reference box; spaced repetition brings each one back exactly when forgetting would take it (one day, three, seven, a month). Streaks included. Everything stays on the device.
+- **Accent colours.** Ten palettes (gold, ember, rose, violet, lapis, teal, olive, sky, coral, magenta) in Settings → Reading & appearance; the whole site re-tints instantly and the choice is remembered.
 - **Notes.** A notebook of your own pages: a title, free-form writing, and any verses you attach — from the reader's selection bar, from your highlights, or by typing a reference. Stored on the device, included in backups.
 - **Made for the home screen.** Installed on an iPhone or Android home screen it runs full screen, has its own Back button, respects the notch and home indicator, and picks up where you left off.
 
@@ -35,6 +38,14 @@ python3 -m http.server 4173
 ```
 
 Then open <http://localhost:4173>. (Opening `index.html` directly from disk will not work, because browsers block module scripts on `file://`.)
+
+## Run it with the AI companion
+
+```bash
+node tools/ai-server.mjs          # serves the app on :4173 and proxies to LM Studio
+```
+
+With LM Studio running and a chat model loaded (Qwen is the one it was tuned against), open <http://localhost:4173> and **Ask Emmaus** finds the model by itself. The bridge tries the usual LM Studio ports and the same-origin proxy before giving up; you can also name any OpenAI-compatible server in Settings → AI.
 
 ## Changing things
 

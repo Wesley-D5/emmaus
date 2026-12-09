@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="assets/css/views.css">
   <link rel="stylesheet" href="assets/css/reader.css">
   <link rel="stylesheet" href="assets/css/learn.css">
+  <link rel="stylesheet" href="assets/css/ai.css">
   <script>
     // Apply the saved theme before first paint.
     (function () {
@@ -33,6 +34,7 @@
         if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         document.documentElement.dataset.theme = t;
         if (s.reduceMotion) document.documentElement.classList.add('reduce-motion');
+        if (s.accent) document.documentElement.dataset.color = s.accent;
       } catch (e) {}
     })();
   </script>
