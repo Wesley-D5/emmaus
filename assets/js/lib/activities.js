@@ -293,7 +293,103 @@ function voices(b,env){
     h('div.act-solution',h('div.act-sum',prose(b.note))));
 }
 
-export const activities={trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
+// Use parts instead of assigning modern values to an ancient unit.
+// The left pan is a fixed ten-part standard, the right is the buyer's silver.
+// The measure beside it is independent of the weight of the silver.
+function measure(b) {
+  const labels=['Short measure','Heavy weight','Mix in chaff'];
+  const deltas=['2 less grain','2 more silver','2 parts wasted'];
+  const picks=[false,false,false];
+  const art=h('div.ms-illustration',{'aria-hidden':'true',html:marketDrawing()});
+  const headingText=h('strong'),price=h('span');
+  const controls=labels.map((label,i)=>h('button.ms-switch',{type:'button','aria-pressed':'false',onclick:()=>{
+    picks[i]=!picks[i];update();
+  }},h('i',{'aria-hidden':'true'},glyph('check')),h('span',h('b',label),h('small',deltas[i]))));
+  const undo=button('Fair sale',()=>{picks.fill(false);update()},'refresh');
+  const units=['Silver paid','Good grain','Cost per part'];
+  const totals=units.map(()=>h('strong'));
+  const receipt=h('div.ms-receipt',totals.map((n,i)=>h('div',h('span',units[i]),n)));
+  const proof=h('details.ms-proof',h('summary','Check the price'),h('div.act-solution.act-sum',prose(b.note)));
+  const panel=h('div.ms-shop',
+    h('div.ms-stage',art,receipt),
+    h('div.ms-options',{role:'group','aria-label':'Change the sale'},controls),
+    h('div.ms-verdict',h('div',{role:'status','aria-atomic':'true'},headingText,price),undo));
+  const host=h('section.b-measure.card.act-box',heading(b,'Market experiment','seed'),ref(b.ref),prose(b.task),panel,proof);
+  proof.addEventListener('toggle',()=>changed(host));
+  function update() {
+    const [short,heavy,chaff]=picks;
+    const silver=heavy?12:10,food=10-2*short-2*chaff,cost=silver/food;
+    controls.forEach((el,i)=>el.setAttribute('aria-pressed',String(picks[i])));
+    const moved=short?14:0;
+    const rotate=(s,a)=>{$(s,art).style.transform='rotate('+a+'deg)'};
+    const move=(s,n)=>{$(s,art).style.transform='translateY('+n+'px)'};
+    rotate('.ms-arm',heavy?11:0);
+    rotate('.ms-pan-a',heavy?-11:0);
+    rotate('.ms-pan-b',heavy?-11:0);
+    move('.ms-rim',moved);
+    move('.ms-grain',moved+(chaff?14:0));
+    $('.ms-husks',art).style.opacity=chaff?'1':'0';
+    $('.ms-extra',art).style.opacity=heavy?'1':'0';
+    undo.disabled=!picks.some(Boolean);
+    totals[0].textContent=silver;
+    totals[1].textContent=food;
+    totals[2].textContent=cost.toFixed(2);
+    const pct=(cost-1)*100,inc=Math.round(pct);
+    headingText.textContent=inc===0?'The agreed price':inc===100?'Twice the cost per part':(Math.abs(pct-inc)>.01?'About ':'')+inc+'% more per part';
+    price.textContent=silver+' parts silver for '+food+' parts good grain.';
+  }
+  update();
+  return host;
+}
+function marketDrawing() {
+  // Draw the beam and both pans as a pendulum system. Both cords stay
+  // vertical as the beam tilts and the bases of the pans stay horizontal.
+  const pan=(x,kind,load)=>`<g class="ms-pan-${kind}" style="transform-origin:${x}px 38px">
+    <path d="M${x} 38l-32 54m32-54 32 54" fill="none" stroke="#f2ce8b" stroke-width="1.5"/>
+    <g transform="translate(${x} 92)">${load}
+      <path d="M-34 0Q-29 15 0 16T34 0Z" fill="#b96538"/>
+      <path d="M-32 1Q0 14 32 1" fill="none" stroke="#e99d52" stroke-width="4"/>
+      <path d="M-35 0H35" stroke="#ffdc87" stroke-width="3" stroke-linecap="round"/>
+    </g><circle cx="${x}" cy="38" r="3" fill="#ffe2a0"/></g>`;
+  const silver=`<path d="M-23 0l6-9 16-5L7-8 16-9 25 0" fill="#b3c6d1"/>
+    <path d="M-19-6l14-7 8 4-9 3zm25 2 9-5 5 4z" fill="#fcfaf1"/>
+    <path class="ms-extra" d="M-11-11l7-9 12-2 9 8-9 6z" fill="#f5f2d7" stroke="#adc8d4"/>`;
+  const stones=`<path d="M-18 0v-6a18 15 0 1 1 36 0v6Z" fill="#ce9674"/>
+    <path d="M-14-7Q-11-21 6-18" fill="none" stroke="#ffcf91" stroke-width="3" stroke-linecap="round"/>`;
+  const kernels=Array.from({length:5},(_,row)=>Array.from({length:6},(_,i)=>
+    `<path d="M${236+11*i+row%2*3} ${61+13*row}q4-8 8-5-1 6-8 5" fill="${(row+i)%2?'#ffdb79':'#eba54a'}"/>`).join('')).join('');
+  const marks=Array.from({length:11},(_,i)=>`<path d="M310 ${48+7*i}h${i%5===0?10:5}" stroke="#ffdea8" stroke-width="1.5"/>`).join('');
+  return `<svg viewBox="0 0 336 142" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="105" cy="129" rx="83" ry="5" fill="#030819" fill-opacity=".44"/>
+    <ellipse cx="268" cy="129" rx="50" ry="4" fill="#030819" fill-opacity=".44"/>
+    <path d="M98 120l3-91 4-18 4 18 3 91 23 5 5 5H70l5-5Z" fill="#b1693d"/>
+    <path d="M105 27v92l20 7H80l20-7Z" fill="#e8a35d"/>
+    <path d="M101 18h8M94 116h22" stroke="#ffda8b" stroke-width="3"/>
+    <g class="ms-arm">
+      <path d="M37 35l68-4 68 4v6l-68 3-68-3Z" fill="#db894d"/>
+      <path d="M37 35l68-4 68 4" stroke="#ffd998" stroke-width="2"/>
+      ${pan(39,'a',stones)}${pan(171,'b',silver)}
+      <circle cx="105" cy="38" r="7" fill="#633c2d" stroke="#ffdf94" stroke-width="2"/>
+      <circle cx="105" cy="38" r="2" fill="#ffd991"/>
+    </g>
+    <path d="M231 48h72v71h-72z" fill="#b26b38" fill-opacity=".2" stroke="#f3c598" opacity=".72" stroke-dasharray="2 4"/>
+    ${marks}
+    <svg x="224" y="40" width="86" height="79" viewBox="224 40 86 79" overflow="hidden">
+    <g class="ms-rim">
+      <path d="M231 48h72v73h-72z" fill="#9e4d2a"/>
+      <g class="ms-husks"><path d="M231 48h72v15h-72z" fill="#dbb489"/>
+        <path d="M233 50l11 10m-2-8 8 7 4-9 8 9 8-9m-5 2 10 7 10-8m-1 9 7-10 9 9" stroke="#704128" stroke-width="2"/></g>
+      <path d="M228 48h78" stroke="#ffe398" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g class="ms-grain"><path fill="#ca752e" d="M231 50h72v71h-72z"/>${kernels}</g>
+    </svg>
+    <path d="M228 118h78v7h-78z" fill="#945029"/>
+    <path d="M229 118h76" stroke="#ffcb7b" stroke-width="3"/>
+    <path d="M232 51v65m70-65v65" stroke="#dba360" stroke-width="2"/>
+  </svg>`;
+}
+
+export const activities={measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
 
 function evidence(b) {
   const choices={stated:'Stated',open:'Left open',out:'Ruled out'};

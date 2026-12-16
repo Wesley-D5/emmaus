@@ -23,9 +23,9 @@ export default {
         ['teach them','His teaching','A single act of teaching holds three chapters together. Let the last lines help you hear the first.']
       ],'Matthew leaves room for both a close circle of disciples and a much larger audience.'),
       gallery('hillside','Choose your listening place','Listeners sit on a slope above a lake while a teacher addresses them.','An imagined hillside. Move through the scene to find three clues Matthew actually supplies.',[
-        [50,44,'Across the water','Matt 4:25','The crowds come from a remarkable sweep of places, including the other side of the Jordan. The verse gives you a region of movement, without naming this hill.'],
-        [85,48,'A seated teacher','Matt 5:1','Jesus goes up the mountain, then sits down. Picture how differently the scene feels if you imagine him shouting from a summit.'],
-        [65,68,'Moving closer','Matt 5:1–2','Matthew draws attention to the disciples coming to Jesus. The painting invents their clothes and where they sit.']
+        [52,45,'Across the water','Matt 4:25','The crowds come from a remarkable sweep of places, including the other side of the Jordan. The verse gives you a region of movement, without naming this hill.'],
+        [85,50,'A seated teacher','Matt 5:1','Jesus goes up the mountain, then sits down. Picture how differently the scene feels if you imagine him shouting from a summit.'],
+        [66,65,'Moving closer','Matt 5:1–2','Matthew draws attention to the disciples coming to Jesus. The painting invents their clothes and where they sit.']
       ],'Use an illustration to start a question. Give the text the last word about what happened.'),
       heading('Eight lines with matching edges','Listen for time'),
       scripture('Matt 5:3–10',['theirs is the kingdom of heaven','will be comforted','will inherit','will see'],'Read each line as two breaths. Stop briefly at the word “for.”'),

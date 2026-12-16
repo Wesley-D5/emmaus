@@ -214,9 +214,9 @@ export default {
         'Pay attention to the way he speaks as Daniel is taken away. The signal of a change in the king is a sentence addressed to someone over whom his power has just proved terribly effective.'),
       scripture('Daniel 6:16–20',['serve continually','a stone','sleep fled from him','a voice of anguish'],'Count the times you hear the king describe Daniel’s service. Which description of a night indoors belongs to Daniel?'),
       gallery('lion','Give the painter a turn','A male lion rests in a shaft of morning light with a second animal barely visible in the darkness.','An imagined still moment in the den. Check what the artist has been free to supply.',[
-        [52,43,'A second animal','Daniel 6:22','The word for lions is plural. You can paint more than one animal, but Daniel does not give a census of the den.'],
-        [77,34,'Light across the face','Daniel 6:19','We know how early the king set off. We do not know where a shaft of light first entered the pit.'],
-        [71,78,'A quiet paw','Daniel 6:23','The account tells us what the witnesses discover about Daniel’s body. It leaves the posture of the animals open.']
+        [48,43,'A second animal','Daniel 6:22','The word for lions is plural. You can paint more than one animal, but Daniel does not give a census of the den.'],
+        [76,36,'Light across the face','Daniel 6:19','We know how early the king set off. We do not know where a shaft of light first entered the pit.'],
+        [72,82,'A quiet paw','Daniel 6:23','The account tells us what the witnesses discover about Daniel’s body. It leaves the posture of the animals open.']
       ],'An illustration makes choices that the text can leave open. Go back to your picture of the night. How much comes from the narrator and how much from an illustrator or your own imagination?'),
       practice('Ask the question at dawn','Daniel 6:20–23','Speak the king’s question as if you have had no sleep. Wait a few seconds. Now listen to the first thing Daniel says in reply. Who does he want to live?',
         'The greeting wishes life to the king. In the answer Daniel speaks about innocence in the sight of God and about doing the king no wrong. That second claim deserves a hearing because Daniel really did go on praying after the decree.',

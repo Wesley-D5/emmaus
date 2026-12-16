@@ -104,6 +104,54 @@
 }
 @media(max-width:380px) { .act-spot { width:24px; height:24px; } }
 
+
+/* The two measures in Amos 8 change independently. Keep the illustration
+   anchored while the learner tries different combinations. */
+.ms-shop { container-type:inline-size; margin-top:1em; }
+.ms-stage {
+  color:#fff9ea; background:
+    radial-gradient(ellipse at 74% 24%, #5d805639,transparent 65%),
+    linear-gradient(140deg,#1d4250,#10283a 67%);
+  overflow:hidden; border-radius:20px; border:1px solid #a8ddd61f;
+}
+.ms-illustration { margin:5px auto 0; max-width:550px; }
+.ms-illustration>svg { display:block; width:100%; height:auto; }
+.ms-arm { transform-origin:105px 38px; }
+.ms-receipt,.ms-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+.ms-receipt {padding:12px 0 14px; background:#020c1766; }
+.ms-receipt>div { display:flex; flex-direction:column; text-align:center; justify-content:space-between; gap:5px; padding:0 4px; }
+.ms-receipt>div+div { border-left:1px solid #a8dddb40; }
+.ms-receipt span,.ms-shop small,.ms-verdict span {font:500 max(13px,.74rem)/1.32 var(--font-ui); }
+.ms-receipt strong {font:550 clamp(25px,6cqw,35px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;color:#ffd791;}
+.ms-receipt span {color:#e2f0ed;}
+.ms-options { margin:14px 0 18px; gap:8px; }
+.ms-switch {padding:12px 6px;min-height:48px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:8px;line-height:1.35; }
+.ms-switch>span,.ms-verdict>div {display:flex;flex-direction:column;gap:3px;}
+.ms-switch b,.ms-verdict strong {font:640 max(15px,.88rem)/1.32 var(--font-ui);}
+.ms-switch i {width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--muted);flex:none;}
+.ms-switch i svg {width:15px;height:15px;visibility:hidden;}
+.ms-switch small,.ms-verdict span {color:var(--muted);}
+.ms-switch[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:var(--accent);}
+.ms-switch[aria-pressed=true] i {background:var(--accent);color:var(--bg);border-color:var(--accent);}
+.ms-switch[aria-pressed=true] i svg {visibility:visible;}
+.ms-verdict {display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;}
+.ms-verdict button {min-height:44px;}
+.ms-verdict button:disabled { opacity:.55;cursor:default; }
+.ms-proof {margin-top:16px;border-top:1px solid var(--line); }
+.ms-proof summary {cursor:pointer;color:var(--accent);font:620 max(15px,.88rem)/1.3 var(--font-ui);padding-top:16px;min-height:44px;}
+.ms-proof .act-sum {padding-bottom:2px;}
+@container (max-width:435px) {
+  .ms-options {grid-template-columns:1fr;gap:6px;}
+  .ms-switch {flex-direction:row;text-align:left;padding:10px 12px;}
+  .ms-switch>span {flex:1;flex-direction:row;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;}
+  .ms-receipt span {font-size:max(12px,.7rem);}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ms-shop :is(.ms-arm,.ms-pan-a,.ms-pan-b) {transition:transform .54s cubic-bezier(.2,.76,.11,1.18);}
+  .ms-shop :is(.ms-rim,.ms-grain) {transition:transform .35s ease;}
+  .ms-shop :is(.ms-husks,.ms-extra) {transition:opacity .24s ease-in;}
+}
+
 /* A playable refrain. String buttons occupy the entire grid, including the
    space on both sides of each wire. The artwork scales with the instrument. */
 .strings { --brass:#ffdb88; --rim:#ffefd933;color:#fbf2de;background:#171529;border-radius:20px;

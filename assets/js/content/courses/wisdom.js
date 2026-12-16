@@ -30,10 +30,10 @@ export default {
         ['A meal ready','Proverbs 9:1–3','In the house a great deal has happened before anyone arrives. Count the actions that prepare the way for a guest.']
       ]),
       gallery('banquet','A table above the street','A woman in a blue robe gestures toward a table with bread and fruit in a colonnade above a city','This painting gives a face to a literary character. Enter by the shaded path and follow the invitation across the picture.',[
-        [30,51,'A house built for guests','Proverbs 9:1','The poem tells us how many pillars Wisdom has cut. The artist has allowed us to see only part of a building. What does the work of building add to the image?'],
-        [54,42,'An open hand','Proverbs 9:4','Who is most welcome here? Read the invitation as if you were wondering whether you knew enough to come inside.'],
-        [73,76,'Something to eat','Proverbs 9:5','Which things on the table are mentioned in the invitation and which has the artist supplied?'],
-        [89,43,'A high place','Proverbs 9:3','Who could hear a call from up here? Keep track of the location when you come to the next house.']
+        [31,37,'A house built for guests','Proverbs 9:1','The poem tells us how many pillars Wisdom has cut. The artist has allowed us to see only part of a building. What does the work of building add to the image?'],
+        [53,38,'An open hand','Proverbs 9:4','Who is most welcome here? Read the invitation as if you were wondering whether you knew enough to come inside.'],
+        [71,79,'Something to eat','Proverbs 9:5','Which things on the table are mentioned in the invitation and which has the artist supplied?'],
+        [91,50,'A high place','Proverbs 9:3','Who could hear a call from up here? Keep track of the location when you come to the next house.']
       ],'A teacher who prepares a meal is giving guests something they can take in and live on. What does that picture lead you to expect from the invitation?'),
       heading('The second address','Read before choosing'),
       compare('Listen for a copied line',['Wisdom','Proverbs 9:3–6'],['Folly','Proverbs 9:14–17'],[

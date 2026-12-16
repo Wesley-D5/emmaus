@@ -213,9 +213,9 @@ export default {
         ['dragged in the net','The boat brings a large and unwieldy catch with it. The writer gives us a sense of the distance.']
       ],'Where does the story say how Peter covered the remaining distance? A swim makes sense to many of us. The text will let you say he jumped.'),
       gallery('breakfast','Go ahead of the boat','The rising sun lights a fishing boat and a man wading ashore. On the stones by a charcoal fire sit bread and fish.','Start out on the water. Move toward the warmth of the fire and find what is ready before the catch is even counted.',[
-        [89,34,'The crew','John 21:8','There is a considerable amount of work left to do. The man who went over the side will help again in a moment.'],
-        [80,78,'The fire','John 21:9','The disciples have been trying to catch fish all night. A fish has reached this spot ahead of them.'],
-        [49,82,'The bread','John 21:13','When Jesus takes the bread, watch the direction in which it moves. Does the combination of bread and fish remind you of another meal?']
+        [89,33,'The crew','John 21:8','There is a considerable amount of work left to do. The man who went over the side will help again in a moment.'],
+        [81,85,'The fire','John 21:9','The disciples have been trying to catch fish all night. A fish has reached this spot ahead of them.'],
+        [49,83,'The bread','John 21:13','When Jesus takes the bread, watch the direction in which it moves. Does the combination of bread and fish remind you of another meal?']
       ],'In [[John 6:9–11]] a boy has bread and fish. Try hearing the verbs about Jesus in both meals. What would you recognize about this host even before you saw His face?'),
       compare('Another long night',['Luke’s boat','Luke 5:5–8'],['John’s boat','John 21:5–8'],[
         ['without catching anything','any fish','Both trips bring the men to a moment when they have to explain how little the night has produced.'],

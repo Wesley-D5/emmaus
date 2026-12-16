@@ -70,9 +70,9 @@ export default {
         'In Exodus the remembered thing is a covenant. The narrator gives three names as a reminder of the family to whom the promises were made.',
         'In both places you can describe the turning point without deciding that God had previously forgotten somebody.'),
       gallery('fire','Turn aside at the fire','A shepherd stands barefoot on a rocky slope. A bright fire shines out of a bush beside him.','An imagined view of the call. Look for what the narrator actually puts in the scene.',[
-        [68,47,'A bush that remains','Exodus 3:2–3','Moses sees a difference between this fire and other fires. He decides to have a closer look.'],
+        [67,48,'A bush that remains','Exodus 3:2–3','Moses sees a difference between this fire and other fires. He decides to have a closer look.'],
         [93,49,'A man who turns','Exodus 3:4','What does God see Moses do before calling his name twice?'],
-        [84,80,'Bare ground','Exodus 3:5','The place is called holy before Moses is given any work to do. He must change how he stands on it.']
+        [86,79,'Bare ground','Exodus 3:5','The place is called holy before Moses is given any work to do. He must change how he stands on it.']
       ],'The colors and the contours are the artist’s choices. The movement of looking, turning and stopping comes from the account.'),
       observe('A conversation of looks','Exodus 3:2–5','Find three moments. What does Moses notice? What does God notice? What limit does the voice set?',[
         ['not consumed','The fire is present. Its usual result is absent.'],

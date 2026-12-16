@@ -109,6 +109,10 @@ const BLOCKS = {
     const j=JOURNEYS.find(j=>j.id===b.route);
     if(!j||!j.stops[b.step||0])err('Unknown atlas journey or stop '+b.route);
   },
+  measure(b){
+    for(const key of ['title','task','note'])need(b,key);
+    if(need(b,'ref'))ref(b.ref);
+  },
   lyre(b){
     need(b,'title');need(b,'task');need(b,'note');
     if(need(b,'ref'))ref(b.ref);

@@ -37,10 +37,13 @@ try {
   for(const file of files)assert(existsSync(join(temp,file))||existsSync(join(root,file)),file);
   for(const name of core)assert(files.includes(name));
   const old=existsSync(manifest)?JSON.parse(readFileSync(manifest)):{current:[],previous:[]};
-  // Keep one previous set available for pages opened during a deployment.
+  // Keep the previous JS and CSS for open tabs during a deployment. The
+  // install-only archive has already been unpacked by the previous worker.
   // Never delete an edited asset or a file outside the generated set.
-  const previous=JSON.stringify(current)===JSON.stringify(old.current)?old.previous:old.current;
-  const obsolete=old.previous.filter(name=>!current.includes(name)&&!previous.includes(name));
+  const previous=(JSON.stringify(current)===JSON.stringify(old.current)?old.previous:old.current)
+    .filter(name=>!name.startsWith('assets/js/content/offline-'));
+  const obsolete=[...new Set([...old.current,...old.previous])]
+    .filter(name=>!current.includes(name)&&!previous.includes(name));
   for(const f of obsolete){assert(generated.test(f));if(existsSync(join(root,f)))check(f,readFileSync(join(root,f)))}
   for(const name of current)put(name,r(name));
   put('assets/js/app/bundle.json',JSON.stringify({current,previous})+'\n');

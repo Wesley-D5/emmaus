@@ -63,10 +63,10 @@ export default {
       ],'Read the paragraph once with a pause after each instruction. What is the relationship between clearing something away and receiving something already planted?'),
       scripture('James 1:22–25',['deceiving yourselves','goes away','looks intently','continues'],'Count the number of people who actually look at something. Where do their two paths separate?'),
       gallery('mirror','On the way out','A woman studies her reflection in a bronze mirror beside bread and a jug, with a town visible through an arch','Explore a modern imagining of the example. James mentions the reflection. We have added a person with a morning ahead of her. Which two details could become part of a response?',[
-        [62,53,'A face in bronze','James 1:23','The comparison begins with a person who has looked closely enough to see a face. Imagine telling us what you have just noticed.'],
-        [46,62,'The way out','James 1:24','The dangerous moment comes as the person leaves. What could happen between this doorway and the street?'],
-        [21,79,'Food on a ledge','James 2:15','In the next chapter a member of the family will need something to eat. What would the reader of the letter do with this loaf?'],
-        [9,61,'A jug within reach','James 1:27','Think of a person in distress whose work has become hard to manage. What small errand could help? The painting offers one possible answer.']
+        [64,34,'A face in bronze','James 1:23','The comparison begins with a person who has looked closely enough to see a face. Imagine telling us what you have just noticed.'],
+        [47,72,'The way out','James 1:24','The dangerous moment comes as the person leaves. What could happen between this doorway and the street?'],
+        [21,81,'Food on a ledge','James 2:15','In the next chapter a member of the family will need something to eat. What would the reader of the letter do with this loaf?'],
+        [9,74,'A jug within reach','James 1:27','Think of a person in distress whose work has become hard to manage. What small errand could help? The painting offers one possible answer.']
       ],'The bread and water belong to our experiment. Try replacing them with objects actually in your room. Can you find a connection to the last sentence of the chapter?'),
       heading('Two exits','Keep the verbs in order'),
       arrange('Follow the first hearer','Choose the events in the order James describes them. Pay attention to the very short interval before the last event.',[

@@ -91,11 +91,16 @@ export const startingPoints=[
     ['corinth','quotation','Find the other side of a conversation by reading Paul’s answer. Decide whose words you hear first.'],
     ['hebrews','unsigned','Start at the end of Hebrews. What can a closing greeting tell you about an unsigned message?']
   ],'rom 1co 2co col 1th 2th 1ti 2ti tit heb 1jn 2jn 3jn jud'],
+  ['prophets','Listening to prophets','What can a shepherd tell a king?','lion','amos',[
+    ['amos','sound','Start with a lion. Listen for the moment a speech about the neighbors comes home.'],
+    ['amos','river','Play a song on the lyre and listen for the moment the music has to stop.'],
+    ['isaiah','vineyard','Try a love song that turns into a public hearing. When do you discover whose land is at stake?']
+  ],'amo'],
   ['justice','Justice & mercy','Who gets left out of the picture?','gate','isaiah',[
     ['isaiah','case','A crowd has brought everything it needs for worship. Someone else is still waiting to be heard.'],
     ['corinth','empty-plate','Look around a crowded table. How can one person leave hungry while another has too much?'],
     ['romans','table','Make room at a meal for two people who disagree about what they can eat.']
-  ],'isa jer hos jol amo oba mic nam zep hag mal'],
+  ],'isa jer hos jol oba mic nam zep hag mal'],
   ['questions','Hard questions','What about the passages that trouble me?','whirlwind','wisdom',[
     ['wisdom','wild','Listen to the questions God asks a suffering man. How much do the answers explain?'],
     ['psalms','how-long','Make room for a prayer that ends in darkness.'],

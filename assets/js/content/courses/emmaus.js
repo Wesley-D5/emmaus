@@ -183,10 +183,10 @@ export default {
         ['it is nearly evening','The travelers can give a good reason to stop walking. Keep hold of that reason when they make their next decision.'],
         ['He took bread','The one urged to come in now begins giving something to the people who invited Him. Which palm is up?']
       ],'We have no name for an owner of the house and no list of the other things on the table. Luke keeps the action close to a piece of bread.'),
-      gallery('bread','The space between the pieces','By an oil lamp a bearded man breaks a round loaf for two companions. A road is visible through the arch at dusk.','The painter holds a moment still for us. Follow the road in through the doorway. Then try describing the scene using only what Luke actually names.',[
-        [36,39,'A road still visible','Luke 24:28','A curve in the hillside takes the eye away from the door. What might have happened if the two had simply said goodbye?'],
-        [63,25,'A look of surprise','Luke 24:31','Can you put the surprise on a face without deciding which companion this is? The account speaks of both pairs of eyes together.'],
-        [76,52,'One loaf becomes two pieces','Luke 24:30','The text gives us a sequence of actions. Which actions have happened before the instant shown here? Which is about to follow?'],
+      gallery('bread','The space between the pieces','By an oil lamp a bearded man breaks a round loaf for two companions. A road is visible through the doorway at dusk.','The painter holds a moment still for us. Follow the road in through the doorway. Then try describing the scene using only what Luke actually names.',[
+        [33,48,'A road still visible','Luke 24:28','A curve in the hillside takes the eye away from the door. What might have happened if the two had simply said goodbye?'],
+        [64,25,'A look of surprise','Luke 24:31','Can you put the surprise on a face without deciding which companion this is? The account speaks of both pairs of eyes together.'],
+        [75,56,'One loaf becomes two pieces','Luke 24:30','The text gives us a sequence of actions. Which actions have happened before the instant shown here? Which is about to follow?'],
         [91,76,'An evening light','Luke 24:29','The lamp belongs to the painting. Find the line in the invitation that gave the painter a reason to light it.']
       ],'The picture gives us time to look. The next line in the story gives the two friends very little time at all.'),
       scripture('Luke 24:30–31',['took bread','spoke a blessing','broke it','gave it','they recognized Jesus'],'Read the verbs at the speed of the actions. How long does Jesus remain visible to people who know who is at their table?'),

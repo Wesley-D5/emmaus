@@ -60,6 +60,20 @@ export const JOURNEYS = [
     ],
   },
   {
+    id: 'roar', title: 'Within earshot of a lion', art: 'lion', book: 'Amos 1–7',
+    question: 'Which way does the sound travel when a shepherd speaks about the neighbors?',
+    note: 'Follow the places that the book names. These jumps trace a speech, and the people listening to it may never have left home. The point for Samaria marks the ancient capital.',
+    stops: [
+      ['tekoa', 'Amos 1:1', 'Where the shepherd comes from', 'Start in the hill country of Judah. You will hear the names of two kings. Which king rules the country Amos comes from? Which one rules the people his words concern?'],
+      ['jerusalem', 'Amos 1:2', 'Where the sound begins', 'Zion and Jerusalem give the same voice two places in a line of poetry. Listen for what the sound does to pastures and to a distant summit.', false],
+      ['damascus', 'Amos 1:3–5', 'Toward the northeast', 'The voice names a foreign capital. Wait for the name of a different place, across the Jordan. One name belongs to the accused. The other stands for a land that suffered.', false],
+      ['gaza', 'Amos 1:6–7', 'Across to the coast', 'Now we are far to the southwest of our last stop. The accusation here concerns a whole community forced from home. Listen for a number you heard before.', false],
+      ['jerusalem', 'Amos 2:4–5', 'Back to the starting sound', 'After several more neighbors the voice names Judah. What kind of protection did the city gain by being the place the roar came from?', false],
+      ['samaria-1', 'Amos 3:9–10', 'Seats on the hills', 'The previous chapter has turned to Israel. Here a startling invitation goes out to observers from abroad. What are they asked to look for in the capital?', false],
+      ['bethel-1', 'Amos 7:12–15', 'A suggestion for the return trip', 'The priest has a place in mind where Amos can earn a living. Zoom out to include the first stop. Who does Amos say chose the place where he must speak?', false],
+    ],
+  },
+  {
     id: 'camp', title: 'When the camp moves', art: 'wilderness', book: 'Numbers 1–33',
     question: 'What can a map tell us about a wait, a disagreement and an unfinished journey?',
     note: 'These are selected scenes in reading order. The scouts travel ahead of the camp. Several sites are uncertain, and the wilderness itinerary cannot be traced on the ground with confidence.',

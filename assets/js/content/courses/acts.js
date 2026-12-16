@@ -153,10 +153,10 @@ export default {
         'Simon offers money in exchange for the power to give the Holy Spirit by laying on hands. Peter describes what Simon hopes to purchase as a gift of God. An earlier story also placed money near the apostles. The intentions of the giver mattered there as well.',
         'Keep Simon’s request in mind when we meet someone entrusted with a treasury. What will that person ask for?'),
       gallery('chariot','The invitation','An Ethiopian official has a scroll open as Philip approaches his chariot along a sunlit road.','Move from the open country toward the reader. Each stop puts another person in charge of the next movement.',[
-        [35,54,'A road','Acts 8:26','The angel names a road from Jerusalem to Gaza. Draw the road, leaving room to mark a meeting somewhere along it. The precise stretch is a mystery.'],
-        [58,34,'On foot','Acts 8:29–30','Philip is told to approach and stay near. He runs close enough to hear what someone is reading. Imagine doing that beside a moving vehicle.'],
-        [82,26,'A traveler','Acts 8:27–28','The official has responsibilities for the queen’s treasury and has traveled to Jerusalem to worship. What part of that description would you have guessed from the illustration alone?'],
-        [91,56,'The passage','Acts 8:30–31','The invitation to sit together comes from the reader. Make a space on the seat for the person who was running beside the chariot.']
+        [34,57,'A road','Acts 8:26','The angel names a road from Jerusalem to Gaza. Draw the road, leaving room to mark a meeting somewhere along it. The precise stretch is a mystery.'],
+        [56,33,'On foot','Acts 8:29–30','Philip is told to approach and stay near. He runs close enough to hear what someone is reading. Imagine doing that beside a moving vehicle.'],
+        [82,22,'A traveler','Acts 8:27–28','The official has responsibilities for the queen’s treasury and has traveled to Jerusalem to worship. What part of that description would you have guessed from the illustration alone?'],
+        [90,50,'The passage','Acts 8:30–31','The invitation to sit together comes from the reader. Make a space on the seat for the person who was running beside the chariot.']
       ],'From here the meeting has a shared focus. Both people can attend to the same piece of writing.'),
       observe('A question in each direction','Acts 8:30–31','Find the words that concern understanding, the help the traveler asks for and the change of position he makes possible.',[
         ['understand','The opening question assumes it is possible to read a passage out loud and still wonder what the words are doing.'],
@@ -218,9 +218,9 @@ export default {
         ['An overnight stay precedes the return','Acts 10:21–24','The travelers become guests in Joppa before Peter becomes a guest in Caesarea. Cornelius has invited relatives and close friends.']
       ],'The time Peter spends wondering is also time in which people are walking toward him. What might we miss if we cut straight from the vision to his explanation?'),
       gallery('courtyard','Standing face to face','Two men talk at an open door in the sunshine while a group looks on.','The artist shows both men standing. Find the brief exchange that makes this posture significant.',[
-        [62,23,'The officer','Acts 10:24–25','Cornelius has already gathered an audience. When Peter enters, the officer falls at his feet.'],
-        [78,24,'The visitor','Acts 10:26','Peter asks him to stand up and draws attention to what they have in common. Listen for how simply he says it.'],
-        [93,31,'The gathering','Acts 10:27–29','Now Peter can say what he has come to understand about calling another person impure. A house full of listeners is waiting for what comes next.']
+        [52,30,'The officer','Acts 10:24–25','Cornelius has already gathered an audience. When Peter enters, the officer falls at his feet.'],
+        [74,35,'The visitor','Acts 10:26','Peter asks him to stand up and draws attention to what they have in common. Listen for how simply he says it.'],
+        [91,42,'The gathering','Acts 10:27–29','Now Peter can say what he has come to understand about calling another person impure. A house full of listeners is waiting for what comes next.']
       ],'The sheet held animals. Listen to the way Peter applies what he has learned to human beings.'),
       compare('One event in two tellings',['The house in Caesarea','Acts 10:44–48'],['The report in Jerusalem','Acts 11:15–18'],[
         ['still speaking','began to speak','In one version we hear a long stretch of the speech. Peter’s compressed report brings out how little control he had over when the Spirit came.'],

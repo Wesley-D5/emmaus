@@ -24,6 +24,7 @@ export const COURSE_IDS = [
   'judges',
   'david',
   'isaiah',
+  'amos',
   'promised-king',
   'advent',
   'four-portraits',

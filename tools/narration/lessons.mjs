@@ -74,7 +74,7 @@ const phrase=(...pieces)=>pieces.flat(6).map(plain).filter(Boolean).map(sentence
 const labelsByType={text:'Teaching',heading:'Part',scripture:'Scripture',callout:'Observation',word:'Word study',chiasm:'Mirror pattern',
   parallel:'Poetry',timeline:'Timeline',thread:'Follow the thread',compare:'Compare',pairs:'Pairs',steps:'Steps',cards:'Review cards',
   quiz:'Check yourself',reflect:'Reflection',practice:'Practice',structure:'Structure',layers:'Layers',quote:'Consider',scene:'Interlude',
-  stats:'Numbers',journey:'Map',arrange:'Put in order',observe:'Close reading',decision:'At a crossroads',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',lyre:'Play a refrain',voices:'Read together'};
+  stats:'Numbers',journey:'Map',arrange:'Put in order',observe:'Close reading',decision:'At a crossroads',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',measure:'Market experiment',lyre:'Play a refrain',voices:'Read together'};
 const short=(s,max=64)=>s.length<=max?s:s.slice(0,max-1).replace(/\s+\S*$/,'')+'…';
 
 // Lexicon glosses use compact dictionary conventions. Give the spoken
@@ -204,6 +204,9 @@ function compile(c,lesson,number) {
       add('Compare the forms',make(matches.length===1?'There is one match.':'There are '+matches.length+' matches.',b.note),{kind:'answer',pause:true});
       break;
     }
+    case 'measure':
+      add(label,make(header,where(b.ref),b.task),{kind:'prompt'});
+      add('Check the price',make(b.note),{pause:true,kind:'answer'});break;
     case 'lyre':
       add(label,make(header,where(b.ref),b.task,'This exercise uses a modern tuning. The ancient melody is unknown.',
         'Follow the lit strings or compose your own response.'),{kind:'prompt'});

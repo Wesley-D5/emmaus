@@ -164,7 +164,12 @@ function shortcuts(){
   const savedIds=COURSE_IDS.filter(id=>state.courses[id]?.last);
   if(savedIds.length)Promise.all(savedIds.map(loadCourse)).then(cs=>{
     const c=inProgress(cs.filter(Boolean))[0];
-    if(c)study.replaceWith(shortcut('cap','Continue · '+c.title,nextUnit(c).title,lessonHref(c,nextUnit(c),'continue'),'sky'));
+    if(!c)return;
+    const lesson=nextUnit(c),number=c.lessons.indexOf(lesson)+1;
+    const resume=shortcut('cap','Continue · Lesson '+number,lesson.title,lessonHref(c,lesson,'continue'),'sky');
+    resume.title=c.title;
+    resume.setAttribute('aria-label','Continue · Lesson '+number+' · '+lesson.title+' · '+c.title);
+    study.replaceWith(resume);
   });
   list.append(read,listen,study,cards.due?shortcut('seed','Memory cards',plural(cards.due,'card')+' due','#/cards','olive'):
     shortcut('target','Five questions a day','Try a challenge','#/practice','olive'));

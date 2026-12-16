@@ -263,7 +263,7 @@ export const PAINTINGS={
   "amo-4":["7e47a7add55c1f7",440578,27496,"afa350b844ea15c","rain",64,50,"harvest","Rain falls on one town while its neighbor waits.",6,9],
   "amo-5":["40bbd99855ba7cb",593166,35652,"3ffb4c006a74a5e","sky",74,50,"river","A strong stream rushes past a silent lyre.",21,24],
   "amo-6":["5b6755eff8f330a",452844,26506,"bf88f27468aa34c","dust",65,50,"feast","An abandoned banquet overlooks the hill country of Samaria.",4,6],
-  "amo-7":["547963a9960c582",550048,33626,"07fe6b0ff729572","leaves",66,50,"orchard","Amos tends sycamore figs near his flock.",14,15],
+  "amo-7":["7ccbb51c0a32a6a",490182,34590,"022e777d783ee9f","leaves",64,50,"orchard","Amos tends sycamore figs near his flock.",14,15],
   "amo-8":["ca06cf3febcbf2f",376816,24534,"55adec2b1f5d81b","chaff",62,50,"harvest","A last basket of summer fruit stands in the sun.",1,3],
   "amo-9":["7dc2c83dfd747f3",565708,35268,"7f4e22f90a38167","chaff",62,50,"vineyard","Ripe grapes and newly turned soil meet at harvest.",13,15],
   "col-1":["fe8262f8272f659",481416,29280,"e7fc80d0b7889d7","sky",69,50,"first-light","First light touches everything in a mountain valley.",15,18],

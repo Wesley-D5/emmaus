@@ -23,10 +23,10 @@ export default {
         ['a bad report','We hear about this report without receiving a copy. How much of your first impression of Joseph depends on whether you think the report fair?']
       ],'This family has a history. Before long a father who once wore someone else’s clothes will have to look closely at something his son has worn.'),
       gallery('dreamer','A walk with two dreams','A young shepherd in a striped robe on a winding path. Bound grain stands in the field. The sun, moon and eleven stars appear over a distant flock.','Look for a gift and for one image from each dream. The painting brings different moments together. The details of the fabric belong to the artist.',[
-        [54,63,'The gift','Genesis 37:3','The Berean Standard Bible pictures a robe of many colors. Other translations describe an ornate garment or a long robe with sleeves. Its effect on the family is easier to trace than its exact design.'],
-        [82,73,'In the field','Genesis 37:7','Pick out the sheaf in Joseph’s telling that changes position first. Try acting out the movements with two or three objects on a table.'],
+        [54,52,'The gift','Genesis 37:3','The Berean Standard Bible pictures a robe of many colors. Other translations describe an ornate garment or a long robe with sleeves. Its effect on the family is easier to trace than its exact design.'],
+        [83,77,'In the field','Genesis 37:7','Pick out the sheaf in Joseph’s telling that changes position first. Try acting out the movements with two or three objects on a table.'],
         [79,18,'In the sky','Genesis 37:9','A sun and moon join a group of stars. Count the stars in the account. Which figure from the first dream is missing?'],
-        [92,34,'A distant audience','Genesis 37:18','The story will take us to a moment when the brothers recognize someone at a distance. We have placed a few figures on the ridge to anticipate it.']
+        [91,30,'A distant audience','Genesis 37:18','The story will take us to a moment when the brothers recognize someone at a distance. We have placed a few figures on the ridge to anticipate it.']
       ],'The mountain path is our invention. For the places named in the story we can turn to the map.'),
       compare('Who says anything about power?',['The dream','Genesis 37:6–7'],['The answer','Genesis 37:8'],[
         ['bowed down','reign over us','Joseph describes movement. The brothers turn the movement into a question about his intentions.'],
@@ -330,9 +330,9 @@ export default {
         ['five times larger','Imagine the meal from Benjamin’s place. Look for a response to the special portion and be careful about how much the last sentence tells us.']
       ],'Keep your place settings. The next morning the brothers will be stopped on the way home. Someone is going to move along this very same line.'),
       gallery('cup','A search at daybreak','A silver cup is visible in the mouth of an open sack, surrounded by grain. People wait with donkeys on the path beyond.','Find three things placed under orders before the travelers ever set out. Then visit the people on the road. The form of the cup and the landscape are imagined.',[
-        [32,57,'The food','Genesis 44:1','There is a generous measure for each man. This is what they came for. How much are they allowed to take?'],
-        [16,27,'Another sack','Genesis 44:1','Each man’s silver goes back. Remember the reaction to this discovery on the earlier trip.'],
-        [50,46,'The cup','Genesis 44:2','There is only one of these. Read the description of the particular sack chosen to carry it.'],
+        [33,66,'The food','Genesis 44:1','There is a generous measure for each man. This is what they came for. How much are they allowed to take?'],
+        [17,27,'Another sack','Genesis 44:1','Each man’s silver goes back. Remember the reaction to this discovery on the earlier trip.'],
+        [49,50,'The cup','Genesis 44:2','There is only one of these. Read the description of the particular sack chosen to carry it.'],
         [84,40,'On the road','Genesis 44:4','Some distance from the city a new order catches up with the travelers. How much of the search could the steward have predicted before he set out?']
       ],'Point to the item that threatens to separate one member of the party from the others. Give the steward and the man carrying it two different accounts of how it got there.'),
       evidence('A very public search','Genesis 44:9–13','Test each claim against the exchange with the steward and the order in which the bags are opened.',[

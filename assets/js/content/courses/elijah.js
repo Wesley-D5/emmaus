@@ -218,9 +218,9 @@ export default {
       text('Hold one hand out at arm’s length. Imagine covering a little of the horizon with it. How much of the weather could you hide? Now lower your hand and put yourself in the position of someone who has been told to keep looking.',
         'It is possible to remember the account of Carmel as a story about fire and to forget the rain. Think of all the people we have met for whom a little water would be a matter of life and death. We left one of them beside a jar of flour with a promise that mentioned this day.'),
       gallery('carmel','The view from Carmel','On a high headland one man crouches in a red cloak while his companion looks out at a speck of cloud above the sea.','Look for a strip of water, a standing figure and the smallest change in the sky. Can you tell where the light on the water ends and the sky begins?',[
-        [48,52,'A direction','1 Kings 18:43','The particular view owes a great deal to the artist. The narrator supplies a direction for the servant to look.'],
-        [84,56,'A second pair of eyes','1 Kings 18:42','The position of Elijah’s face makes his companion’s eyes especially valuable. Try looking at the horizon from this posture.'],
-        [71,34,'A small report','1 Kings 18:44','The size comparison comes from the servant. The artist can suggest what the observer may have seen. The report has a different purpose from a measurement.']
+        [48,55,'A direction','1 Kings 18:43','The particular view owes a great deal to the artist. The narrator supplies a direction for the servant to look.'],
+        [82,52,'A second pair of eyes','1 Kings 18:42','The position of Elijah’s face makes his companion’s eyes especially valuable. Try looking at the horizon from this posture.'],
+        [75,39,'A small report','1 Kings 18:44','The size comparison comes from the servant. The artist can suggest what the observer may have seen. The report has a different purpose from a measurement.']
       ],'A person who studies the sky for a living and a person who glances up for a moment can describe the same horizon very differently. Think of the number of trips this observer has already made.'),
       heading('Who hears it first?','Go back to the beginning'),
       scripture('1 Kings 18:1',['present yourself','I will send rain']),
@@ -314,8 +314,8 @@ export default {
       practice('Put the emphasis in two places','1 Kings 19:9–10','Try the question as a gentle invitation to tell the story. Then put some weight on the word here. What changes about your sense of this exchange?',
         'Some readers hear an opening for the prophet to speak of the danger he is in. Others hear a challenge to a man who has left his work behind. We get a question, a reply and several actions. We get no directions about the tone in which to speak the question.'),
       gallery('horeb','At the mouth of the cave','A small figure covers his face at the edge of a dark cave above a vast mountain landscape.','Start at the wall of rock. Then move out toward the light. Which element in the scene makes it possible to recognize a particular moment in the story?',[
-        [34,35,'A night inside','1 Kings 19:9','The narrator gives the traveler a night in a cave. Try listening to the scene from the darkness.'],
-        [70,40,'A face covered','1 Kings 19:13','Elijah uses his own cloak to cover his face. That small gesture locates the painting after the fire.'],
+        [32,33,'A night inside','1 Kings 19:9','The narrator gives the traveler a night in a cave. Try listening to the scene from the darkness.'],
+        [71,37,'A face covered','1 Kings 19:13','Elijah uses his own cloak to cover his face. That small gesture locates the painting after the fire.'],
         [87,66,'A world outside','1 Kings 19:15–16','The next instructions will send the man back toward other people. His work will involve the future of more than one kingdom.']
       ],'A painter can choose the quality of light in the mountains. The part of the account we most want to know about has to be heard.'),
       arrange('Wait for the last sound','Reconstruct the order in which the account brings these events to the mouth of the cave.',[

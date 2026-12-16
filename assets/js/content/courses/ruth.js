@@ -56,9 +56,9 @@ export default {
         'You and I get to overhear the order. The narrator never says that Ruth does. In this chapter, one of the best questions we can ask of any detail is, “Who knows this yet?”'),
       gallery('harvest','Look across the field','A woman gathers grain behind a line of workers. A path climbs toward the town beyond them.',
         'Explore three parts of this imagined scene. Follow a handful of barley from the field to a home. Which details can you confirm in the text?',[
-          [85,85,'At ground level','Ruth 2:2','The first proposal comes from Ruth. She asks Naomi for permission to go out and glean. Picture the repeated movement from walking to bending.'],
-          [51,43,'Ahead of her','Ruth 2:7','Ruth asks to gather after the harvesters. Her ability to earn food depends in part on what others leave behind.'],
-          [88,18,'Back in town','Ruth 2:18','The grain will travel. Watch for a second thing Ruth carries home, something we might have forgotten by evening.']
+          [86,84,'At ground level','Ruth 2:2','The first proposal comes from Ruth. She asks Naomi for permission to go out and glean. Picture the repeated movement from walking to bending.'],
+          [50,43,'Ahead of her','Ruth 2:7','Ruth asks to gather after the harvesters. Her ability to earn food depends in part on what others leave behind.'],
+          [89,18,'Back in town','Ruth 2:18','The grain will travel. Watch for a second thing Ruth carries home, something we might have forgotten by evening.']
         ],'The landscape is an artist’s interpretation. The text gives us the people and their actions.'),
       heading('A name the reader already knows','Before the first conversation'),
       scripture('Ruth 2:1–3',['relative','find favor','happened to come']),

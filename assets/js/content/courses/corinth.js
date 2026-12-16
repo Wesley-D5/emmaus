@@ -19,10 +19,10 @@ export default {
         'Start at the end of First Corinthians. Read the greetings as the kind of information that might help a stranger find a room full of friends. Pick out a pair of names. Then set the letter aside while we meet a couple at work.'),
       scripture('1 Corinthians 16:19–21',['Aquila and Prisca','their house','my own hand'],'Which side of the journey is this household on when the letter is written? Look at the direction of the greeting.'),
       gallery('corinth','An afternoon at work','Two tentmakers handle a length of cloth in a shaded workshop above a sunlit city','Walk around a painted interpretation of a workshop. The people and their trade are in Acts. The exact view, tools and fabric are the artist’s choices.',[
-        [29,81,'Tools for a trade','Acts 18:3','Paul and this couple can do the same kind of work. Notice the two verbs that describe what Paul does with them.'],
-        [60,34,'A woman called Priscilla','Acts 18:2','The woman introduced here together with Aquila is also known by the shorter form Prisca. Compare the couple who send greetings.'],
-        [73,52,'A shared seam','Acts 18:26','Set this picture beside the later work this couple will do together. How would you explain something to a skilled person who needed just a little more instruction?'],
-        [89,33,'A city beyond','Acts 18:9–11','Find out how long Paul stays and what the vision says about other people in this city.']
+        [33,88,'Tools for a trade','Acts 18:3','Paul and this couple can do the same kind of work. Notice the two verbs that describe what Paul does with them.'],
+        [59,40,'A woman called Priscilla','Acts 18:2','The woman introduced here together with Aquila is also known by the shorter form Prisca. Compare the couple who send greetings.'],
+        [75,68,'A shared seam','Acts 18:26','Set this picture beside the later work this couple will do together. How would you explain something to a skilled person who needed just a little more instruction?'],
+        [45,34,'A city beyond','Acts 18:9–11','Find out how long Paul stays and what the vision says about other people in this city.']
       ],'You have two ways into the relationship. From Acts it begins in a common occupation. From the letter it comes to you as a warm greeting from a home.'),
       observe('Why are they here?','Acts 18:1–3','Find the place Paul has left, the birthplace associated with Aquila and the city the couple had to leave.',[
         ['Athens','This tells you where Paul has just been. It tells you very little about how the others came to this meeting.'],

@@ -19,9 +19,9 @@ export default {
         'Try slowing it down. At whose expense is the meal? Who else is there? If you could stand at the door with a guest list in your hand, which names could you actually write down? A lot happens in the space between a tax booth and a dining room.'),
       scripture('Luke 5:27–29',['sitting','got up','a great banquet','along with others'],'Move your finger every time a person changes position or a new person enters the scene.'),
       gallery('feast','Read the room','Bread, a lamp and figs stand in front of a crowded courtyard. An arched doorway opens to a dark lane.','Explore a possible setting for a meal. Separate the things the painter has imagined from what Luke describes.',[
-        [29,49,'The threshold','Luke 5:27–28','We know where Levi was sitting and what he did when he heard the invitation. The story skips the walk to the house.'],
-        [60,34,'Who is here?','Luke 5:29','A large crowd of tax collectors and other people are eating together. Luke tells you their occupation and gives no seating chart.'],
-        [82,81,'What is for dinner?','Luke 5:29','Luke calls this a great banquet. We can imagine bread and fruit but we cannot recover the menu from this sentence.']
+        [16,48,'The threshold','Luke 5:27–28','We know where Levi was sitting and what he did when he heard the invitation. The story skips the walk to the house.'],
+        [60,35,'Who is here?','Luke 5:29','A large crowd of tax collectors and other people are eating together. Luke tells you their occupation and gives no seating chart.'],
+        [86,81,'What is for dinner?','Luke 5:29','Luke calls this a great banquet. We can imagine bread and fruit but we cannot recover the menu from this sentence.']
       ],'Look for what the storyteller spends words on. The identity of the diners gets far more attention than what they eat.'),
       observe('Who invites whom?','Luke 5:27–29','Find the first invitation, the response to it, and the person who becomes a host.',[
         ['Follow Me','The invitation comes from Jesus. At this point the person addressed is still sitting at work.'],

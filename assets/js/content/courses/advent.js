@@ -59,10 +59,10 @@ export default {
         ['my words','your word','The angel speaks about words that will be fulfilled. At the end of the second scene the listener herself speaks of a word being fulfilled for her.']
       ],'The difference in the replies matters as much as the difference in the questions. Gabriel names unbelief in one exchange. Listen to what Elizabeth will say about Mary in [[Luke 1:45]].'),
       gallery('annunciation','The space for a reply','A messenger in a sunlit doorway extends a hand toward Mary, seated in a simple house with a loom.','Imagine this instant of the meeting without sound. Visit four parts of the painting before you place the voices back into the scene.',[
-        [13,52,'Threads at rest','Luke 1:26–27','The artist suggests ordinary work with a loom. What details of Mary’s daily life can you actually learn from Luke’s introduction?'],
+        [11,52,'Threads at rest','Luke 1:26–27','The artist suggests ordinary work with a loom. What details of Mary’s daily life can you actually learn from Luke’s introduction?'],
         [44,34,'A greeting','Luke 1:28','The painter has given the messenger an open hand. Which words could you imagine accompanying that gesture?'],
-        [63,65,'A familiar room','Luke 1:29','The jars have stayed where they were. What has changed in the room before Mary asks a question?'],
-        [79,43,'Listening','Luke 1:34–38','Choose the line you think Mary is about to say. What small change would you make in her posture if you wanted to show a moment a little later?']
+        [61,63,'A familiar room','Luke 1:29','The jars have stayed where they were. What has changed in the room before Mary asks a question?'],
+        [78,38,'Listening','Luke 1:34–38','Choose the line you think Mary is about to say. What small change would you make in her posture if you wanted to show a moment a little later?']
       ],'Read only the sentences about Mary’s thoughts and words. How much will a thoughtful artist still have to choose?'),
       heading('A much older household','A name repeated'),
       observe('The promise in the middle','Luke 1:30–33','Find what Mary is to call the child, the name of the earlier king and the words about how long this reign will last.',[
