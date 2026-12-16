@@ -1,6 +1,7 @@
 // Browsing begins with one book. Load a preview for nearby cards and a
 // single full painting for the plate on display, even in a very long book.
 import {h} from '../lib/dom.js';
+import {artTour} from '../lib/art-tour.js';
 import {icon} from '../lib/icons.js';
 import {BOOKS} from '../lib/ref.js';
 import {byChapter} from '../lib/folio.js';
@@ -30,7 +31,7 @@ import {refHref,formatRef} from '../lib/ref.js';
 
 // Keep the drawing, the witness of the passage and comparisons with
 // surviving objects distinct. Fetch the reader's edition only on request.
-function paintingNote(item,signal){
+function paintingNote(item,signal,play){
   const {key,b,c,book,art}=item;
   const [v,ve]=paintingVerses[key]||[art.start,art.end];
   const ref={b,c,v,ce:c,ve};
@@ -42,6 +43,7 @@ function paintingNote(item,signal){
     h('summary',h('span','Behind the painting'),glyph('chev-d')),
     h('div.plate-facts',
       h('h3',title),h('p',body),
+      h('button.plate-hear',{type:'button',onclick:play},glyph('replay'),'Hear the guide from here'),
       source?h('a.plate-source',{href:source[1],target:'_blank',rel:'noopener noreferrer'},source[0],h('span',{'aria-hidden':'true'},' ↗')):null,
       h('a.plate-focus',{href:refHref(ref)},glyph('book'),formatRef(ref),' · '+version),
       excerpt,
@@ -95,6 +97,18 @@ export default function view(ctx){
   const lead=h('div.plate-lead',preview,side);
   const chapterList=h('section.plate-collection',title,grid);
   const el=h('div.plates',heading,lead,chapterList);
+  const tour=artTour(el,{
+    initialVoice:ctx.query?.get('voice'),resuming:ctx.query?.get('listen')==='resume',
+    stopQuestion(){quiz?.stop()},
+    changeVoice(){quiz?.voice();if(current)downloadLink(current.book)},
+    show(b,c){
+      if(closed||!BOOKS[b]?.v[c-1])return;
+      const params=[BOOKS[b].id,String(c)];
+      history.replaceState(history.state,'','#/gallery/'+params.join('/'));
+      render({params},true);
+      document.title=current.label+' · Chapter gallery · Emmaus';
+    }
+  });
   let origin=null;
   stage.addEventListener('touchstart',e=>{
     origin=e.touches.length===1?e.touches[0]:null;
@@ -108,7 +122,7 @@ export default function view(ctx){
   },{passive:true});
   const shift=n=>{const item=all[all.indexOf(current)+n];if(item)location.hash=item.href};
   function onKey(e){
-    if(e.defaultPrevented||viewingArt()||e.shiftKey)return;
+    if(e.defaultPrevented||viewingArt()||e.shiftKey||e.target.closest?.('select,input,textarea,[role="menu"]'))return;
     if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
     e.preventDefault();shift(e.key==='ArrowLeft'?-1:1);
   }
@@ -117,14 +131,17 @@ export default function view(ctx){
   const count=h('span');
   bar.append(previous,count,next);
 
+  function downloadLink(book){
+    more.href='#/downloads?kind=art&book='+book.id+'&voice='+tour.voice;
+    more.title='Save paintings from '+book.name;more.setAttribute('aria-label',more.title);
+  }
   function chooseBook(item){
     const {book,b}=item;
     if(lastBook===book)return;
     lastBook=book;
     const {list}=books.find(x=>x.b===b);
     select.value=list[0].href;
-    more.href='#/downloads?kind=art&book='+book.id;
-    more.title='Save paintings from '+book.name;more.setAttribute('aria-label',more.title);
+    downloadLink(book);
     title.replaceChildren(document.createTextNode(book.name),h('small',list.length===1?'1 painting':list.length+' paintings'));
     grid.replaceChildren(...list.map(({c,key,art,href,label})=>{
       const card=h('a.plate-card',{href,dataset:{story:key}},
@@ -140,7 +157,7 @@ export default function view(ctx){
     if(!active)return;
     strip.scrollLeft+=active.getBoundingClientRect().x-strip.getBoundingClientRect().x+(active.offsetWidth-strip.offsetWidth)/2;
   }
-  function render(ctx){
+  function render(ctx,fromPlayer=false){
     const item=choose(ctx);
     if(current===item)return;
     const {b,c,book,art:p,key,label}=item;
@@ -170,28 +187,41 @@ export default function view(ctx){
       h('a.plate-main',{href:reader},glyph('book'),'Read'),
       h('a',{href:reader+'?listen=1'},glyph('headphones'),'Listen'),
       linksFor(b,c).length?h('a',{href:chapterMap(b,c)},glyph('map'),'Map'):null);
-    side.replaceChildren(h('p.plate-legend',p.alt),links,paintingNote(item,signal),question);
+    tour.visit(item,fromPlayer);
+    if(tour.box.parentNode===side){
+      // Keep focus on Play or the voice picker when a new picture arrives.
+      side.children[1].replaceWith(links);
+      side.children[2].replaceWith(paintingNote(item,signal,tour.replay));
+    }else side.replaceChildren(tour.box,links,paintingNote(item,signal,tour.replay),question);
     question.replaceChildren();
     discover(b,c).then(d=>{
       if(signal.aborted||closed||!d)return;
-      quiz=challenge(d,{go:r=>location.hash=refHref(r),listen:r=>location.hash=refHref(r)+'?listen=1&range=1'});
+      quiz=challenge(d,{pause:tour.stop,go:r=>location.hash=refHref(r),listen:r=>location.hash=refHref(r)+'?listen=1&range=1'});
       question.replaceChildren(quiz.el);
     });
     chooseBook(item);
     for(const e of el.querySelectorAll('[data-story][aria-current]'))e.removeAttribute('aria-current');
     for(const e of el.querySelectorAll('[data-story="'+key+'"]'))e.setAttribute('aria-current','page');
     if(started){
-      if(focusCard||bookSwitched||lead.getBoundingClientRect().top<0){
+      if(!fromPlayer&&(focusCard||bookSwitched||lead.getBoundingClientRect().top<0)){
         if(focusCard)stage.focus({preventScroll:true});
         window.scrollTo({top:0,behavior:'instant'});
       }
       requestAnimationFrame(align);
     }
   }
+  function open(context){
+    render(context);
+    const listen=context.query?.get('listen');
+    if(listen){
+      history.replaceState(history.state,'',current.href);
+      if(listen==='resume')tour.resume();else tour.begin();
+    }
+  }
   render(ctx);
   return {el,get title(){return current.label+' · Chapter gallery'},
-    mounted(){started=true;art.mount();requestAnimationFrame(align)},
-    update:render,key:onKey,
-    destroy(){closed=true;busy?.abort();quiz?.destroy();art?.destroy()}
+    mounted(){started=true;art.mount();requestAnimationFrame(align);open(ctx)},
+    update:open,key:onKey,
+    destroy(){closed=true;tour.destroy();busy?.abort();quiz?.destroy();art?.destroy()}
   };
 }

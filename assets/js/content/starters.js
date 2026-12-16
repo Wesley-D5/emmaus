@@ -76,11 +76,16 @@ export const startingPoints=[
     ['read-hebrew','light','Read your first line of Hebrew, starting on the right.'],
     ['words','how-words-mean','Learn to check a surprising claim about a word.']
   ],''],
+  ['time','Making time count','What can I keep when everything changes?','orchard','ecclesiastes',[
+    ['ecclesiastes','time','Turn the dial through fourteen pairs of words. Can you put the poem about time back together?'],
+    ['ecclesiastes','rope','Follow two travelers and ask why a third strand enters their story.'],
+    ['ecclesiastes','waters','What does it mean to send bread out to sea? Weigh two different readings and choose one act of generosity.']
+  ],'ecc'],
   ['life','Everyday wisdom','How does this change an ordinary day?','mirror','wisdom',[
     ['wisdom','answer','Someone insults you. Should you answer? Two neighboring proverbs seem to offer opposite advice.'],
     ['james','mirror','Follow one instruction out the door and into the day.'],
     ['sermon','today','Pay attention to the birds and tomorrow’s worries.']
-  ],'pro ecc jas'],
+  ],'pro jas'],
   ['belong','Finding a place','What makes people feel they belong?','house','ephesians',[
     ['ephesians','stone','Start with two dots on opposite sides of a line. Find out what happens when a barrier comes down.'],
     ['ephesians','mouth','A friend forgot to pick you up. Try three replies and decide which one tells the truth with care.'],

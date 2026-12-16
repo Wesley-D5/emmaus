@@ -79,7 +79,7 @@ def build(out,stamp,only):
                 tally[book][int(n)]=(path,paired(path,voice))
             elif not only:
                 meta=paired(path,voice)
-                if not slug.startswith('atlas-'):
+                if not slug.startswith(('atlas-','gallery-')):
                     sources=ROOT/'assets/js/content/narration'
                     course=next((p.stem for p in sources.glob('*.json') if slug.startswith(p.stem+'-') and slug[len(p.stem)+1:] in json.loads(p.read_text())),None)
                     if not course:raise ValueError('Unknown lesson '+slug)

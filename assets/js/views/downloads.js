@@ -7,6 +7,7 @@ import {castArt,journeyArt,stopArt} from '../content/scene-paintings.js';
 import {ensemble} from '../content/ensemble.js';
 import {JOURNEYS} from '../content/atlas/journeys.js';
 import {routeMap} from '../lib/geography.js';
+import {galleryAlbums} from '../lib/gallery-script.js';
 import {chapterFiles,illustrated,byImage} from '../lib/folio.js';
 import {storyArt} from '../lib/story-art.js';
 import {ic,lessonHref} from '../lib/school.js';
@@ -43,6 +44,8 @@ export default async function view({query}){
   let course=courses.find(c=>c.id===query.get('course'))||courses[0];
   let kind=kinds.find(([k])=>k===query.get('kind'))?.[0]||(query.has('course')?'learn':'bible');
   let c=0,voice=settings.lessonVoice==='cedar'?'cedar':'olive',human=settings.narratorBy?.[tr]!=='cedar',route='all',study='core';
+  const requestVoice=query.get('voice');
+  let galleryVoice=kind==='art'&&query.has('book')?(['cedar','olive'].includes(requestVoice)?requestVoice:voice):'none';
   let scene=ensemble.find(s=>s.id===query.get('scene'))?.id||'all';
   let saved=new Set(),release=null,sequence=0,ended=false,shown=null,busy=false;
   const status=h('div.download-state',{role:'status',hidden:true});
@@ -71,7 +74,7 @@ export default async function view({query}){
     tabs.replaceChildren(...kinds.map(([id,name])=>h('button',{'aria-pressed':String(id===kind),
       onclick:()=>{if(b<0)b=from?.b??0;kind=id;draw();tabs.children[kinds.findIndex(([k])=>k===id)].focus({preventScroll:true})}},name)));
     fields.replaceChildren();
-    let title='',note='',art='',paths=[],files=[],href='';
+    let title='',note='',art='',paths=[],files=[],href='',galleryLabels=[];
     if(kind==='bible'){
       fields.append(select('Translation',editions.map(t=>[t.id,t.id+' · '+t.name]),tr,id=>{tr=id;human=settings.narratorBy?.[tr]!=='cedar';draw()}));
       const reader=bibleTracks(tr,b,c||1).find(t=>t.kind==='human'&&!t.remote);
@@ -95,7 +98,18 @@ export default async function view({query}){
       files=selected.flatMap(p=>chapterFiles(p.ref));
       title=available<0?'All chapter paintings':BOOKS[available].name;
       note=number(selected.length,'painting')+' · Full size and preview';
+      fields.append(select('Art tour',[['none','Paintings only'],['olive','Olive · AI'],['cedar','Cedar · AI']],galleryVoice,value=>{galleryVoice=value;draw()}));
+      if(galleryVoice!=='none'){
+        const ids=new Set(selected.map(p=>p.ref.split('-')[0]));
+        const albums=BOOKS.filter(book=>ids.has(book.id)).flatMap(galleryAlbums);
+        paths=albums.map(a=>teachingDir(galleryVoice)+'gallery-'+a.ch);
+        galleryLabels=albums.map(a=>a.label.replace('Chapter gallery · ',''));
+        const tr=localId();
+        files.push(...allText.filter(([f])=>ids.has(f.split('/').at(-1).split('.')[0])&&f.startsWith('text/'+tr+'/')));
+        note+=' · '+(galleryVoice==='olive'?'Olive':'Cedar')+' art tour';
+      }
       art=selected[0]?.key||'road';href=selected.length?'#/gallery/'+selected[0].ref.replace('-','/'):'#/gallery';
+      if(galleryVoice!=='none')href+='?voice='+galleryVoice;
     }else if(kind==='ensemble'){
       fields.append(select('Scene',[['all','Every scene'],...ensemble.map(s=>[s.id,s.title])],scene,id=>{scene=id;draw()}));
       const stories=scene==='all'?ensemble:ensemble.filter(s=>s.id===scene);
@@ -182,13 +196,14 @@ export default async function view({query}){
       voicePack={tr,book:BOOKS[b].id};
       extraBytes=localCedar?50000:110000000;
       fileDownloads=h('p.download-tip',localCedar?'Cedar is installed. Saving this book includes its pronunciations.':'The first save installs Cedar for all translations. Select other books to keep their text and pronunciations on this device.');
-    }else if(staticHost&&['learn','atlas','discover'].includes(kind)){
+    }else if(staticHost&&(['learn','atlas','discover'].includes(kind)||kind==='art'&&paths.length)){
+      const narrator=kind==='art'?galleryVoice:voice;
       const tracks=paths.filter(p=>p.startsWith('studio/lessons'));
       paths=paths.filter(p=>!p.startsWith('studio/lessons'));
       note=note.replace('Includes narration and activity cues','Includes activities');
       const links=h('div.download-media');
-      const drop=h('details.byline',h('summary','Download '+(voice==='cedar'?'Cedar':'Olive')+' audio files'),links);
-      const named=kind==='learn'?course.lessons.map(l=>l.title):kind==='atlas'?JOURNEYS.filter(j=>route==='all'||j.id===route).map(j=>j.title):[BOOKS[b].name+' · All questions'];
+      const drop=h('details.byline',h('summary','Download '+(narrator==='cedar'?'Cedar':'Olive')+' audio files'),links);
+      const named=kind==='art'?galleryLabels:kind==='learn'?course.lessons.map(l=>l.title):kind==='atlas'?JOURNEYS.filter(j=>route==='all'||j.id===route).map(j=>j.title):[BOOKS[b].name+' · All questions'];
       let listed=false;
       drop.addEventListener('toggle',async()=>{
         if(!drop.open||listed)return;
@@ -208,7 +223,7 @@ export default async function view({query}){
           links.textContent='Connect to get these files, then open this list again.';listed=false;
         }
       });
-      fileDownloads=h('div',h('p.download-tip','Save reading materials here. Teacher narration streams in the app. Download the audio files separately for offline listening.'),drop);
+      fileDownloads=h('div',h('p.download-tip',kind==='art'?'Save paintings here. The tour streams in the app. Download its audio separately to listen offline.':'Save reading materials here. Teacher narration streams in the app. Download the audio files separately for offline listening.'),drop);
     }
     const total=extraBytes+bytes(files)+paths.reduce((n,p)=>n+(index[p]?.[0]||0),0);
     const found=paths.filter(p=>saved.has(p)).length;
@@ -241,6 +256,10 @@ export default async function view({query}){
     for(const which of ['Olive','Cedar']){
       const dir=teachingDir(which.toLowerCase());
       for(const item of courses)add(item.title,which,item.lessons.map(l=>dir+item.id+'-'+l.id),n=>lessonHref(item,item.lessons[n]));
+      for(const book of BOOKS){
+        const albums=galleryAlbums(book);
+        add(book.name+' · Art tour',which,albums.map(a=>dir+'gallery-'+a.ch),n=>'#/gallery/'+book.id+'/'+albums[n].first+'?voice='+which.toLowerCase());
+      }
       add('Atlas journeys',which,JOURNEYS.map(j=>dir+'atlas-'+j.id),n=>routeMap(JOURNEYS[n].id));
       for(const [i,book] of BOOKS.entries())add(book.name+' · Questions',which,book.v.map((_,k)=>dir+'discover-'+idOf(i,k+1)),n=>'#/read/'+book.id+'/'+(n+1));
     }

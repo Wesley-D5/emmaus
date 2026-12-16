@@ -1,9 +1,11 @@
+import {wordGame} from './word-game.js';
+import {studyLabel} from './word-pairs.js';
 import {studyUrl} from '../lib/study-url.js';
 import {h,fmt,plural} from './dom.js';
 import {BOOKS,fromGv,parseRef,gv,refHref,formatRef} from './ref.js';
 import {availableTranslations,getChapter,getOrig,getVerseText,localId} from './bible.js';
 import {STORIES} from '../content/word-stories.js';
-import {gloss,isReal,wordMarks,splitVerse,wordingNote} from './verse-alignment.js';
+import {isReal,wordMarks,splitVerse,wordingNote} from './verse-alignment.js';
 import {address,learningHref,readingAt,sharedReading,notesAt,leadNote,sourceBrowser,shorter,links,animateIn} from './reading-notes.js';
 import {settings} from './store.js';
 import {surface,entryLabel} from './spelling.js';
@@ -34,7 +36,7 @@ const posName=e=>lexPos(e.m)?.split(/[,·]/)[0]?.toLowerCase()||'';
 const labelCase=t=>t?t[0].toUpperCase()+t.slice(1):'';
 function shortSense(e,word,story){
   if(story)return story[1];
-  const raw=gloss(word?.[2]);
+  const raw=studyLabel(word?.[2]);
   if(!isReal(raw))return labelCase(e.g)||'In the original text';
   return labelCase(raw);
 }
@@ -74,10 +76,10 @@ function encounter(d,i){
     }},'Translation notes · Read the source',ico('arrow-r')));
   if(story)return h('div.cx-answer',h('b','Read on'),h('p','Which details nearby help you recognize this use of '+(e.t||e.w)+'?'),links(next,tr));
   const surrounding=words.slice(Math.max(0,token-2),token+3);
-  const readable=gloss(row?.[2]);
+  const readable=studyLabel(row?.[2]);
   return h('div.cx-answer',h('b','Listen to the phrase'),
     h('div.cx-cluster',{dir:r.b<39?'rtl':'ltr'},surrounding.map(w=>h('span',{dir:'ltr',class:w===row?'active':''},
-      glyph(surface(w[0]),e.id),h('small',gloss(w[2])||'·')))),
+      glyph(surface(w[0]),e.id),h('small',studyLabel(w[2])||'·')))),
     h('p',isReal(readable)?'STEPBible gives “'+readable+'” for this form. English translations can express the whole phrase together.':'This grammatical marker may have no separate word in English. Read the words beside it.'),
     row?.[5]?h('small','The tagged word belongs to the traditional Greek reading. Some translations omit it.'):null);
 }
@@ -150,7 +152,7 @@ export const originalLine=(d,i,select)=>{
   const seq=h('div.cx-original',{dir:r.b<39?'rtl':'ltr'});
   words.forEach((w,index)=>{
     const hit=ix.indexOf(index);
-    const content=[glyph(surface(w[0]),e.id),h('em',w[1]),h('small',gloss(w[2])||'·'),w[5]?h('sup','TR'):null];
+    const content=[glyph(surface(w[0]),e.id),h('em',w[1]),h('small',studyLabel(w[2])||'·'),w[5]?h('sup','TR'):null];
     seq.append(hit>=0?h('button',{dir:'ltr',onclick:()=>select(hit),'aria-pressed':String(hit===i),dataset:{same:'1'}},content):
       w[3]?h('a',{dir:'ltr',href:entryHref(w[3],address(r),tr,index)},content):h('span',{dir:'ltr'},content));
   });
@@ -237,6 +239,7 @@ export function wordEncounter(d,language,query,root,goAll){
   const later=h('div.cx-after');
   const deck=storyDeck(d);
   const quiz=challenge(d);
+  const matching=wordGame(d,language);
   const choices=counts.rows;
   let current=d.start,dead=false,originalOpen=false,aroundOpen=false;
   const fallback=ref=>h('a.lx-go',{href:chapterHere(r,d.tr)},ref,ico('arrow-r'));
@@ -320,12 +323,14 @@ export function wordEncounter(d,language,query,root,goAll){
   if(shared){
     right.append(shared);
     if(quiz)left.append(quiz);
+    if(matching)(quiz?later:left).append(matching);
     later.append(source);
     if(frame)later.append(frame);
   }else{
     right.append(source);
     if(frame)left.append(frame);
     if(quiz)right.append(quiz);
+    if(matching)left.append(matching);
   }
   if(d.misplaced)context.append(h('p.cx-message','This entry is not tagged at the requested location. Showing '+ref+' instead.'));
   context.append(leading);

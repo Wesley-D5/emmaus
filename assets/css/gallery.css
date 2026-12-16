@@ -139,3 +139,87 @@
   .plate-home {font-size:.91em}
   .plate-bar h2 {font-size:1.4em}
 }
+
+/* The art tour uses the same speed, voice picker and media controls as lessons. */
+.plates {--tour-ink:var(--c-teal)}
+[data-theme='light'] .plates {--tour-ink:#08675d}
+.plate-tour {min-width:0}
+.plate-tour .sound-strip {margin:1em 0 0;justify-content:flex-start;width:auto;flex-wrap:nowrap;gap:.54em}
+.plate-tour .listen-now,.plate-tour .voice-choice {min-height:max(44px,2.9em);font-size:.96em}
+.plate-tour .listen-now {background:color-mix(in srgb,var(--tour-ink) 12%,var(--surface));color:var(--tour-ink);
+  border:1px solid color-mix(in srgb,var(--tour-ink) 30%,var(--line));padding-inline:1em 1.18em;flex:1}
+.plate-tour .voice-choice {flex:.76 1 auto}
+.plate-tour .voice-choice small {font-size:.76em}
+.plate-speaking {text-wrap:pretty;color:var(--text)}
+.plate-speaking small {color:var(--tour-ink);font-size:.8em;font-weight:650;letter-spacing:.075em;text-transform:uppercase}
+.plate-speaking h3 {font:510 1.52em/1.19 var(--font-display);margin:.36em 0}
+.plate-speaking p {font:425 1.09em/1.58 var(--font-read);margin:.35em 0 0;color:var(--text-2)}
+.plate-hear {display:inline-flex;align-items:center;gap:.55em;color:var(--tour-ink);min-height:44px;width:fit-content;
+  text-align:left;font-weight:570;font-size:.94em}
+.plate-hear:hover {text-decoration:underline;text-underline-offset:.18em}
+.plates.listening {padding-bottom:240px}
+@media(max-width:760px){
+  .plates.listening .plate-band {margin-block:.68em}
+  .plates.listening .plate-side {margin-top:.95em}
+  .plates.listening .plate-speaking h3 {font-size:1.37em}
+  .plates.listening .plate-speaking p {font-size:1.02em;line-height:1.52}
+  .plate-tour .voice-choice {flex:.8 1 auto}
+}
+@media(max-width:365px){
+  .plate-tour .listen-now,.plate-tour .voice-choice {min-width:0;padding-inline:.7em}
+}
+
+@media(max-width:760px){
+  .plates.listening .plate-bar {display:flex;flex-wrap:nowrap;gap:.8em;margin-bottom:.86em}
+  .plates.listening .plate-bar h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .plates.listening .plate-tools {width:auto;flex:1;min-width:0}
+  .plates.listening .plate-home {flex:none}
+  .plates.listening .plate-strip {display:none}
+  .plates.listening .plate-info h2 {font-size:1.36em}
+  .plates.listening .plate-tour .sound-strip {margin-top:.8em}
+}
+@media(max-width:760px) and (max-height:704px){
+  .plates.listening .plate-side {margin-top:.4em}
+  .plates.listening .plate-band {margin-block:.35em}
+  .plates.listening .plate-info h2 {font-size:1.2em}
+  .plates.listening .plate-info span {font-size:.69em}
+  .plates.listening .plate-speaking h3 {font-size:1.22em}
+  .plates.listening .plate-speaking p {font-size:1em}
+}
+
+/* Give the transcript its full height on shorter screens. The compact
+   controller lives just beneath it, outside the artwork and the text. */
+@media(max-width:990px) and (max-height:780px){
+  .plates.listening {padding-bottom:84px}
+  .plates.listening .plate-tour .sound-dock {
+    position:relative;left:auto;bottom:auto;transform:none;z-index:1;margin:1em auto 0;width:100%;
+    box-shadow:0 3px 15px rgba(0,0,0,.1);min-width:0
+  }
+  .plates.listening .plate-tour .sound-strip {display:none}
+  .plates.listening .plate-tour .sound-label {padding-inline:4px}
+  .plates.listening .plate-tour .sound-rate,.plates.listening .plate-tour .sound-follow {display:none}
+}
+@media(max-width:760px) and (max-height:705px){
+  .plates.listening .plate-bar {display:none}
+  .plates.listening .plate-band {margin:.5em 0}
+  .plates.listening .plate-tour .sound-dock {margin-top:.7em}
+}
+@media(min-width:590px) and (max-width:990px) and (max-height:540px){
+  .plates.listening .plate-lead {display:grid;grid-template-columns:1fr minmax(275px,1fr);align-items:start;gap:1em}
+  .plates.listening .plate-side {margin:0;display:flex;align-items:stretch}
+  .plates.listening .plate-bar,.plates.listening .plate-strip {display:none}
+  .plates.listening .plate-tour .sound-btn:not(.sound-play) {width:30px}
+  .plates.listening .plate-tour .sound-dock {padding:5px}
+}
+
+@media(max-width:589px) and (max-height:627px){
+  .plates.listening .plate-band {display:none}
+  .plates.listening .plate-speaking h3 {margin:.2em 0}
+  .plates.listening .plate-tour .sound-dock {margin-top:.45em;padding-block:.28em}
+}
+@media(min-width:590px) and (max-width:990px) and (max-height:460px){
+  .plates.listening .plate-side {font-size:14px}
+  .plates.listening .plate-tour .sound-dock {margin-top:.5em}
+  .plates.listening .plate-tour .sound-time {padding-top:0}
+  .plates.listening .plate-speaking h3 {margin-block:.16em}
+}

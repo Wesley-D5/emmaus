@@ -28,13 +28,14 @@ const button=(name,ic,click,cls='')=>h('button.sound-btn',{class:cls,title:name,
 const rename=(bt,label)=>{bt.title=label;bt.setAttribute('aria-label',label);};
 const showIcon=(bt,ic)=>{if(bt.dataset.icon!==ic){bt.innerHTML=icon(ic);bt.dataset.icon=ic;}};
 
-export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{},onCue=()=>{},onEnd=()=>{}}) {
+export function narrationPlayer({root,lesson=false,journey=false,gallery=false,onChange=()=>{},onCue=()=>{},onEnd=()=>{}}) {
   const element=new Audio();
   let audio=element, pendingVoice=null, voiceMessage='', needsPack=false;
   audio.preload='metadata';
   audio.setAttribute('playsinline','');
-  const unit=lesson?'section':'verse', itemName=journey?'journey':lesson?'lesson':'chapter';
-  const rateKey=lesson?'lessonSpeed':'speechRate', continueKey=journey?'journeyContinue':lesson?'lessonContinue':'audioContinue';
+  const followKey=gallery?'galleryFollow':'audioFollow';
+  const unit=lesson?'section':'verse', itemName=gallery?'book':journey?'journey':lesson?'lesson':'chapter';
+  const rateKey=lesson?'lessonSpeed':'speechRate', continueKey=gallery?'galleryContinue':journey?'journeyContinue':lesson?'lessonContinue':'audioContinue';
   const rate=()=>clamp(Number(settings[rateKey])||1,.6,2);
   const menu=makePopover('player-menu');
   let item=null, preferred=null, track=null, info=null, preflight=null, preflightDone=false;
@@ -52,7 +53,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
   const next=button('Next '+unit,'skip-next',()=>skip(1),'sound-next');
   const stopBtn=button('Stop listening','x',()=>stop(),'sound-stop');
   const settingsBtn=button('Playback settings','sliders',e=>options(e.currentTarget),'sound-opts');
-  const followBtn=button('Follow the reading','target',()=>setFollow(!settings.audioFollow),'sound-follow');
+  const followBtn=button(gallery?'Follow the paintings':'Follow the reading','target',()=>setFollow(settings[followKey]===false),'sound-follow');
   const speed=button('Playback speed','clock',e=>options(e.currentTarget),'sound-rate');
   const voiceBtn=button('Choose a voice','volume',e=>voices(e.currentTarget),'sound-voices');
   const trackTitle=h('b'), sub=h('small');
@@ -68,7 +69,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
   const embedded=h('div.sound-embed',{hidden:true});
   const retry=h('div.sound-retry',{hidden:true});
   const announcement=h('span.sr',{role:'status','aria-live':'polite'});
-  const dock=h('div.sound-dock',{role:'region','aria-label':journey?'Journey player':lesson?'Lesson player':'Bible player',hidden:true},row,timeline,embedded,retry,announcement);
+  const dock=h('div.sound-dock',{role:'region','aria-label':gallery?'Gallery player':journey?'Journey player':lesson?'Lesson player':'Bible player',hidden:true},row,timeline,embedded,retry,announcement);
   root.append(dock);
   const mainPlay=h('button.listen-now',{onclick:()=>toggle()});
   const choose=h('button.voice-choice',{'aria-label':'Choose narrator',onclick:e=>voices(e.currentTarget)});
@@ -98,12 +99,12 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     const action=active?(failed?'Retry':isEmbed()?'Close audio':paused?'Play':'Pause'):'Play';
     rename(play,action);
     showIcon(play,paused?'play':'pause');
-    followBtn.setAttribute('aria-pressed',String(settings.audioFollow!==false));
+    followBtn.setAttribute('aria-pressed',String(settings[followKey]!==false));
     speed.textContent=rate()+'×';
     trackTitle.textContent=fullTitle();
     updateCueLabel();
     const resume=!active&&saved() && item?.startAt?.()==null ? saved():null;
-    const word=active?action:resume?'Resume':'Listen';
+    const word=active?action:resume?'Resume':gallery?'Play art tour':'Listen';
     mainPlay.replaceChildren(h('i',{html:icon(active&&isEmbed()?'x':!active||paused?'play':'pause')}),h('span',word));
     const title=(item?.title||'')+(resume?' at '+fmtTime(resume.pos):'');
     rename(mainPlay,word+' '+title);
@@ -119,7 +120,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
   }
   function updateCueLabel(){
     sub.textContent=failed?'Choose another voice or retry':loading?(voiceMessage||'Opening recording…'):isEmbed()?'Press play in the ESV.org player':
-      (parked&&paused?'Your turn · Play to continue': (item?.edition ? item.edition+' · ' : '')+
+      (parked&&paused?(gallery?'Paused for a closer look':'Your turn · Play to continue'): (item?.edition ? item.edition+' · ' : '')+
       subtitle()+(index>=0?' · '+(item?.cueLabel?.(index)||(unit+' '+(index+1))):''));
   }
   function paintTime(){
@@ -142,14 +143,14 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     if(!force && lastSaved===rounded)return;
     lastSaved=rounded;
     storePosition(item.id,{category:item.category|| (lesson?'lesson':'bible'),title:item.title,edition:item.edition,
-      key:item.key,href:item.href,pos:+position.toFixed(2),duration:+duration.toFixed(2),
+      key:item.key,href:item.cueHref?.(index)||item.href,pos:+position.toFixed(2),duration:+duration.toFixed(2),
       cue:index,voice:track.id,t:Date.now()});
   }
   function updateCue(i,force=false){
     if(index===i && !force)return;
     index=i;
     updateCueLabel();
-    onCue(i,settings.audioFollow!==false,force);
+    onCue(i,settings[followKey]!==false,force);
   }
   function tick(){
     if(!active||failed||!duration||isEmbed()||usingDevice())return;
@@ -163,7 +164,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     }
     if(position>=duration-.015 && !paused && !audio.seeking){finish();return;}
     const current=cueAt(marks,position);
-    if (lesson && !journey && !paused && !dragging && !audio.seeking && index>=0 && settings.lessonPause) {
+    if (lesson && !journey && !paused && !dragging && !audio.seeking && index>=0 && (gallery?(settings.galleryPause||item.hold?.()):settings.lessonPause)) {
       clearTimeout(activityTimer);
       const next=index+1;
       if (item.checkpoints?.includes(next) && sectionPause!==next) {
@@ -176,7 +177,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
           parked=true;
           pause();
           if (position>gate) seekTo(Math.max(0,gate));
-          announcement.textContent='Your turn. Press play to continue.';
+          announcement.textContent=gallery?'Painting complete. Press play to continue.':'Your turn. Press play to continue.';
           updateCueLabel();return;
         }
         if(until>0 && until<.8)activityTimer=setTimeout(tick,Math.max(8,until*1000-14));
@@ -187,7 +188,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     remember();
   }
   function setFollow(on) {
-    setSetting('audioFollow',on);
+    setSetting(followKey,on);
     if(on&&index>=0)onCue(index,true,true);
     notify();
   }
@@ -283,7 +284,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
   function chooseTrack(next){
     if(!item||!next)return;
     menu.close();
-    const currentIndex=index, silent=paused, playing=active, mustPlay=failed||isEmbed();
+    const currentIndex=index<0?(seekingTo??index):index, silent=paused, playing=active, mustPlay=failed||isEmbed();
     preferred=next;
     item.select?.(next);
     prepare();
@@ -461,9 +462,9 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
       return;
     }
     failed=true;loading=false;paused=true;
-    const speak=item.lines?.some(Boolean)&&window.speechSynthesis;
-    retry.replaceChildren(h('span',item.edition?'No matching '+item.edition+' recording could load.':'The recording could not load.'),
-      h('button',{onclick:()=>start(null,{fresh:true})},'Retry'),
+    const speak=!gallery&&item.lines?.some(Boolean)&&window.speechSynthesis;
+    retry.replaceChildren(h('span',gallery?'Connect to play this art tour.':item.edition?'No matching '+item.edition+' recording could load.':'The recording could not load.'),
+      h('button',{onclick:()=>start(gallery?item?.startAt?.():null,{fresh:true})},'Retry'),
       speak?h('button',{onclick:()=>chooseTrack(deviceTrack())},'Use device voice'):null);
     notify();
   }
@@ -610,16 +611,17 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     h('b',{html:icon(on?'check':symbol)}),h('span',h('strong',title),h('small',note)));
   function options(anchor){
     const picks=(list,format,action,on)=>h('div.sound-picks',list.map(value=>h('button',{'aria-pressed':String(on(value)),onclick:()=>{action(value);menu.close();}},format(value))));
-    const following=settings.audioFollow!==false;
+    const following=settings[followKey]!==false;
     const playOn=!!settings[continueKey];
     menu.open(anchor,[
       h('div.menu-title','Speed'),
       picks(RATES,v=>v+'×',setRate,v=>rate()===v),
       item?.verseView&&!dock.closest('dialog')?option('expand','Verse view','Full screen with optional word highlighting',item.verseView):null,
-      option('target','Follow the reading',following?'Scroll with the narration':'Keep my place on screen',()=>setFollow(!following),following),
+      option('target',gallery?'Follow the paintings':'Follow the reading',following?(gallery?'Show the painting as it plays':'Scroll with the narration'):'Keep my place on screen',()=>setFollow(!following),following),
       item?.queue?option('skip-next','Continue to next reading',playOn?'Play automatically':'Stop after this reading',()=>setSetting(continueKey,!playOn),playOn):
       passage?option('book','Hear the whole chapter','Keep listening from this verse',()=>start(Math.max(passage.first,index),{fresh:true})):
       option('skip-next','Continue to next '+itemName,playOn?'Play automatically':'Stop after this '+itemName,()=>setSetting(continueKey,!playOn),playOn),
+      gallery?option('pause','Pause after each painting','Give me time to explore the picture',()=>setSetting('galleryPause',!settings.galleryPause),settings.galleryPause):
       lesson&&!journey?option('pause','Pause for activities','Wait for me before explanations and answers',()=>setSetting('lessonPause',!settings.lessonPause),settings.lessonPause):null,
       option('refresh','Start over','Return to the beginning',()=>start(passage?.first??null,{fresh:true,clip:passage})),
       h('div.menu-title',sleepUntil?'Sleep timer · '+Math.ceil((sleepUntil-Date.now())/60000)+' min left':'Sleep timer'),
@@ -628,7 +630,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
   }
   function voices(anchor){
     if(!item)return;
-    const rows=[h('div.menu-title',journey?'Journey voices':lesson?'Lesson voices':'Voices for '+item.edition)];
+    const rows=[h('div.menu-title',gallery?'Gallery voices':journey?'Journey voices':lesson?'Lesson voices':'Voices for '+item.edition)];
     for(const t of item.tracks){
       const current=(track||preferred)?.id===t.id;
       rows.push(option('volume',t.name,trackType(t)+' · '+t.note,()=>chooseTrack(t),current));
@@ -641,7 +643,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
         h('b',{html:icon('external')}),h('span',h('strong',link.site+(link.by?' · '+link.by:'')),h('small',link.note||'Open '+item.title+' in the publisher’s player'))));
     }
     if(item.importAudio)rows.push(option('plus','Add my own recording','Choose audio files on this device',item.importAudio));
-    const voices=deviceVoices().filter(v=>v.localService).slice(0,4);
+    const voices=gallery?[]:deviceVoices().filter(v=>v.localService).slice(0,4);
     if(voices.length&&item.lines?.some(Boolean)){
       const body=h('details.device-voices',h('summary','Device voices'));
       for(const v of voices)body.append(option('volume',voiceLabel(v),v.lang+' · Device speech',()=>{setSetting('voice',v.voiceURI);chooseTrack(deviceTrack(v));},usingDevice()&&track?.voice?.voiceURI===v.voiceURI));
@@ -682,7 +684,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     }
     return {verse,word};
   }
-  return {dock,strip,excerpt,configure,toggle,stop,start,jump,skip,pause,voices,chooseTrack,
+  return {dock,strip,excerpt,configure,refresh:notify,toggle,stop,start,jump,skip,pause,voices,chooseTrack,
     get sync(){return sync();},closeMenu:()=>menu.close(),
     get wordTiming(){return !!info?.w;},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},

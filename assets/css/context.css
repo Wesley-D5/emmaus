@@ -336,3 +336,38 @@ p.cx-glimpse {font:450 clamp(19px,1.45vw,32px)/1.6 var(--font-display);margin:14
 .pv-page .pv-more .field-class b {margin:.16em 0;font-size:1.2em}
 .pv-page .pv-more .field-class>i:last-child {font-size:1.12em}
 .pv-page .pv-more .field-class small {line-height:1.34}
+
+/* A short matching exercise based on this verse's tagged words. */
+.pair-game {container-type:inline-size;}
+.pair-table {display:grid;gap:14px;margin:20px 0 15px;align-items:stretch;}
+.pair-grid {display:grid;grid-template-columns:repeat(var(--pair-cols),minmax(0,1fr));gap:9px;}
+.pair-grid button {display:grid;align-content:center;justify-items:center;position:relative;min-width:0;gap:5px;min-height:60px;
+  border-radius:16px;background:var(--cx-panel);color:var(--text);border:1px solid var(--line-2);padding:12px 8px;
+  font:550 clamp(16px,1.17vw,25px)/1.32 var(--font-ui);overflow-wrap:anywhere;text-wrap:balance;}
+.pair-grid button:first-child:nth-last-child(2) {min-height:66px;}
+.pair-grid :is(.heb,.grk) {font-size:clamp(23px,5cqi,37px);line-height:1.36;max-width:100%;}
+.pair-grid .pair-read {font:italic 525 clamp(15px,1.1vw,23px)/1.25 var(--font-display);color:var(--text-2);max-width:100%;}
+.pair-grid sup {font:650 .85em var(--font-ui);margin-inline-start:4px;}
+.pair-grid button:is(:hover:not(:disabled),[aria-pressed=true]) {border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);}
+.pair-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--accent);}
+.pair-grid button[data-miss] {border-style:dashed;border-color:var(--c-ember);}
+.pair-grid button[data-matched] {opacity:1;cursor:default;color:var(--text-2);border-color:color-mix(in srgb,var(--c-teal) 45%,transparent);background:color-mix(in srgb,var(--c-teal) 7%,transparent);}
+.pair-grid button i {position:absolute;top:-6px;right:-4px;display:grid;place-content:center;border-radius:50%;color:var(--bg);background:var(--c-teal);width:22px;height:22px;font-size:13px;}
+.pair-tip {font-size:var(--cx-body);line-height:1.52;color:var(--text-2);overflow-wrap:anywhere;}
+.pair-tip b {color:var(--text);font-weight:625;}
+.pair-win {display:block;color:var(--accent);}
+.pair-tip>b {display:block;font:560 clamp(21px,1.5vw,33px)/1.3 var(--font-display);margin:4px 0;}
+.pair-links {margin-top:10px;}
+.pair-links a {display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line);padding:9px 0;color:var(--text-2);}
+.pair-links a :is(.grk,.heb) {color:var(--accent);font-size:1.32em;max-width:44%;line-height:1.45;}
+.pair-links i {margin-left:auto;color:var(--accent);}
+.pair-links a:hover {color:var(--accent);}
+.pair-tail {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:10px;}
+.pair-tail small {font:530 var(--cx-sm)/1.4 var(--font-ui);color:var(--accent);}
+.pair-tail button {min-height:44px;}
+.pair-tail button[hidden] {display:none;}
+@container (max-width:445px) {
+  .pair-table {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .pair-grid {grid-template-columns:1fr;grid-template-rows:repeat(var(--pair-cols),1fr);gap:8px;}
+  .pair-grid button {min-height:72px;padding:9px 6px;border-radius:13px;}
+}

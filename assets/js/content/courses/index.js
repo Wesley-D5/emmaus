@@ -15,6 +15,7 @@ export const COURSE_IDS = [
   'sabbath',
   'prayer',
   'psalms',
+  'ecclesiastes',
   'job',
   'wisdom',
   'poets-craft',

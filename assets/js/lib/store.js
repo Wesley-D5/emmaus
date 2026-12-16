@@ -18,6 +18,7 @@ const DEFAULTS = {
     guideWords: true, compactBars: true, readerFocus: false, readGuide: false, readerArt: true, studyWidth: 0,
     audioFollow: true, audioContinue: true, lessonContinue: false, lessonPause: false, lessonCare: 'pause',
     lessonSpeed: 1, lessonVoice: 'olive',
+    galleryFollow: true, galleryPause: false, galleryContinue: false,
     layout: 'paragraph',      // paragraph | lines
     verseNumbers: true,
     reduceMotion: false,

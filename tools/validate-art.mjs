@@ -10,6 +10,7 @@ import {paintingNotes,artSources,paintingVerses} from '../assets/js/content/art-
 const draft=process.argv.includes('--draft');
 const issues=[],missing=[],hashes=new Set(),files=new Set(),chapters=new Set(),books=new Set();
 let used=0;
+const guideTitles=new Set(),guideTexts=new Set();
 const requireThat=(test,key,why)=>{if(!test)issues.push(key+' · '+why)};
 const sha=b=>createHash('sha256').update(b).digest('hex').slice(0,15);
 function dimensions(b){
@@ -35,7 +36,13 @@ for(const book of BOOKS){
     const [first,last,fallback]=rows[j];
     checkRange(ref,[first,last],v[j]);
     if(paintingVerses[ref])checkRange(ref,paintingVerses[ref],v[j]);
-    requireThat(paintingNotes[ref]||paintingNotes[id],ref,'missing gallery note');
+    requireThat(!!paintingNotes[id],id,'missing book introduction');
+    requireThat(!!paintingNotes[ref]||draft,ref,'missing chapter guide');
+    if(paintingNotes[ref]){
+      const [name,copy]=paintingNotes[ref];
+      requireThat(!guideTitles.has(name)&&!guideTexts.has(copy),ref,'repeated chapter guide');
+      guideTitles.add(name);guideTexts.add(copy);
+    }
     requireThat(existsSync(new URL('../assets/art/'+fallback+'.webp',import.meta.url)),ref,'missing fallback '+fallback);
     if(!item){missing.push(ref);continue}
     requireThat(item.start===first&&item.end===last&&item.fallback===fallback,ref,'stale listening question anchor');

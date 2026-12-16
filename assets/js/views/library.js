@@ -38,7 +38,7 @@ function galleryLink(){
   const item=byChapter['gen-6']||illustrated[0];
   if(!item)return null;
   return h('a.shelf-gallery',{href:'#/gallery'},
-    artThumb(item.key),h('span',h('div',h('b','Chapter gallery'),h('small','Browse the paintings, hear a passage and try the question.')),
+    artThumb(item.key),h('span',h('div',h('b','Chapter gallery'),h('small','Take a narrated art tour, zoom into a scene or try the question.')),
     h('i',{'aria-hidden':'true',html:icon('arrow-r')})));
 }
 

@@ -446,7 +446,108 @@ function ledger(b) {
   return host;
 }
 
-export const activities={ledger,measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
+// Each spoke follows a pair in the poem. Times of day illustrate movement,
+// without pretending the poem assigns a date to any of these events.
+function seasons(b) {
+  const count=b.pairs.length,done=new Set();
+  let current=0,turn=0;
+  const clock=h('div.season-face',{'aria-hidden':'true',html:
+    '<svg viewBox="0 0 200 200" fill="none"><circle cx="100" cy="100" r="97" stroke="#f6cd87" stroke-opacity=".32"/>'+
+    '<circle cx="100" cy="100" r="74" stroke="#f6cd87" stroke-opacity=".5"/>'+
+    b.pairs.map((_,i)=>'<g transform="rotate('+i*360/count+' 100 100)"><path d="M100 13V21" stroke="#f1dbaa" stroke-width="1.5"/><circle cx="100" cy="11" r="4" stroke="#edcc95"/></g>').join('')+
+    '<g class="season-needle"><path d="M100 14L104 33L100 38L96 33Z" fill="#ffdc96"/><circle cx="100" cy="11" r="7" fill="#ffdc96"/></g></svg>'});
+  const pointer=$('.season-needle',clock);
+  const marks=[...clock.querySelectorAll('g:not(.season-needle) circle')];
+  const where=h('small'),first=h('strong'),reply=h('div.season-replies');
+  const countLabel=h('span.season-count'),feedback=h('div.season-note',{role:'status','aria-atomic':'true'});
+  const step=h('input',{type:'range',min:1,max:count,value:1,'aria-label':'Pair in the poem',
+    oninput:e=>show(Number(e.target.value)-1)});
+  const back=button('Back',()=>show(current-1),'chev-l');
+  const next=button('Next',()=>show(current+1),'chev-r');
+  const hint=button('Read the line',()=>complete(false),'eye');
+  const reset=button('Start again',()=>{done.clear();show(0);step.focus({preventScroll:true})},'refresh');
+  const progress=h('div.season-move',back,step,next);
+  const panel=h('div.ms-shop.season-board',
+    h('div.season-puzzle',
+      h('div.season-dial',clock,h('div.season-key',where,h('span','A time'),first)),
+      h('div.season-pick',h('span','and a time…'),reply)),
+    progress,feedback,h('div.season-end',countLabel,hint,reset));
+  const proof=h('details.ms-proof',h('summary','What happens after the last pair?'),h('div.act-solution.act-sum',prose(b.note)));
+  const host=h('section.b-seasons.card.act-box',heading(b,'Find the pair','sun'),ref(b.ref),prose(b.task),panel,proof);
+  function drawSolved(){
+    const [a,z,ask]=b.pairs[current];
+    marks.forEach((m,i)=>m.setAttribute('fill',done.has(i)?'#f4cd87':'#283445'));
+    countLabel.textContent=done.size+' of '+count+' explored';
+    reset.hidden=!done.size;
+    hint.hidden=done.has(current);
+    if(!hint.hidden){
+      feedback.textContent='Complete pair '+(current+1)+'. A time '+b.pairs[current][0]+' and a time…';
+      return;
+    }
+    for(const child of reply.children){
+      const hit=child.textContent===z;
+      child.classList.toggle('season-hit',hit);
+      child.setAttribute('aria-disabled','true');
+      if(hit){child.append(glyph('check'));child.setAttribute('aria-label',z+' · matches the poem')}
+    }
+    feedback.replaceChildren(h('b','A time '+a+' and a time '+z+'.'),prose(ask),ref('Ecclesiastes 3:'+(2+Math.floor(current/2))));
+    if(done.size===count)countLabel.textContent='All fourteen pairs explored';
+  }
+  function complete(guessed){
+    if(done.has(current))return;
+    done.add(current);
+    drawSolved();
+    if(guessed&&done.size===count&&!reduced())burstFrom(countLabel,{count:24,power:.45});
+    if(!guessed)next.focus({preventScroll:true});
+    changed(host);
+  }
+  function show(at){
+    const i=(count+at)%count;
+    const distance=i-current;
+    turn+=distance>count/2?distance-count:distance< -count/2?distance+count:distance;
+    current=i;
+    step.value=i+1;
+    const verse=2+Math.floor(i/2),name='Pair '+(i+1)+' of '+count+', verse '+verse;
+    step.setAttribute('aria-valuetext',name);
+    where.textContent='Verse '+verse+' · '+(i+1)+'/'+count;
+    first.textContent=b.pairs[i][0];
+    pointer.style.transform='rotate('+(turn*360/count)+'deg)';
+    const questions=[i,(i+3+i%4)%count,(i+9+i%3)%count];
+    const key=[1,0,2,0,1,2,1,2,0,1,0,2,2,1][i];
+    questions.splice(key,0,questions.shift());
+    reply.setAttribute('role','group');
+    reply.setAttribute('aria-label','A time '+b.pairs[i][0]+' and a time…');
+    reply.replaceChildren(...questions.map(j=>{
+      const choice=h('button',{type:'button',onclick:()=>{
+        if(done.has(i))return;
+        if(j===i)return complete(true);
+        choice.classList.add('season-try');
+        feedback.textContent='That phrase comes in verse '+(2+Math.floor(j/2))+'. Try another ending for “'+b.pairs[i][0]+'”.';
+        changed(host);
+      }},b.pairs[j][1]);
+      return choice;
+    }));
+    drawSolved();
+    changed(host);
+  }
+  host.addEventListener('emmaus:narrate',({detail})=>{
+    const answer=detail.k==='answer';
+    proof.open=answer&&detail.p==null;
+    if(!Number.isInteger(detail.p))return;
+    show(detail.p);
+    // A listening cue previews the match. Only a reader action marks it explored.
+    if(!answer||done.has(current))return;
+    const [a,z,question]=b.pairs[current];
+    [...reply.children].find(c=>c.textContent===z)?.classList.add('season-hit');
+    feedback.replaceChildren(h('b','A time '+a+' and a time '+z+'.'),prose(question));
+    changed(host);
+  });
+  show(0);
+  proof.addEventListener('toggle',()=>changed(host));
+  return host;
+}
+
+export const activities={seasons,ledger,measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
 
 function evidence(b) {
   const choices={stated:'Stated',open:'Left open',out:'Ruled out'};

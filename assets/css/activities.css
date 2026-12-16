@@ -356,3 +356,46 @@
 @media (prefers-reduced-motion:no-preference) {
   .account-tiles svg { transition:opacity .24s ease,transform .4s cubic-bezier(.2,.72,.25,1.35); }
 }
+
+/* The fourteen pairs in Ecclesiastes 3 */
+.season-puzzle {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;border-radius:20px;padding:20px;background:radial-gradient(ellipse at 22% 122%,#976430,transparent 60%),linear-gradient(33deg,#203b45,#212538 86%);color:#ffedcb;}
+.season-dial {display:grid;align-items:center;justify-items:center;width:min(100%,280px);margin:auto;min-width:0;}
+.season-face,.season-key {grid-area:1/1;}
+.season-face,.season-face svg {display:block;width:100%;aspect-ratio:1;}
+.season-needle {transform-origin:100px 100px;}
+.season-key {display:grid;align-content:center;justify-items:center;text-align:center;gap:5px;width:70%;line-height:1.1;}
+.season-key small {color:#f4d699;font-size:13px;}
+.season-key span,.season-pick>span {font:500 clamp(17px,3.2cqi,24px)/1.25 var(--font-display);}
+.season-key strong {font:540 clamp(21px,4.5cqi,33px)/1.08 var(--font-display);color:#fff;overflow-wrap:anywhere;}
+.season-pick,.season-replies {display:grid;gap:9px;min-width:0;}
+.season-replies button {display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid #ffedcb57;min-height:48px;padding:10px 13px;border-radius:12px;font:530 max(16px,.91rem)/1.25 var(--font-ui);color:#ffefd3;background:#ffffff0b;text-align:left;}
+.season-replies button:is(:focus-visible,:hover) {border-color:#ffe5b5;background:#ffffff17;}
+.season-replies button.season-try {border-style:dashed;border-color:#e5ab8b;}
+.season-replies button.season-hit {background:#f7dca6;color:#233743;border-color:#f7dca6;}
+.season-replies button[aria-disabled] {cursor:default;}
+.season-replies button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
+.season-move,.season-end {display:flex;align-items:center;gap:10px;margin-top:12px;}
+.season-end {flex-wrap:wrap;}
+.season-end button,.season-move button {min-height:44px;}
+.season-end button[hidden] {display:none;}
+.season-count {font-weight:580;color:var(--accent);margin-right:auto;}
+.season-move input {width:100%;min-width:42px;flex:1;height:44px;accent-color:var(--accent);cursor:ew-resize;}
+.season-note {margin-top:12px;color:var(--text-2);line-height:1.45;}
+.season-note b {display:block;font:550 max(19px,var(--read-size))/1.3 var(--font-display);margin-bottom:6px;}
+.season-note p {margin-bottom:7px;}
+@container (max-width:500px) {
+  .season-puzzle {grid-template-columns:minmax(0,1fr);gap:10px;padding:12px;}
+  .season-dial {width:min(100%,209px);}
+  .season-pick>span {text-align:center;}
+  .season-move {gap:7px;}
+  .season-move button {padding-inline:8px;}
+}
+@container (max-width:265px) {
+  .season-move button i {display:none;}
+  .season-key small {font-size:12px;}
+  .season-key strong {font-size:18px;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .season-needle {transition:transform .55s cubic-bezier(.22,.8,.2,1);}
+  .season-replies button {transition:background-color .2s;}
+}

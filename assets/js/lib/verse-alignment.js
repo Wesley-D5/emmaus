@@ -4,6 +4,24 @@ import {plain} from './spelling.js';
 // occurrences when both the ordered match and the expected count agree.
 // Numbers always refer to the token's position among uses of that lemma.
 const highlights={
+  'H5775 Ecclesiastes 10:20':[
+    [/a bird(?= in the sky)/giu,[[0]],['NIV']]
+  ],
+  'H6256 Ecclesiastes 3:1':[
+    [/time(?= for every event)/giu,[[0]],['NASB']]
+  ],
+  'H1892 Ecclesiastes 1:2':[
+    [/absolute futility|futile/giu,[[0,1],[2,3],[4]],['CSB']],
+    [/utterly meaningless|meaningless/giu,[[0],[1],[2,3],[4]],['NIV']],
+    [/futility|futilities|futile|vanity|vanities/giu,[[0],[1],[2],[3],[4]]]
+  ],
+  'H4672 Ecclesiastes 8:17':[
+    [/find/giu,[[0],[1],[2]],['NHEB']],
+    [/comprehend|find|discover/giu,[[0],[1],[2]]]
+  ],
+  'H3701G Ecclesiastes 5:10':[
+    [/silver|money/giu,[[0],[1]]]
+  ],
   'G3598 Mark 10:52':[
     [/way(?![\s\S]*\bway\b)/giu,[[0]],['ASV','ESV','KJV']]
   ],
@@ -156,6 +174,19 @@ export function alignedTerms(id,ref,tr,verse,n){
 // Only add a translation clue where the reader could otherwise draw a false
 // one-to-one link. Do not label an English phrase if the detail is implicit.
 const wording={
+  'H5518A Ecclesiastes 7:6 NLT':'The NLT keeps the sound of the fire and leaves out the pot. Compare the BSB to see the second half of the Hebrew wordplay.',
+  'H2142 Ecclesiastes 9:15 NLT':'The NLT makes the failure to remember concrete. Nobody thinks to thank the rescuer.',
+  'H2142 Ecclesiastes 12:1 NLT':'The Hebrew gives a positive command to remember. The NLT expresses it as a warning against forgetting.',
+  'H4672 Ecclesiastes 11:1 NLT':'In this version profits flow back to the sender. The Hebrew verb pictures the sender finding what was sent.',
+  'H5775 Ecclesiastes 10:20 NIV':'Two descriptions reach the listener. The first Hebrew expression names a bird. The second pictures a creature with wings.',
+  'H5315L Ecclesiastes 6:7 NLT':'The NLT leaves the appetite implicit in a description of people who never have enough. Compare the word for the soul in the YLT.',
+  'H8085G Ecclesiastes 5:1 CSB':'The CSB brings out obeying as a response to what is heard. The BSB puts the emphasis on listening.',
+  'H8085G Ecclesiastes 5:1 NLT':'The NLT pictures open ears where the BSB speaks of listening.',
+  'H6256 Ecclesiastes 3:1 NASB':'The NASB uses “time” twice. The second one carries this Hebrew word. The first goes with a different Hebrew noun for an appointed season.',
+  'H1892 Ecclesiastes 1:2 NLT':'The NLT puts everything first and compresses five uses of the Hebrew noun into two statements. Use the dots to hear what each beat contributes.',
+  'H3701G Ecclesiastes 5:10 NIV':'The Hebrew repeats the word for money in the first half. This translation leaves the object of “enough” for you to supply.',
+  'H3701G Ecclesiastes 5:10 NLT':'Where the Hebrew names money twice, the NLT lets you complete the thought after “enough.”',
+  'H4672 Ecclesiastes 8:17 NLT':'This translation condenses the argument into two statements. Follow the three Hebrew verbs using the numbered buttons.',
   'G3056 Mark 8:32 NHEB':'Here the NHEB lets the previous sentence supply what Jesus said. The Greek names the message. Compare the wording in the BSB.',
   'H0241G Job 36:15 CSB':'The CSB describes instruction through suffering. The Hebrew pictures someone opening a person’s ear.',
   'H2617A Job 6:14 YLT':'This edition takes the difficult line in terms of shame. Compare the BSB for a reading about kindness to a friend.',

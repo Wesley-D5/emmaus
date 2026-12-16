@@ -136,7 +136,7 @@ function journeyCard(day){
 const shortcut=(ico,over,title,href,color='gold')=>h('a.front-start',{href,dataset:{color}},
   h('span.front-start-symbol',ic(ico)),h('div',h('small',over),h('b',title)),ic('chev-r'));
 function safeResume(x){
-  if(!x||typeof x.href!=='string'||!/^#\/(?:read|learn|atlas)(?:\/|\?)/.test(x.href))return null;
+  if(!x||typeof x.href!=='string'||!/^#\/(?:read|learn|atlas|gallery)(?:\/|\?)/.test(x.href))return null;
   return x.href+(x.href.includes('?')?'&':'?')+'listen='+(x.category==='bible'?'1':'resume');
 }
 function nextReading(){
@@ -155,7 +155,7 @@ function nextReading(){
 function shortcuts(){
   const last=lastRead(),cards=memoryStats();
   const list=h('div.front-quick');
-  const audio=['bible','lesson','journey'].map(latestPosition).filter(safeResume).sort((a,b)=>b.t-a.t)[0];
+  const audio=['bible','lesson','journey','gallery'].map(latestPosition).filter(safeResume).sort((a,b)=>b.t-a.t)[0];
   const ref=last&&BOOKS[last.b]?.v[last.c-1]?{b:last.b,c:last.c,ce:last.c,v:null,ve:null}:null;
   const read=ref?shortcut('book','Continue reading · '+localId(),formatRef(ref),refHref(ref)):
     shortcut('book','Open the Bible','Start in Genesis','#/read/gen/1');

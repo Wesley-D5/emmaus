@@ -238,7 +238,7 @@ export default async function view({query}){
     }},ic('plus'),'My recordings'),h('span.spacer'),ratePicker('speechRate'));
   }
 
-  const mostRecent=['bible','lesson','journey'].map(latestPosition).filter(r=>r&&/^#\/(?:read|learn|atlas)(?:\/|\?)/.test(r.href)).sort((a,b)=>b.t-a.t);
+  const mostRecent=['bible','lesson','journey','gallery'].map(latestPosition).filter(r=>r&&/^#\/(?:read|learn|atlas|gallery)(?:\/|\?)/.test(r.href)).sort((a,b)=>b.t-a.t);
   const recent=mostRecent.length?h('section.ear-recent',h('h2','Keep listening'),
     h('div',mostRecent.map(r=>h('a',{href:r.href+(r.href.includes('?')?'&':'?')+'listen='+(r.category==='bible'?'1':'resume')},
       ic('play'),h('div',h('b',r.title),h('small',r.edition||r.category,' · ',fmtTime(r.pos),' of ',fmtTime(r.duration)),h('span',h('i',{style:{width:clamp(r.pos/r.duration*100,0,100)+'%'}}))))))):null;
@@ -246,10 +246,11 @@ export default async function view({query}){
     h('p',staticHost?'Choose a narrator for each translation. Preview a reading without changing your place. Cedar’s sample plays before you install the voice.':'Choose a name to save the voice for this translation. Preview the first 20 seconds without changing your place.'),
     reader,iframe,actions,links,h('div.ear-flags',switcher('Follow the text','audioFollow','target'),switcher('Play next chapter','audioContinue','skip-next'))));
   const teachers=lesson?h('section.ear-narrators.ear-staff',h('div.ear-caption',h('h2','Lessons & journeys'),ratePicker('lessonSpeed')),
-    h('p','Both AI teachers read every Emmaus lesson and atlas journey. Compare them on the opening of The Whole Story.'),
+    h('p','Both AI teachers read all the lessons, atlas journeys and painting guides. Compare them on the opening of The Whole Story.'),
     classRows,h('div.ear-flags',switcher('Play next lesson','lessonContinue','skip-next'),switcher('Pause before answers','lessonPause','pause'),switcher('Play next journey','journeyContinue','map')),
     h('div.ear-class-links',h('a.front-more',{href:'#/learn'},'Browse courses',ic('arrow-r')),
-      h('a.front-more',{href:lessonHref(lesson,lesson.lessons[0],'listen')},ic('headphones'),'The Whole Story'))):null;
+      h('a.front-more',{href:lessonHref(lesson,lesson.lessons[0],'listen')},ic('headphones'),'The Whole Story'),
+      h('a.front-more',{href:'#/gallery/gen/1'},ic('grid'),'Art tours'))):null;
   const specifics=h('details.ear-rights',h('summary','About these recordings'),
     h('p',staticHost?'Cedar uses a voice model on your device to read the chapter you choose. The initial download is about 110 MB. More powerful devices prepare the next lines faster. Human readings come from the Berean Bible, LibriVox and the ESV.org player.':'Cedar reads Scripture from each edition with a generated voice. Human readings come from the Berean Bible, LibriVox, Audio Scriptures International and the ESV.org player. A few KJV chapters use a different reader. The voice menu marks edits to the recordings, including the verses read by Cedar when a human reading skips a passage.'),
     h('p','Online players require a connection and may have separate controls. Verse timing is approximate for personal audio and some human readings.'),

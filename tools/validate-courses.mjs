@@ -109,6 +109,17 @@ const BLOCKS = {
     const j=JOURNEYS.find(j=>j.id===b.route);
     if(!j||!j.stops[b.step||0])err('Unknown atlas journey or stop '+b.route);
   },
+  seasons(b){
+    for(const key of ['title','task','note'])need(b,key);
+    if(b.ref!=='Ecclesiastes 3:2–8')err('The seasons dial uses Ecclesiastes 3:2–8');
+    if(!need(b,'pairs','array'))return;
+    if(b.pairs.length!==14||new Set(b.pairs.map(row=>row[1])).size!==14)err('Provide fourteen distinct pairs');
+    for(const [i,[left,right,prompt]] of b.pairs.entries()){
+      if(!left||!right||!prompt)err('Include both halves and a reading question for pair '+(i+1));
+      const source=passageText('Ecclesiastes 3:'+(2+Math.floor(i/2)));
+      inText('a time '+left+' and a time '+right,source,'seasons');
+    }
+  },
   ledger(b){
     for(const key of ['title','task','note'])need(b,key);
     if(b.ref!=='Luke 16:5–7')err('The two bills exercise uses Luke 16:5–7');

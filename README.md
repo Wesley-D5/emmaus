@@ -8,9 +8,9 @@ Emmaus is a free Bible reader and school. Open a passage, ask a question about a
 
 ## Start here
 
-- **Follow a story.** Open [Genesis 33](https://wesley-d5.github.io/emmaus/#/gallery/gen/33), see the brothers on the road and compare the artist’s choices with the text. Each of the 1,189 chapters has a painting and a listening question. Images are AI-assisted acrylic-style interpretations. Archaeology can inform materials, buildings and places. Clothing, faces, gestures and scene layouts often have to be imagined.
-- **Learn at your own pace.** Choose a few interests for a three-lesson route. Each course has its own reading list. You can try a translation, listen to a scene, take a speaking part, rearrange a story or test a claim against a passage.
-- **Study a word in its sentence.** Open a verse, then a Hebrew or Greek word. Follow forms, meanings and other occurrences. Selected passages add historical background and differing readings, with links for further study. A short gloss is only a starting point.
+- **Follow a story.** Open [Genesis 33](https://wesley-d5.github.io/emmaus/#/gallery/gen/33), see the brothers on the road and compare the artist’s choices with the text. Each of the 1,189 chapters has a painting, a spoken guide and a listening question. Play the art tour to follow the paintings in sequence, or pause after each chapter. In the gallery you can open the passage and inspect the sources for the picture. Images are AI-assisted acrylic-style interpretations. Archaeology can inform materials, buildings and places. Clothing, faces, gestures and scene layouts often have to be imagined.
+- **Learn at your own pace.** Choose a few interests for a three-lesson route. Each course has its own reading list. You can try a translation, listen to a scene, take a speaking part, rearrange a story or test a claim against a passage. In [What Lasts?](https://wesley-d5.github.io/emmaus/#/learn/ecclesiastes/time) you can reconstruct the fourteen pairs of Ecclesiastes 3.
+- **Study a word in its sentence.** Open a verse, then a Hebrew or Greek word. Follow forms, meanings and other occurrences. Match words from one verse with their short English labels. The exercise marks forms specific to the traditional Greek text. Selected passages add historical background and differing readings, with links for further study. A short gloss is only a starting point.
 - **Read comfortably.** Use the reading settings to adjust typography, spacing, layout and motion. The reader can collapse its controls as you move down the page and restore them on the way back up.
 - **Come back tomorrow.** Keep notes, highlights, memory cards and reading plans on your device. The library has introductions to all 66 books. Search by phrase, prefix, word or Strong’s number.
 
@@ -22,7 +22,7 @@ Choose a narrator in the player. The app distinguishes recorded readers, AI voic
 | --- | --- | --- |
 | Human Bible audio | BSB, KJV, ASV and YLT from public recordings, plus publisher options | Local recordings in those four translations, plus publisher options |
 | Cedar | Generates English audio in the browser for any of the eleven editions after a one-time model download of about 110 MB | Recorded AI narration for each chapter |
-| Olive and Cedar for teaching | Lesson and journey tracks and chapter questions from GitHub Releases | The same teaching voices from the host |
+| Olive and Cedar for teaching | Lessons, journeys, art tours and chapter questions from GitHub Releases | The same teaching voices from the host |
 | Dramatic readings | Selected BSB scenes with an AI cast | The same scenes |
 
 The public Cedar player downloads its model from Hugging Face and checks the file before use. It generates speech on the device. Its pace depends on the hardware. For offline use, save the relevant text and voice while connected, then try them in airplane mode. Remote streams still require a connection. Download options depend on the site and available storage.

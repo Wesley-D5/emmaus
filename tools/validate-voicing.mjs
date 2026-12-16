@@ -51,6 +51,23 @@ for(const line of run('journeys').trim().split('\n')){
   register('atlas-'+record.ch,record);
 }
 const routes=expected.size-lessons;
+const guided=new Set();
+for(const line of run('gallery').trim().split('\n')){
+  const r=JSON.parse(line);
+  register('gallery-'+r.ch,r);
+  const book=r.ch.slice(0,3);
+  assert.equal(r.cues.length,r.last-r.first+1,r.ch);
+  assert.equal(r.lines.length,2*r.cues.length+(r.first===1?1:0),r.ch);
+  for(const [i,cue] of r.cues.entries()){
+    assert.equal(cue.c,r.first+i,r.ch);
+    assert.equal(cue.index,2*i+(r.first===1?1:0),r.ch);
+    const id=book+'-'+cue.c;
+    assert(!guided.has(id),id);guided.add(id);
+  }
+}
+const tours=expected.size-lessons-routes;
+assert.equal(guided.size,CHAPTERS.length);
+for(const {b,c} of CHAPTERS)assert(guided.has(BOOKS[b].id+'-'+c));
 for(const {b,c} of CHAPTERS)register('discover-'+BOOKS[b].id+'-'+c,await discover(b,c));
 let total=0;
 for(const [folder,voice] of [['lessons','olive'],['lessons-cedar','cedar']]){
@@ -81,7 +98,7 @@ for(const [folder,voice] of [['lessons','olive'],['lessons-cedar','cedar']]){
     assets.add(info.asset);
   }
   assert.equal(groups.size,BOOKS.length);
-  assert.equal(assets.size,lessons+routes+BOOKS.length);
+  assert.equal(assets.size,lessons+routes+tours+BOOKS.length);
   total+=assets.size;
 }
 for(const scene of ensemble){
@@ -99,5 +116,5 @@ for(const [id] of edits){
   assert(/^(ASV|YLT)\/[a-z0-9]{3}-\d+$/.test(id),id);
   checkFile('readers/'+id+'.mp3',json('data/audio/readers/'+id));
 }
-console.log(lessons+' lessons, '+routes+' map tours and '+CHAPTERS.length+' questions per voice · '+total+' release files');
+console.log(lessons+' lessons, '+routes+' map tours, '+tours+' art recordings covering '+guided.size+' paintings, '+CHAPTERS.length+' questions per voice · '+total+' release files');
 console.log(ensemble.length+' cast readings and '+edits.length+' edited recordings checked by digest');

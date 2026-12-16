@@ -12,7 +12,7 @@ const byTime=(a,b)=>b.t-a.t;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const ensure=ok=>{if(!ok)throw new Error('The backup contains unreadable study data. Nothing has changed.')};
 const position=item=>item&&text(item.id)&&text(item.key)&&text(item.title)&&stamp(item.pos)&&stamp(item.t)&&stamp(item.duration)
-  &&Number.isInteger(item.cue)&&text(item.voice)&&text(item.href)&&/^#\/(read|learn|atlas)(?:[/?]|$)/.test(item.href);
+  &&Number.isInteger(item.cue)&&text(item.voice)&&text(item.href)&&/^#\/(read|learn|atlas|gallery)(?:[/?]|$)/.test(item.href);
 const recent=(entries,id,limit)=>{
   const byId=new Map();
   for(const item of entries.sort(byTime))if(!byId.has(id(item)))byId.set(id(item),item);

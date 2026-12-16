@@ -21,7 +21,7 @@ const behavior=()=>reduced()?'instant':'smooth';
 const chapterMap=r=>'#/atlas?book='+BOOKS[r.b].id+'&chapter='+r.c+(r.v?'&verse='+r.v:'');
 const TYPE={text:'Teaching',heading:'Part',scripture:'Read',word:'Word study',callout:'Notice',chiasm:'Pattern',parallel:'Poetry',timeline:'Timeline',
   thread:'Thread',compare:'Compare',pairs:'Pairs',steps:'Steps',cards:'Cards',quiz:'Quiz',reflect:'Reflection',practice:'Try it',structure:'Structure',layers:'Layers',
-  quote:'Quotation',scene:'Interlude',stats:'Numbers',journey:'Map',arrange:'Sequence',observe:'Close reading',decision:'Your choice',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',measure:'Market experiment',ledger:'Rewrite the bills',lyre:'Play a refrain',voices:'Read together'};
+  quote:'Quotation',scene:'Interlude',stats:'Numbers',journey:'Map',arrange:'Sequence',observe:'Close reading',decision:'Your choice',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',measure:'Market experiment',seasons:'Find the pair',ledger:'Rewrite the bills',lyre:'Play a refrain',voices:'Read together'};
 const markup=/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
 export function lessonPassages(lesson) {
   const result=new Map();
@@ -114,6 +114,9 @@ function syncBlock(node,block,cue) {
     case 'trace':
       node.firstElementChild.dispatchEvent(new CustomEvent('emmaus:narrate',{detail:cue}));
       focus=$(answer?'.act-solution':'.tr-prompt',node);break;
+    case 'seasons':
+      $('.b-seasons',node).dispatchEvent(new CustomEvent('emmaus:narrate',{detail:cue}));
+      focus=$(answer&&cue.p==null?'.ms-proof':'.season-board',node);break;
     case 'ledger':case 'measure':{
       const result=$('.ms-proof',node);
       result.open=answer;
