@@ -428,9 +428,9 @@ export default {
         ['I am','I do not know this man','Jesus has been silent. Peter has a great deal to say. Listen to how differently they finally answer.']
       ],'Remember the first reply Peter gave on the road outside Caesarea Philippi. The title he gave so readily there is the one Jesus is asked about here.'),
       gallery('mrk-14','Read the courtyard','Peter leans against the stone wall of a courtyard. A rooster stands to one side above a dying fire.','Look for a place of warmth, a sound and a face. Then put them in order.',[
-        [35,78,'A fire','Mark 14:54','Mark tells us where Peter is sitting before turning to the events inside. Remember this light when a servant looks closely at him.'],
+        [35,83,'A fire','Mark 14:54','Mark tells us where Peter is sitting before turning to the events inside. Remember this light when a servant looks closely at him.'],
         [25,31,'A second call','Mark 14:72','In this translation a rooster has already sounded once. The next time, the noise calls words back to Peter.'],
-        [74,36,'A memory','Mark 14:72','The story tells us what Peter remembers and that he weeps. His posture against a wall is the artist’s way of imagining the moment.']
+        [76,30,'A memory','Mark 14:72','The story tells us what Peter remembers and that he weeps. His posture against a wall is the artist’s way of imagining the moment.']
       ],'We never get an explanation of what the servant girl wanted to happen. We do get a close look at what Peter does with her observation.'),
       voices('Take Peter’s part by the fire','firelight','Mark 14:53–72','Peter','Stay through the whole hearing. How long do you wait for your first line? Make each denial sound more determined than the one before it.','Your wait is part of the story. The interval gives a listener a chance to hear one person answer before the other speaks.'),
       quiz(

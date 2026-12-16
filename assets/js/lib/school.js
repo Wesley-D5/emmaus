@@ -10,7 +10,7 @@ import {toast} from './ui.js';
 
 const groups={
   'How to read':['whole-story','ancient-eyes','poets-craft','words','read-greek','read-hebrew','parable-lab','witness','interpret'],
-  'Old Testament':['beginnings','ruth','jonah','exodus','esther','jacob','joseph','elijah','david','daniel','isaiah','judges','ezekiel','samuel','nehemiah','torah','kings','minor-prophets'],
+  'Old Testament':['beginnings','ruth','jonah','exodus','numbers','esther','jacob','joseph','elijah','david','daniel','isaiah','judges','ezekiel','samuel','nehemiah','torah','kings','minor-prophets'],
   'New Testament':['four-portraits','sermon','parables','acts','tables','john','mark','emmaus','james','revelation','corinth','galatians','ephesians','philemon','romans','hebrews','peter','paul','philippians','passion','advent'],
   'Poetry & wisdom':['psalms','wisdom','job','songs','lament'],
   'Themes':['heaven-and-earth','promised-king','covenant','exile-and-home','water','sabbath','justice','holy-spirit','prayer','garden','temple']

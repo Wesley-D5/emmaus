@@ -60,6 +60,19 @@ export const JOURNEYS = [
     ],
   },
   {
+    id: 'camp', title: 'When the camp moves', art: 'wilderness', book: 'Numbers 1–33',
+    question: 'What can a map tell us about a wait, a disagreement and an unfinished journey?',
+    note: 'These are selected scenes in reading order. The scouts travel ahead of the camp. Several sites are uncertain, and the wilderness itinerary cannot be traced on the ground with confidence.',
+    stops: [
+      ['wilderness-of-sinai', 'Numbers 1:1–3', 'A list of names', 'Listen for a place inside a place. A voice comes from a tent. The tent stands in a wilderness. Which people in the camp will appear on the list?'],
+      ['hazeroth', 'Numbers 12:15–16', 'A week without a step', 'No one sets out until Miriam can rejoin the people. If we only marked the distance traveled, what part of her story would disappear?', false],
+      ['valley-of-eshcol', 'Numbers 13:23–24', 'A valley and a bunch of grapes', 'For this stop we leave the camp behind and follow the scouts. Two bearers can bring the fruit back. Can they carry home the valley? Listen for a way to remember it.', false],
+      ['kadesh-barnea', 'Numbers 13:25–28', 'The report comes home', 'Back with the whole community, the same people describe both the fruit and the walls. Where would you pause if you wanted the crowd to feel brave? Where if you wanted them to turn back?', false],
+      ['moab-2', 'Numbers 33:48–49', 'The last camp on the list', 'Years pass between our stops. Listen for a city on the other side of the river. The narrator uses it to locate people who have yet to cross.', false],
+      ['mount-nebo', 'Deuteronomy 34:1–4', 'One last pair of eyes', 'Turn to the end of the next book. Here is one more person who can see the land. What is Moses allowed to do that the scouts did? What will he never do?', false],
+    ],
+  },
+  {
     id: 'crossing', title: 'Stones by the Jordan', art: 'river', book: 'Deuteronomy 34 · Joshua 2–6',
     question: 'How do children who never saw a crossing come to remember it?',
     stops: [

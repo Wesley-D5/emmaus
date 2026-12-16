@@ -74,7 +74,12 @@
 .act-picture { aspect-ratio:2.4; position:relative; }
 .act-spot { position:absolute;translate:-50% -50%; display:grid;place-items:center; width:34px;height:34px;border:2px solid #fff5cd;
   color:#fff9e8;background:#0e2636df; font-weight:650;font-size:14px;border-radius:50%; box-shadow:0 3px 10px #08121f55; }
-.act-spot::before { content:'';position:absolute;inset:-7px; border:1px solid #fff6d38c; border-radius:50%;animation:spot-ring 3.1s ease-out 3; }
+.act-spot { touch-action:manipulation; }
+/* Keep the hit area steady while the decorative ring moves. */
+.act-spot::before { content:'';position:absolute;pointer-events:none;inset:-7px; border:1px solid #fff6d38c; border-radius:50%;animation:spot-ring 3.1s ease-out 3; }
+@media (any-pointer:coarse) {
+  .act-spot::after { content:'';position:absolute;top:50%;left:50%;width:44px;height:44px;translate:-50% -50%;border-radius:50%; }
+}
 .act-spot:is([aria-pressed=true],:hover) { background:#ffe6b6;color:#122338; }
 .act-spot[aria-pressed=true]::before { inset:-4px;border:2px solid #fff3b8d8;animation:none; }
 @keyframes spot-ring { 0%,30%{scale:.76;opacity:0;} 36%{opacity:1;} 77%,100%{scale:1.42;opacity:0;} }

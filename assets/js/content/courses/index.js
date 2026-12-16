@@ -9,6 +9,7 @@ export const COURSE_IDS = [
   'jacob',
   'joseph',
   'exodus',
+  'numbers',
   'heaven-and-earth',
   'covenant',
   'sabbath',

@@ -36,6 +36,11 @@ export const startingPoints=[
     ['sabbath','house','Find the last person on a long list. Who gets a day off when you do?'],
     ['sabbath','release','Listen for the same verb in two stories of freedom, one at a stall and one in a synagogue.']
   ],'lev neh'],
+  ['camp','In the wilderness','What keeps a community together on a long journey?','wilderness','numbers',[
+    ['numbers','camp','Set up the camp with four coins and a cup. What stays in the middle when it moves?'],
+    ['numbers','scouts','Use the same bunch of grapes to tell two different stories. Which one would you trust?'],
+    ['numbers','sisters','Watch five sisters make a case that will change the rules for other families.']
+  ],'num'],
   ['pray','Prayer & hope','What can I pray when words fail?','thirst','prayer',[
     ['psalms','guest','Listen to Psalm 23. At the darkest bend in the valley, a single word changes who is listening.'],
     ['prayer','lips','Read a prayer that looks so unusual a priest mistakes it for drunkenness.'],
@@ -115,7 +120,7 @@ export const startingPoints=[
     ['covenant','what-is-a-covenant','Begin with a promise. Find out why the two halves of a Bible are called testaments.'],
     ['ancient-eyes','echoes','Practice hearing one book inside another.'],
     ['emmaus','scrolls','Listen for what Jesus does with the old stories on the road.']
-  ],'exo num deu jos 1ch 2ch ezr']
+  ],'exo deu jos 1ch 2ch ezr']
 ].map(([id,title,question,art,after,steps,books])=>({id,title,question,art,after,steps,books:books.split(' ')}));
 
 export function validTopics(value){
