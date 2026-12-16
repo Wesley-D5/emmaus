@@ -4,6 +4,12 @@ import {plain} from './spelling.js';
 // occurrences when both the ordered match and the expected count agree.
 // Numbers always refer to the token's position among uses of that lemma.
 const highlights={
+  'G0057 Acts 17:23':[
+    [/unknown(?= god)/giu,[[0]]]
+  ],
+  'G1831 Acts 16:18':[
+    [/come out|came out|come forth|came forth|left/giu,[[0],[1]]]
+  ],
   'H5775 Ecclesiastes 10:20':[
     [/a bird(?= in the sky)/giu,[[0]],['NIV']]
   ],

@@ -14,6 +14,12 @@ export const SOURCES={
     credit:'Commentaries of John Calvin, English translation. Verse excerpts via CrossWire, CalvinCommentaries 1.1, public domain. Original wording retained with notes and formatting removed.'},
   henry:{name:'Matthew Henry’s Concise Commentary',short:'Henry',period:'18th-century tradition',voice:'English devotional',href:crosswire+'MHCC',
     credit:'Matthew Henry’s Concise Commentary on the Whole Bible. Text via CrossWire, MHCC 2.0, public domain. Excerpts grouped by the original passage, with presentation markup and outlines removed.'},
+  clarke:{name:'Adam Clarke',short:'Clarke',period:'Early 19th century',voice:'Methodist commentary',href:crosswire+'Clarke',
+    credit:'Adam Clarke’s Commentary and Critical Notes on the Bible. Selected notes and chapter summaries via CrossWire, Clarke 2.0, public domain. Chapter introductions are labeled separately. Presentation markup and footnotes removed.'},
+  jfb:{name:'Jamieson, Fausset & Brown',short:'JFB',period:'1871',voice:'Protestant commentary',href:crosswire+'JFB',
+    credit:'Robert Jamieson, A. R. Fausset and David Brown, Commentary Critical and Explanatory on the Whole Bible (1871). Selected notes via CrossWire, JFB 3.0, public domain. Presentation markup, prefaces and footnotes removed.'},
+  emmaus:{name:'Emmaus reading notes',short:'Emmaus',period:'2026',voice:'Guided reading',original:true,
+    credit:'An original Emmaus exercise based on the passage. The question invites you to test an observation against nearby verses.'},
   wesley:{name:'John Wesley',short:'Wesley',period:'18th century',voice:'Methodist commentary',href:crosswire+'Wesley',
     credit:'John Wesley’s Notes on the Bible. Text via CrossWire, Wesley 2.0, public domain. Presentation markup and footnotes removed.'}
 };

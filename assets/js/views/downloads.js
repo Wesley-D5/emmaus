@@ -127,7 +127,7 @@ export default async function view({query}){
       fields.append(select('Study material',[['core','Tools and BSB'],['translations','All included Bible texts'],['everything','Texts and tools']],study,id=>{study=id;draw()}));
       title=study==='core'?'Study tools & BSB':study==='translations'?'Bible texts':'Bible texts & tools';
       files=study==='core'?packs.core:study==='translations'?allText:all;
-      note=study==='translations'?'All editions supplied with this app. Imported copies are already stored on this device.':'Hebrew and Greek, lexicons, cross-references and '+(study==='core'?'the BSB.':'the included translations.');
+      note=study==='translations'?'All editions supplied with this app. Imported copies are already stored on this device.':'Hebrew and Greek, lexicons, cross-references, commentary on all 66 books and '+(study==='core'?'the BSB.':'the included translations.');
       art='scrolls';href='#/read';
     }else{
       fields.append(select('Teacher',[['olive','Olive · AI'],['cedar','Cedar · AI']],voice,id=>{voice=id;draw()}));

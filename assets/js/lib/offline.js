@@ -2,6 +2,7 @@
 // and audio responses together, even after cancelling or running out of space.
 import {cacheCedarBook,cedarReady} from './cedar.js';
 import {AUDIO_BASE} from './audio.js';
+import {packedNotes} from './notes-pack.js';
 import {DATA_BASE,DATA_CACHE} from './bible.js';
 
 export const AUDIO_CACHE='emmaus-audio-v1';
@@ -120,7 +121,8 @@ export async function download({title,files=[],paths=[],index={},concurrency=2,v
     const [data,cache]=await Promise.all([caches.open(DATA_CACHE),caches.open(AUDIO_CACHE)]);
     const queue=files.map(([file,n,revision])=>[n,async()=>{
       const url=new URL(file,DATA_BASE).href;
-      if(await data.match(url))return;
+      const stored=await data.match(url);
+      if(stored&&(!file.startsWith('lex/guides/')||await stored.json().then(packedNotes).catch(()=>false)))return;
       if(file.startsWith('../assets/art/folio/')){
         const bytes=await getBytes(url,signal);
         if(bytes.byteLength!==n||!revision||!(await digest(bytes)).startsWith(revision))throw new Error('A painting failed verification. Save again to retry.');

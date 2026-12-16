@@ -1,5 +1,7 @@
 """Index attributed, independently licensed reading notes. Python 3.10+, no packages.
 Run in a folder containing books.json and the archives identified by study-sources.js.
+For the complete production edition, invoke with --calvin. Include Clarke 2.0 and JFB 3.0.
+The same CrossWire package repository supplies these public domain modules.
 Source markup is decoded to text. The browser never executes downloaded markup.
 """
 from pathlib import Path
@@ -63,6 +65,14 @@ def sword(name,key):
                         assert len(buffer)==original
                         last=k
                     text=buffer[p:p+n].decode('utf8',errors='replace')
+                    if key=='jfb' and c==a==1:
+                        # Several book prefaces are combined with the first
+                        # record. Never attribute a book preface to verse 1.
+                        labels=list(re.finditer(r'<title\b[^>]*>(?:CHAPTER|PSALM)\s+1\b[^<]*</title>',text))
+                        if labels:text=text[labels[-1].end():]
+                        elif 'INTRODUCTION' in text:
+                            skipped['no JFB chapter heading']+=1
+                            continue
                     if key=='henry':
                         text=re.split(r'<div\b[^>]*subType="x-preverse"[^>]*eID="pv\d+"[^>]*>|<div\b[^>]*eID="pv\d+"[^>]*subType="x-preverse"[^>]*/>',text)[-1]
                         if '<table>' in text:text=text.rsplit('</table>',1)[-1]
@@ -77,6 +87,22 @@ def sword(name,key):
                     if len(text)<2 or '\ufffd' in text:
                         skipped['incomplete '+key]+=1
                         continue
+                    if key=='clarke' and a==1:
+                        lines=re.split(r'(?:^|\n)(?=Verse 1\b)',text,maxsplit=1)
+                        if c>1 and lines[0].strip():
+                            put(bk['id'],c,1,total,key,lines[0].strip(),'chapter')
+                        # Only keep a first-verse note with its own heading.
+                        # In particular the Job and Isaiah book prefaces are truncated.
+                        if len(lines)!=2:
+                            skipped['no Clarke verse heading']+=1
+                            continue
+                        text=lines[1].strip()
+                    if key=='jfb' and (bk['id'],c,a)==('rev',3,2):
+                        # The two Sardis verses share slot 2 in JFB 3.0.
+                        first,second=text.split('\n2. ',1)
+                        assert first.startswith('1. Sardis')
+                        put(bk['id'],c,1,1,key,first)
+                        text='2. '+second
                     # A one-note chapter in MHCC is keyed to verse 1. Label it
                     # as a chapter reflection rather than a verse explanation.
                     if key=='henry' and a==z==1 and all(t[2]==0 for t in chapter[1:]):
@@ -209,6 +235,32 @@ def translations():
                 if matched:stats['matched']+=1
                 put(book,c,a,ae,'notes',text,[uid,clean_quote,matched])
 
+import base64, gzip
+
+def add_parallel_notes():
+    """Read the two additional public-domain CrossWire releases and local reading questions."""
+    sword('Clarke','clarke')
+    sword('JFB','jfb')
+    rows=json.loads((site/'assets/js/content/reading-prompts.json').read_text())
+    for book,c,a,z,body in rows:
+        put(book,c,a,z,'emmaus',body)
+
+def encode_guides(entries,total):
+    # Leave the short commentary readable to older clients during an update.
+    # Each part is an original row. No duplicated attribution or excerpt.
+    base=[e for e in entries if e[2] in ('henry','emmaus')]
+    for v in range(1,total+1):
+        if not any(e[0]<=v<=e[1] for e in base):
+            old=[e for e in entries if e[0]<=v<=e[1] and e[2] not in ('clarke','jfb')]
+            if old:base.append(min(old,key=lambda r:len(r[3])))
+    chosen={id(e) for e in base}
+    packed=[e for e in entries if id(e) not in chosen]
+    dump=lambda t: json.dumps(t,ensure_ascii=False,separators=(',',':'))
+    buf=dump(packed).encode('utf8')
+    assert len(buf)<2*1024*1024
+    data=base64.b64encode(gzip.compress(buf,compresslevel=7,mtime=0)).decode('ascii')
+    return dump(base+[[0,0,'gz2',data,len(buf),len(packed)]])+'\n'
+
 def save():
     covered=Counter()
     peak=0
@@ -222,7 +274,7 @@ def save():
                 covered[len(kinds)]+=1
                 if not kinds:empty.append((book,c,v))
             target=dest/book/(str(c)+'.json')
-            payload=json.dumps(entries,ensure_ascii=False,separators=(',',':'))+'\n'
+            payload=encode_guides(entries,counts[book][c-1])
             tmp=target.with_suffix('.part')
             tmp.write_text(payload)
             tmp.replace(target)
@@ -239,4 +291,5 @@ if __name__=='__main__':
     sword('Wesley','wesley')
     if '--calvin' in sys.argv:sword('CalvinCommentaries','calvin')
     translations()
+    add_parallel_notes()
     save()

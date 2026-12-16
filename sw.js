@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = 'ff435605099326';                         // rewritten by tools/build-precache.mjs
+const VERSION = '70e4dd6b50b72b';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -160,10 +160,19 @@ async function picture(request,event) {
 async function cacheFirst(request) {
   const cache = await caches.open(DATA);
   const hit = await cache.match(request);
-  if (hit) return hit;
-  const res = await fetch(request);
-  if (res.ok && !res.redirected && (res.headers.get('content-type')||'').includes('json')) cache.put(request, res.clone()).catch(() => { /* storage full: play without caching */ });
-  return res;
+  // The first edition used the same chapter paths. Upgrade old notes once
+  // when online, retaining an existing offline copy if the request fails.
+  const guide=new URL(request.url).pathname.includes('/data/lex/guides/');
+  if(hit&&(!guide||await hit.clone().json().then(r=>r?.at?.(-1)?.[2]==='gz2').catch(()=>false)))return hit;
+  try{
+    const res=await fetch(request,guide?{cache:'no-cache'}:undefined);
+    if(res.ok&&!res.redirected&&(res.headers.get('content-type')||'').includes('json')){
+      const saving=cache.put(request,res.clone()).catch(()=>{});
+      if(guide)await saving;
+      return res;
+    }
+    return hit||res;
+  }catch(err){if(hit)return hit;throw err}
 }
 
 async function staleWhileRevalidate(request, event, key = request) {
