@@ -1,13 +1,17 @@
-// Word study: one Hebrew or Greek word — meaning, how it is translated, where it appears.
-import { h, esc, fmt, plural, markTerms } from '../lib/dom.js';
-import { icon } from '../lib/icons.js';
-import { BOOKS, SECTIONS, parseRef, formatRef, refHref, fromGv, strongLabel, strongLang } from '../lib/ref.js';
-import { getLex, getVerseText, getOrig, localId } from '../lib/bible.js';
-import { lexPos } from '../lib/morph.js';
-import { onVisible, countUp } from '../lib/motion.js';
-import { errorBox, copyText } from '../lib/ui.js';
-
-const PAGE = 30;
+import {studyUrl} from '../lib/study-url.js';
+// Explore an exact lexical entry, then check each conclusion in the text.
+import {wordData,wordEncounter} from '../lib/word-context.js';
+import {h,esc,fmt,plural} from '../lib/dom.js';
+import {getLex,formsFor,lessonWords,getVerseText} from '../lib/bible.js';
+import {parseRef,fromGv,refHref,formatRef} from '../lib/ref.js';
+import {errorBox,copyText} from '../lib/ui.js';
+import {parseMorph,lexPos} from '../lib/morph.js';
+import {reduced} from '../lib/motion.js';
+import {entryLabel,plain} from '../lib/spelling.js';
+import {concordance,chooseWord,tally,mapOfBooks} from '../lib/concordance.js';
+import {ico,entryHref,saveButton,glyph,segments} from '../lib/word-tools.js';
+import {trace} from '../lib/trace.js';
+import {artThumb} from '../lib/painting.js';
 
 /** Lexicon HTML → safe, linked HTML. */
 function definition(e) {
@@ -29,135 +33,140 @@ function definition(e) {
   }
   return d;
 }
-const linkStrongs = (s) => esc(s).replace(/\b([HG]\d{4,5}[A-Za-z]?)\b/g, (id) => `<a href="#/word/${id}">${strongLabel(id)}</a>`);
+const linkStrongs = (s) => esc(s).replace(/\b([HG]\d{4,5}[A-Za-z]?)\b/g, (id) => `<a href="#/word/${id}">${entryLabel(id)}</a>`);
 
-export default async function view(ctx) {
-  const id = ctx.params[0];
+function overview(e,counts,related,goBook) {
+  const desc=definition(e);
+  const entry=h('section.ws-def.card',h('h2','Meaning'),
+    desc?h('div.lex-def',{html:desc}):h('p',e.g||'This entry has no long definition. See related senses and individual occurrences.'),
+    e.r?h('p.ws-root',{html:linkStrongs(e.r)}):null);
+  const top=e.x?.slice(0,9)||[],max=Math.max(1,...top.map(([,n])=>n));
+  const glossary=h('section.ws-glossary',h('h2','Common glosses'),
+    top.length?h('ol',top.map(([gloss,n])=>h('li',h('span',gloss),h('div',h('i',{style:{'--width':(n/max*100)+'%'}})),h('small',fmt(n))))):
+      h('p','No gloss counts for this entry.'),
+    h('p.lx-help','STEPBible’s short labels for individual words. Your translation may express a phrase differently.'));
+  const siblings=e.siblings?.length?h('section.ws-siblings',h('h3','Related senses'),
+    h('div',e.siblings.map(s=>h('a',{href:entryHref(s.id)},h('b',entryLabel(s.id)),s.g||'Open entry',h('small',fmt(s.n))))),
+    h('p.lx-help','A letter after the number distinguishes related entries in this dictionary.')):null;
+  const classroom=related?.length?h('section.ws-classroom',h('h3','Study in a lesson'),h('div.ws-lessons',related.map(l=>
+    h('a',{href:'#/learn/'+l.course+'/'+l.id+'?section='+(l.block+1)},artThumb(l.art||'scroll'),
+      h('div',h('small',l.name),h('b',l.title),h('span',ico(l.play?'target':'cap'),l.play?'Find the word':'Open lesson')),ico('chev-r'))))):null;
+  return h('div.ws-overview',mapOfBooks(e,counts,goBook),
+    h('div.ws-pair',entry,h('div.ws-research',glossary,siblings)),classroom);
+}
+function variants(e,forms,goForm) {
+  if(!forms.length)return h('div.ws-nomatch','The forms index is unavailable. Save the study library or reconnect to load the forms.');
+  const input=h('input',{type:'search',placeholder:'Spelling, transliteration or grammar',autocapitalize:'off',autocomplete:'off',
+    'aria-label':'Filter forms',dir:'auto',oninput:()=>{take=24;draw()}});
+  const wrap=h('div.ws-morph-grid'),count=h('div.ws-summary',{role:'status'}),more=h('button.btn.btn-soft.ws-more',{onclick:()=>{take+=24;draw()}});
+  const number=new Set(forms.map(f=>f.w));
+  const heading=h('div.lx-line',h('div',h('h2','Forms of '+(e.t||entryLabel(e.id))),h('p',plural(number.size,'spelling')+' · '+plural(forms.length,'tagged form'))),
+    h('div.lx-search',ico('search'),input));
+  let take=24,rank='count';
+  const sorting=segments([['count','Most used'],['first','Bible order']],rank,choice=>{rank=choice;draw()},'Form order');
+  const rows=forms.map(f=>({...f,grammar:parseMorph(f.m,e.id)||'Unparsed'}));
+  function draw(){
+    const text=plain(input.value);
+    const hits=rows.filter(f=>!text||[f.w,f.t,f.grammar,f.m].some(s=>plain(s).includes(text)));
+    if(rank==='first')hits.sort((a,b)=>a.verses[0]-b.verses[0]);
+    count.textContent=hits.length===rows.length?'':plural(hits.length,'match','matches');
+    const items=hits.slice(0,take).map(f=>h('button.ws-form',{dataset:{index:f.index},onclick:()=>goForm(f.index)},
+      h('div',glyph(f.w,e.id),h('em',f.t||'—')),h('p',f.grammar),f.traditional?h('small','TR-only reading'):null,
+      h('footer',h('b',plural(f.verses.length,'occurrence')),h('span',formatRef(fromGv(f.verses[0]),{short:true}),ico('arrow-r')))));
+    wrap.replaceChildren(...(items.length?items:[h('p','Try a shorter form or a different grammatical term.')]));
+    more.hidden=take>=hits.length;more.textContent='Show more · '+fmt(Math.max(0,hits.length-take))+' left';
+  }
+  draw();
+  return h('div.ws-variants',heading,
+    h('div.lx-line',sorting.node,count),
+    h('p.lx-help','Select a form to see its passages. The same spelling can have more than one grammatical role.'+
+      (forms.some(f=>f.traditional)?' TR identifies additional words in the Textus Receptus.':'')),wrap,more);
+}
+function practice(e,counts,language){
+  const available=counts.rows.filter(row=>row.forms.some(f=>!f.traditional));
+  if(!available.length)return h('div.ws-nomatch','There are no practice passages for this entry.');
+  const slot=h('div.ws-trace'),details=h('div.ws-practice-note');
+  let n=0,stamp=0;
+  const limit=available.length,indicator=h('small');
+  const next=h('button.btn.btn-accent.btn-sm',{onclick:()=>{
+    n=(n+1)%limit;draw();slot.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'start'});
+  }},'Next passage',ico('arrow-r'));
+  const shuffle=h('button.btn.btn-soft.btn-sm',{onclick:()=>{
+    n=(n+1+Math.floor(Math.random()*(limit-1)))%limit;draw();
+  }},ico('refresh'),'Mix it up');
+  const first=available.findIndex(v=>v.forms.length>1&&v.forms.length<5);
+  if(limit>1&&first>=0)n=first;
+  async function draw(){
+    const id=++stamp,{r,g,forms}=available[n],ref=formatRef({...r,ce:r.c,ve:r.v});
+    const hints=[...new Set(forms.filter(f=>!f.traditional).map(f=>f.t).filter(Boolean))];
+    const task='Find every matching form in this verse. Switch to Glosses for a hint.';
+    const note=hints.length?'Look for '+hints.join(' and ')+'. How does the translation express the idea here?':'Look at each match in the context of the sentence.';
+    const block=trace({title:ref,strong:e.id,task,ref,note,language,practice:true});
+    slot.replaceChildren(block);
+    indicator.textContent='Verse '+fmt(n+1)+' of '+fmt(limit);
+    details.replaceChildren(h('div.lx-eyebrow','In context · BSB'),h('h3',ref));
+    const english=await getVerseText(g,'BSB').catch(()=>'');
+    if(stamp!==id)return;
+    if(english)details.append(h('p.ws-verse',english));
+    details.append(h('a.lx-go',{href:refHref(r)},'Read chapter',ico('arrow-r')));
+  }
+  draw();
+  return h('div.ws-practice',slot,h('aside',details,h('div.ws-next',indicator,limit>1?[next,shuffle]:null)));
+}
+export default async function view({params,query}){
+  const id=params[0];
   let e;
-  try { e = await getLex(id); } catch (err) { return { el: h('div.wrap', errorBox(err, () => location.reload())), title: 'Word study' }; }
-  if (!e) {
-    return { el: h('div.wrap', h('div.empty', { html: icon('search') }, h('h3', 'No such word'), h('p', `${id} isn’t in the lexicon.`), h('a.btn.btn-soft.btn-sm', { href: '#/search', style: { marginTop: '14px' } }, 'Search instead'))), title: 'Word study' };
+  try{e=await getLex(id)}
+  catch(err){return {el:h('div.wrap',errorBox(err,()=>location.reload())),title:'Word study'}}
+  if(!e)return {el:h('div.lx-page',h('div.lx-empty.card',ico('search'),h('h2','No entry for '+id),h('a.btn.btn-accent',{href:'#/words'},'Look up another word'))),title:'Word study'};
+  const greek=e.id[0]==='G',language=greek?'Greek':e.m?.startsWith('A:')?'Aramaic':'Hebrew';
+  const accent=greek?'sky':'gold';
+  const [forms,linked]=await Promise.all([formsFor(e.id).catch(()=>[]),lessonWords().catch(()=>({}))]);
+  const counts=tally(e,forms);
+  const refs=await concordance(e,forms,counts,query);
+  const el=h('div.ws-page',{dataset:{color:accent}});
+  let modal;
+  const mark=entryLabel(e.id),name=e.t||mark;
+  const nav=h('nav.ws-top',h('a.lx-go',{href:'#/words'},ico('arrow-l'),'Word study'),
+    h('button.lx-go',{onclick:()=>{modal=chooseWord()}},ico('search'),'Find a word'),h('a.lx-go',{href:'#/words/saved'},ico('bookmark'),'Saved'));
+  const data=await wordData(e,counts,query);
+  const reading=data?wordEncounter(data,language,query,el,()=>open('passages')):null;
+  const hero=reading?.hero||h('header.ws-hero',h('div.ws-headword',glyph(e.w,e.id)),h('div.ws-heading',
+    h('div.lx-eyebrow',language+' · '+mark),h('h1',name),h('p',e.g||''),h('div.ws-actions',saveButton(e,null,true))));
+  const numbers=h('dl.ws-numbers',[[e.n||0,'Occurrences'],[counts.rows.length,'Verses'],[counts.perBook.size,'Books']].map(([n,s])=>
+       h('div',h('dt',s),h('dd',fmt(n)))));
+  const menu=[['overview',reading?'In context':'Overview'],['forms','Forms'],['passages','Passages']];
+  if(counts.rows.some(row=>row.forms.some(f=>!f.traditional)))menu.push(['practice','Practice']);
+  const selected=menu.some(m=>m[0]===query.get('tab'))?query.get('tab'):query.has('book')||query.has('form')||query.has('with')?'passages':'overview';
+  const panel=h('div.ws-tabs-body');
+  const tabs=segments(menu,selected,id=>open(id),'Study section');
+  const bar=h('div.ws-bar',h('a.ws-home',{href:'#/words'},glyph(e.w||name,e.id)),tabs.node,h('a.lx-go',{href:'#/words/review'},ico('target'),'Review saved'));
+  const pages={passages:refs.el};
+  const goBook=b=>{refs.showBook(b);open('passages')};
+  const goForm=i=>{refs.showForm(i);open('passages')};
+  function open(id,initial=false){
+    if(id!=='overview')reading?.stop();
+    if(!pages[id]&&id==='overview'){
+      const technical=overview(e,counts,linked[e.id],goBook);
+      const lessons=technical.querySelector('.ws-classroom');
+      if(lessons)lessons.classList.add('cx-learn');
+      const summary=h('summary',ico('book'),'Dictionary and data',h('span',fmt(e.n||0)+' occurrences · '+fmt(counts.perBook.size)+' books'),ico('chev-d'));
+      const more=h('details.cx-reference',{open:!reading},summary,numbers,technical);
+      pages[id]=h('div.cx-summary',reading?.body,lessons,more);
+    }
+    if(!pages[id])pages[id]=id==='forms'?variants(e,forms,goForm):practice(e,counts,language);
+    panel.replaceChildren(pages[id]);tabs.set(id);
+    panel.dataset.tab=id;
+    if(!initial){
+      query.set('tab',id);
+      studyUrl(entryHref(e.id)+'?'+query);
+      if(!reduced())panel.animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'});
+      // A sticky bar is already on screen. Scroll the content, even when the
+      // last tab was thousands of pixels long or the chart was below the fold.
+      panel.scrollIntoView({block:'start',behavior:'instant'});
+    }
   }
-  const greek = e.id[0] === 'G';
-  const accent = greek ? 'lapis' : 'gold';
-  const tr = localId();
-
-  // per-book counts
-  const perBook = new Array(66).fill(0);
-  for (const g of e.verses) perBook[fromGv(g).b]++;
-  const booksWith = perBook.filter(Boolean).length;
-  const max = Math.max(1, ...perBook);
-  const range = greek ? [39, 66] : [0, 39];
-
-  const el = h('div.wrap.word-page', { dataset: { color: accent } });
-  el.append(h('nav.crumbs', h('a', { href: '#/read' }, 'Read'), h('span', { html: icon('chev-r') }), h('span', 'Word study')));
-
-  // ---- hero
-  const letters = [...(e.w || '')];
-  const lemma = h(`div.word-lemma.${greek ? 'grk' : 'heb'}`, { lang: greek ? 'grc' : 'he', dir: greek ? 'ltr' : 'rtl' });
-  if (greek) letters.forEach((ch, i) => lemma.append(h('span', { style: { '--i': i } }, ch === ' ' ? ' ' : ch)));
-  else lemma.append(h('span', { style: { '--i': 0 } }, e.w));            // keep Hebrew joined so its vowel points sit correctly
-  const pos = lexPos(e.m);
-  el.append(h('section.card.word-hero', { 'data-reveal': '' },
-    lemma,
-    h('div.word-meta',
-      h('h1', e.t || strongLabel(e.id)),
-      h('p.word-gloss', e.g || ''),
-      h('div.word-chips',
-        h('span.chip.chip-accent', strongLabel(e.id)),
-        h('span.chip', strongLang(e.id)),
-        pos ? h('span.chip', pos) : null,
-        h('span.chip', plural(e.n || 0, 'occurrence')),
-        h('button.chip', { onclick: () => copyText(`${e.w} (${e.t}) — ${e.g} · ${strongLabel(e.id)}`), html: `${icon('copy')}<span>Copy</span>` })))));
-
-  // ---- meaning + translations
-  const def = definition(e);
-  const meaning = h('section.card.word-card', { 'data-reveal': '' }, h('h2', 'Meaning'),
-    def ? h('div.lex-def', { html: def }) : h('p.muted', 'This form shares its definition with the entries below.'),
-    e.r ? h('p.muted', { style: { marginTop: '14px', fontSize: '14px' }, html: `This entry is ${linkStrongs(e.r)}.` }) : null,
-    e.siblings?.length ? h('div.sibs', h('span.muted', { style: { fontSize: '13px', alignSelf: 'center' } }, 'Related senses:'),
-      e.siblings.slice(0, 12).map((s) => h('a.chip', { href: `#/word/${s.id}` }, `${s.g || strongLabel(s.id)} · ${fmt(s.n)}`))) : null);
-
-  const top = (e.x || []).slice(0, 8);
-  const topMax = Math.max(1, ...top.map((x) => x[1]));
-  const nBox = h('b', '0'), vBox = h('b', '0'), bBox = h('b', '0');
-  const usage = h('section.card.word-card', { 'data-reveal': '' }, h('h2', 'How it’s translated'),
-    h('div.stat-row',
-      h('div.stat-box', nBox, h('span', 'times')),
-      h('div.stat-box', vBox, h('span', 'verses')),
-      h('div.stat-box', bBox, h('span', 'books'))),
-    top.length ? h('div.gloss-list', top.map(([gl, n]) => {
-      const bar = h('div.bar', h('i'));
-      requestAnimationFrame(() => requestAnimationFrame(() => (bar.firstChild.style.width = `${(n / topMax) * 100}%`)));
-      return h('div.gloss', h('span', gl), bar, h('small', fmt(n)));
-    })) : h('p.muted', 'No tagged occurrences.'),
-    h('p.muted', { style: { fontSize: '12.5px', marginTop: '14px' } }, 'Glosses are word-level tags from the STEPBible data, not any one translation.'));
-  onVisible(usage, () => { countUp(nBox, e.n || 0, { dur: 1100 }); countUp(vBox, e.verses.length, { dur: 1100 }); countUp(bBox, booksWith, { dur: 900 }); });
-  el.append(h('div.word-grid', meaning, usage));
-
-  // ---- distribution
-  let filter = -1, shown = 0, list = [];
-  const tip = h('div.dist-tip', 'Tap a book to see only its verses.');
-  const dist = h('div.dist');
-  for (let b = range[0]; b < range[1]; b++) {
-    const n = perBook[b];
-    const bar = h(`button.dist-bar${n ? '' : '.zero'}`, { 'aria-label': `${BOOKS[b].name}: ${n}`, dataset: { b, color: SECTIONS[BOOKS[b].sec].color }, style: { '--i': b - range[0] } },
-      h('i', { style: { '--h': `${Math.max(3, (n / max) * 100)}%` } }));
-    dist.append(bar);
-  }
-  dist.addEventListener('pointerover', (ev) => {
-    const bar = ev.target.closest('.dist-bar'); if (!bar) return;
-    const b = +bar.dataset.b; tip.innerHTML = `<b>${esc(BOOKS[b].name)}</b> · ${plural(perBook[b], 'verse')}`;
-  });
-  dist.addEventListener('click', (ev) => {
-    const bar = ev.target.closest('.dist-bar'); if (!bar) return;
-    const b = +bar.dataset.b; if (!perBook[b]) return;
-    setFilter(filter === b ? -1 : b);
-  });
-  onVisible(dist, () => dist.classList.add('in'), { threshold: 0.1 });
-  el.append(h('section.card.word-card', { 'data-reveal': '', style: { marginTop: '18px' } },
-    h('h2', `Where it appears in the ${greek ? 'New' : 'Old'} Testament`), dist, tip));
-
-  // ---- occurrences
-  const head = h('h2', { style: { fontSize: 'clamp(24px, 3vw, 32px)' } }, 'Every occurrence');
-  const clear = h('button.btn.btn-soft.btn-sm', { hidden: true, onclick: () => setFilter(-1) }, 'Show all books');
-  const occ = h('div.occ-list');
-  const more = h('button.btn.btn-ghost', { style: { margin: '18px auto 0', display: 'flex' }, onclick: () => page() }, 'Show more');
-  el.append(h('div.occ-head', head, h('div.row', h('span.muted', { style: { fontSize: '13px' } }, `Text: ${tr}`), clear)), occ, more);
-
-  const marks = (e.n || 0) < 4000 ? (e.x || []).slice(0, 6).map((x) => x[0].replace(/[‹›[\]]/g, '').trim()).filter((s) => s.length > 2 && !/^(the|and|of|to|in)$/.test(s)) : [];
-  const stem = e.id.replace(/[A-Za-z]$/, '');
-
-  function setFilter(b) {
-    filter = b;
-    dist.querySelectorAll('.dist-bar').forEach((x) => x.classList.toggle('on', +x.dataset.b === b));
-    clear.hidden = b < 0;
-    head.textContent = b < 0 ? 'Every occurrence' : `In ${BOOKS[b].name}`;
-    list = b < 0 ? e.verses : e.verses.filter((g) => fromGv(g).b === b);
-    shown = 0; occ.replaceChildren(); page();
-    if (b >= 0) head.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-  async function page() {
-    const slice = list.slice(shown, shown + PAGE);
-    shown += slice.length;
-    more.hidden = shown >= list.length;
-    more.textContent = `Show more (${fmt(list.length - shown)} left)`;
-    const rows = slice.map((g) => {
-      const r = fromGv(g);
-      const text = h('p', { class: 'skeleton' }, ' ');
-      const form = h(`span.form.${greek ? 'grk' : 'heb'}`);
-      const row = h('a.occ', { href: refHref(r) }, h('b', formatRef(r, { short: true })), text, form);
-      getVerseText(g, tr).then((t) => { text.classList.remove('skeleton'); text.innerHTML = markTerms(t || '—', marks); }).catch(() => { text.classList.remove('skeleton'); text.textContent = 'Unavailable offline'; });
-      getOrig(r.b, r.c, r.v).then((words) => {
-        const w = words.find((x) => x[3] === e.id) || words.find((x) => (x[3] || '').replace(/[A-Za-z]$/, '') === stem);
-        if (w) { form.textContent = w[0]; form.title = w[2] || ''; }
-      }).catch(() => {});
-      return row;
-    });
-    occ.append(...rows);
-  }
-  list = e.verses;
-  if (list.length) page(); else { more.hidden = true; occ.append(h('div.empty', h('p', 'This entry has no tagged occurrences in the text.'))); }
-
-  return { el, title: `${e.t || strongLabel(e.id)} — ${e.g}` };
+  el.append(nav,hero,bar,panel);
+  open(selected,true);
+  return {el,title:name+' · '+mark,mounted:()=>reading?.mount(),destroy:()=>{modal?.close();refs.destroy();reading?.destroy()}};
 }

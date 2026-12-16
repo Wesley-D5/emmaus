@@ -1,0 +1,8 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [1,3,"ruins","A full city sits alone","What human figure describes the city that was once so powerful?","A widow","A bride at a feast","A child learning to walk","The city sits, weeps and looks for comfort. Read the change from princess to servant as a way of describing public loss in the language of one person’s life."],
+  [13,13,"storm","Searching for words","How vast is the wound the speaker is trying to describe?","As vast as the sea","As wide as a road","As deep as a well","A string of questions shows how hard it is to comfort the city. Even the comparison the speaker finally finds leaves the question of healing open."],
+  [19,24,"first-light","What comes to mind","What is described as new every morning?","God’s mercies","A list of enemies","The city’s defenses","The speaker remembers affliction before calling something else to mind. Both memories remain in this poem, even as its voice begins to change."],
+  [1,2,"potter","From gold to clay","What common object now stands for the people once prized like fine gold?","Earthen jars","Wooden bowls","Reed baskets","The opening lines move from precious materials to the people of Zion. The sharp drop in value describes how they are being treated."],
+  [19,22,"ruins","A prayer still waiting","What does the community ask God to restore as in days gone by?","Their days","Their neighbors’ fortunes","Their borders at sea","The prayer moves from God’s lasting reign to the fear of being forgotten. Leave room for the uncertainty that survives even in the last line."],
+];

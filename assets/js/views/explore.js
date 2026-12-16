@@ -1,3 +1,4 @@
+import {studyUrl} from '../lib/study-url.js';
 // Explore: a zoomable atlas of every cross-reference in the Bible.
 // Whole canon → book → chapter → verse, with the map and the panel beside it always in step.
 import { h, esc, fmt, plural, clamp } from '../lib/dom.js';
@@ -120,7 +121,7 @@ export default async function view(ctx) {
   }
   function syncUrl() {
     const hash = `#/explore${sel ? `/${BOOKS[sel.b].id}${sel.c != null ? `/${sel.c}` : ''}` : ''}`;
-    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+    if (location.hash !== hash) studyUrl(hash);
   }
   function renderCrumbs() {
     const parts = [h(`button${sel ? '' : '.on'}`, { type: 'button', onclick: () => { atlas.select(null); atlas.reset(); } }, h('span.lg', 'Whole '), 'Bible')];

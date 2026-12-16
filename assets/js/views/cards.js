@@ -173,8 +173,9 @@ export default async function view() {
 
   function renderDeck() {
     el.replaceChildren(
-      h('header.page-head', h('div.kicker', 'Spaced repetition · on this device'), h('h1', 'Hide it in your heart.'),
-        h('p', 'Every card comes back exactly when forgetting would take it — after one day, then three, then seven, then a month. Psalm 119:11, with a system.')),
+      h('nav.crumbs',h('a',{href:'#/practice'},iconEl('chev-l'),'Practice')),
+      h('header.page-head', h('div.kicker', 'Saved on this device'), h('h1', 'Memory cards'),
+        h('p', 'Choose a passage to learn by heart. Grade each attempt to decide when the verse comes back.')),
       statsRow,
       h('section.card.set-card', h('div.row', { style: { flexWrap: 'wrap' } }, reviewBtn, refInput, addBtn, hlBtn), suggestRow),
       listBox);

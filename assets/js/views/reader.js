@@ -1,3 +1,13 @@
+import {entryHref} from '../lib/word-tools.js';
+import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
+import {readingAt,learningHref} from '../lib/reading-notes.js';
+import { painting, artThumb } from '../lib/painting.js';
+import { expandArt,viewingArt } from '../lib/art-lens.js';
+import { storyArt,storyTitle,passageArt } from '../lib/story-art.js';
+import { chapterMap,linksFor } from '../lib/geography.js';
+import { studyGuide,outlineAt } from '../lib/chapter-study.js';
+import { isRead, unmarkRead, bookReadCount } from '../lib/store.js';
+import { makePopover } from '../lib/popover.js';
 // The reader: chapter text, parallel translations, interlinear, and the study panel.
 import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
@@ -8,37 +18,65 @@ import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNot
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
-import { narratorsFor, standIns, officialAudio, audioUrl, verseMarks, verseAt, deviceVoices, pickVoice, voiceLabel, fmtTime, registerLocalAudio } from '../lib/audio.js';
+import { bibleTracks, humanAvailable, officialAudio } from '../lib/audio.js';
+import {queueAt,queueBanner,addToPlaylist,selectedParts} from '../lib/playlist.js';
+import { verseView } from '../lib/verse-view.js';
+import { narrationPlayer } from '../lib/player.js';
+import { ownTrack, personalDialog } from '../lib/personal-audio.js';
+import { editionKey } from '../lib/edition-text.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
 export default async function reader(ctx) {
+  let art=null,panelStudy=null,mounted=false,afterMount=null,cinema=null,queue=null;
+  function centerVerse(node,behavior='instant',unlessVisible=false){
+    if(!node?.isConnected)return;
+    const rect=node.getBoundingClientRect();
+    const top=Math.max(0,bar.getBoundingClientRect().bottom)+12;
+    let bottom=innerHeight-14;
+    for(const tool of [$('.tabbar'),player.dock,selBar]){
+      if(!tool||tool.hidden||!tool.offsetHeight||tool===selBar&&!tool.classList.contains('show'))continue;
+      const offset=parseFloat(getComputedStyle(tool).bottom);
+      if(!Number.isFinite(offset))continue;
+      bottom=Math.min(bottom,innerHeight-offset-tool.offsetHeight-14);
+    }
+    if(window.visualViewport)bottom=Math.min(bottom,visualViewport.offsetTop+visualViewport.height-16);
+    if(unlessVisible&&rect.top>=top&&rect.bottom<=bottom)return;
+    const span=Math.max(0,bottom-top),y=top+Math.max(0,span-rect.height)*.46;
+    if(!viewingArt()&&Math.abs(rect.top-y)>2)window.scrollBy({top:rect.top-y,behavior});
+  }
+  const narrow=()=>matchMedia('(max-width: 1099px)').matches;
   let b = 0, c = 1, verses = [], second = null, origBook = null;
   let sel = new Set(), active = null, tab = 'xref', activeWord = null;
-  let interlinear = false, speaking = false, speakToken = 0, loadToken = 0, loadedAt = 0, menuEl = null;
+  let interlinear = false, speaking = false, loadToken = 0, loadedAt = 0;
 
   // ---------------------------------------------------------------- skeleton
   const passageBtn = h('button.passage-btn', { 'aria-label': 'Choose a passage', onclick: () => openPicker({ b, onPick: (bi, ch, v) => go(bi, ch, v) }) });
   const trBtn = h('button.tool-btn.tr-btn', { 'aria-label': 'Translation', onclick: (e) => trMenu(e.currentTarget, false) });
   const parBtn = h('button.tool-btn', { 'aria-label': 'Parallel translation', title: 'Compare side by side', onclick: (e) => trMenu(e.currentTarget, true) });
   const ilBtn = h('button.tool-btn', { 'aria-label': 'Interlinear', title: 'Hebrew / Greek word by word (I)', html: `${icon('lang')}<span>Original</span>`, onclick: () => setInterlinear(!interlinear) });
-  const listenBtn = h('button.tool-btn', { 'aria-label': 'Listen', title: 'Listen', html: icon('volume'), onclick: () => (speaking ? stopSpeaking() : speak()) });
+  const listenBtn = h('button.tool-btn', { 'aria-label': 'Listen', title: 'Listen', html: icon('volume'), onclick: () => listen() });
   const typeBtn = h('button.tool-btn', { 'aria-label': 'Text settings', title: 'Text settings', html: icon('type'), onclick: (e) => typeMenu(e.currentTarget) });
   const panelBtn = h('button.tool-btn', { 'aria-label': 'Study panel', title: 'Study panel (S)', html: icon('panel'), onclick: () => togglePanel() });
+  const moreBtn = h('button.tool-btn.read-more', { 'aria-label':'More reading tools', html:icon('sliders'), onclick:e=>readerTools(e.currentTarget) });
+  parBtn.classList.add('tool-compare'); ilBtn.classList.add('tool-words'); panelBtn.classList.add('tool-study');
   const bar = h('header.reader-bar',
     h('button.tool-btn.nav-arrow', { 'aria-label': 'Previous chapter', html: icon('chev-l'), onclick: () => step(-1) }),
     passageBtn,
     h('button.tool-btn.nav-arrow', { 'aria-label': 'Next chapter', html: icon('chev-r'), onclick: () => step(1) }),
-    h('span.spacer'), trBtn, parBtn, ilBtn, listenBtn, typeBtn, panelBtn);
+    h('span.spacer'), trBtn, parBtn, ilBtn, listenBtn, typeBtn, panelBtn, moreBtn);
 
   const chapterEl = h('article.chapter');
   const main = h('div.reader-main', chapterEl);
   const panelHead = h('div.study-head');
   const panelBody = h('div.study-body');
+  const curtain=h('button.study-curtain',{type:'button','aria-label':'Return to chapter',tabindex:-1,onclick:hideSheet});
   const panel = h('aside.study', { 'aria-label': 'Study panel' }, h('div.study-grab'), panelHead, panelBody);
   const selBar = h('div.sel-bar', { role: 'toolbar', 'aria-label': 'Verse actions' });
-  const el = h('div.reader', bar, h('div.reader-grid', main, panel), selBar);
+  const el = h('div.reader', bar, h('div.reader-grid', main, curtain, panel), selBar);
   const applyPanelClass = () => el.classList.toggle('panel-open', !!settings.panelOpen);
+  const layout = readingLayout(chapterEl);
+  studyDivider(el);
   applyPanelClass();
   applyType();
 
@@ -56,26 +94,36 @@ export default async function reader(ctx) {
     if (!bid) { const l = lastRead(); location.replace(refHref(chRef(l ? l.b : 42, l ? l.c : 1))); return; }
     const nb = bookIndex(bid);
     if (nb < 0) { location.replace('#/read/jhn/1'); return; }
-    const nc = clamp(+ch || 1, 1, BOOKS[nb].v.length);
+    const nc = clamp(Math.trunc(+ch) || 1, 1, BOOKS[nb].v.length);
     const qt = (cx.query.get('t') || '').toUpperCase();
     if (qt && isAvailable(qt) && qt !== settings.translation) setSetting('translation', qt);
     if (!isAvailable(settings.translation)) setSetting('translation', 'BSB');
-    registerLocalAudio(settings.translation);   // fire-and-forget: offers a generated reading when one exists on this machine
     if (settings.parallel && (!isAvailable(settings.parallel) || settings.parallel === settings.translation)) setSetting('parallel', '');
     const dir = initial ? 0 : (nb * 1000 + nc) - (b * 1000 + c);
     const same = !initial && nb === b && nc === c;
     b = nb; c = nc;
-    const cont = autoNext && !same ? true : false; autoNext = false;
-    if (cont) { speakToken++; curV = 0; marks = null; } else stopSpeaking();
-    if (!same) { sel = new Set(); active = null; activeWord = null; }
+    const requestedTr = settings.translation;
+    const cont = autoNext && autoNext.b===nb && autoNext.c===nc;
+    autoNext=null;
+    const lastQueue=queue;
+    queue=queueAt(cx.query,b,c);
+    const changed=lastQueue?.id!==queue?.id||lastQueue?.at!==queue?.at;
+    if(changed){sel.clear();active=null;activeWord=null;}
+    const keepPlaying = !changed && same && player.state.active && currentEdition===requestedTr;
+    if(!keepPlaying && player.state.active)player.stop();
+    closeMenu();
+    if (!same) { if (!initial) hideSheet(); sel = new Set(); active = null; activeWord = null; }
     updateBar();
     const token = ++loadToken;
     if (!same && !initial) await animate(chapterEl, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dir > 0 ? -28 : 28}px)` }], { duration: 160, easing: 'ease-in' })?.finished.catch(() => {});
+    if (token !== loadToken) return;
     try {
       const pText = getChapter(settings.translation, b, c);
       const sText = settings.parallel ? getChapter(settings.parallel, b, c).catch((e) => ({ error: e })) : null;
       const oText = interlinear ? loadOrigBook(b) : null;
-      [verses, second, origBook] = await Promise.all([pText, sText, oText]);
+      const result = await Promise.all([pText, sText, oText, ownTrack(requestedTr,b,c)]);
+      if (token !== loadToken || requestedTr !== settings.translation) return;
+      [verses, second, origBook, personal] = result;
     } catch (e) {
       if (token !== loadToken) return;
       chapterEl.replaceChildren(errorBox(e), h('p', { style: { textAlign: 'center' } }, h('a.btn.btn-soft.btn-sm', { href: '#/settings' }, 'Open Settings'), ' ',
@@ -92,20 +140,43 @@ export default async function reader(ctx) {
       if (!initial) animate(chapterEl, [{ opacity: 0, transform: `translateX(${dir > 0 ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 420 });
     }
     pushHistory(b, c); loadedAt = Date.now();
-    if (cont && speaking) speak(1); else if (resumeAt) { const at = Math.min(resumeAt, verses.length); resumeAt = 0; speak(at); }
-    const fv = +v1 || 0;
+    if (!keepPlaying) configureAudio(!!cont);
+    else highlightAudio(player.state.index, false);
+
+    const fv = clamp(Math.trunc(+v1)||0,0,verses.length);
+    const immersive=cx.query.get('view')==='verse';
+    if (cx.query.get('listen')==='1'||immersive) {
+      if(queue){
+        queue.record();
+        player.start(queue.clip?.first??null,{fresh:true,clip:queue.clip});
+      }else if(fv&&cx.query.get('range')==='1')player.excerpt(fv-1,clamp(+v2||fv,fv,verses.length)-1);
+      else if(fv)player.start(fv-1,{fresh:true});
+      else player.start();
+      const query=new URLSearchParams(cx.query);
+      query.delete('listen');query.delete('range');if(immersive)query.delete('view');
+      const path=location.hash.split('?')[0];
+      history.replaceState(history.state,'',path+(query.size?'?'+query:''));
+    }
     if (fv && fv <= verses.length) {
       const to = clamp(+v2 || fv, fv, verses.length);
       sel = new Set(); for (let i = fv; i <= to; i++) sel.add(i);
       active = fv; paintSelection(); renderPanel(); renderSelBar();
-      requestAnimationFrame(() => {
+      const revealVerse=()=>requestAnimationFrame(()=>requestAnimationFrame(() => {
+        if(token!==loadToken)return;
         const target = $(`[data-v="${fv}"]`, chapterEl);
-        target?.scrollIntoView({ block: 'center', behavior: reduced() || initial ? 'auto' : 'smooth' });
+        centerVerse(target,reduced()||initial?'instant':'smooth');
         for (let i = fv; i <= to; i++) $(`[data-v="${i}"]`, chapterEl)?.classList.add('flash');
-      });
+      }));
+      if(mounted)revealVerse();else afterMount=revealVerse;
     } else {
-      if (!same && !initial) window.scrollTo({ top: 0, behavior: 'auto' });
+      if (!same && !initial) window.scrollTo({ top: 0, behavior: 'instant' });
       renderPanel(); renderSelBar();
+    }
+    if(cx.query.get('study')==='1')showChapterStudy();
+    if(cinema)cinema.chapter(verseData());
+    else if(immersive){
+      if(mounted)openVerseView();
+      else afterMount=openVerseView;
     }
   }
 
@@ -113,14 +184,14 @@ export default async function reader(ctx) {
     const bk = BOOKS[b];
     passageBtn.innerHTML = `<span class="pb-book">${esc(bk.name)}</span><span class="pb-ch">${bk.v.length > 1 ? c : ''}</span>${icon('chev-d')}`;
     passageBtn.dataset.color = SECTIONS[bk.sec].color;
+    $('.pb-book', passageBtn).dataset.short=bk.code.replace(/^(\d)/, '$1 ');
+    passageBtn.setAttribute('aria-label','Choose a passage, '+formatRef(chRef(b,c)));
     trBtn.innerHTML = `<b>${esc(settings.translation)}</b>${icon('chev-d')}`;
     parBtn.innerHTML = settings.parallel ? `${icon('columns')}<b>${esc(settings.parallel)}</b>` : `${icon('columns')}<span>Compare</span>`;
     parBtn.classList.toggle('on', !!settings.parallel);
     ilBtn.classList.toggle('on', interlinear);
     panelBtn.classList.toggle('on', !!settings.panelOpen);
-    listenBtn.classList.toggle('on', speaking);
-    listenBtn.innerHTML = icon(speaking ? 'stop' : 'volume');
-    paintPlayer();
+    showPlayback(player.state);
   }
   const title = () => formatRef(chRef(b, c));
 
@@ -134,14 +205,47 @@ export default async function reader(ctx) {
     if (sel.has(v)) cls.push('sel');
     return cls.join(' ');
   }
+  const symbol=id=>h('i',{'aria-hidden':'true',html:icon(id)});
+  function updateArt(){
+    const target=$('.ch-paint',chapterEl);
+    if(!target)return;
+    if(settings.readerFocus||!settings.readerArt){
+      art?.destroy();art=null;target.replaceChildren();return;
+    }
+    if(!art){
+      art=painting(storyArt(b,c),{seed:BOOKS[b].id+c});
+      target.replaceChildren(art.el);
+      if(mounted)art.mount();
+    }
+  }
+  function paintProgress(){
+    const mark=$('.ch-progress',chapterEl);
+    if(!mark)return;
+    const done=isRead(b,c);
+    const count=bookReadCount(b,BOOKS[b].v.length);
+    mark.setAttribute('aria-pressed',String(done));
+    mark.title=done?'Mark this chapter unread':'Mark this chapter as read';
+    mark.replaceChildren(symbol(done?'check':'book'),h('span',done?'Read':'Mark as read'),h('small',count+' / '+BOOKS[b].v.length));
+    const study=$('.ch-question',chapterEl);
+    study?.classList.toggle('answered',!!state.discoveries[b+'.'+c]);
+  }
   function render() {
     const bk = BOOKS[b];
     const greek = b >= 39;
-    const head = h('header.ch-head', { 'data-color': SECTIONS[bk.sec].color },
-      h('div.ch-kicker', `${SECTIONS[bk.sec].name}`),
-      h('h1', h('span.ch-book', bk.name), bk.v.length > 1 ? h('span.ch-num', String(c)) : null),
-      h('div.ch-sub', `${translation(settings.translation).name}${settings.parallel ? ` · ${translation(settings.parallel).name}` : ''}`));
+    art?.destroy();art=null;
+    const sub=storyTitle(b,c)||outlineAt(b,c)?.label||'';
+    const version=translation(settings.translation).name+(settings.parallel?' · '+translation(settings.parallel).name:'');
+    const text=h('div.ch-name',
+      h('a.ch-kicker',{href:'#/library/'+bk.id},SECTIONS[bk.sec].name,symbol('chev-r')),
+      h('h1',h('span.ch-book',bk.name.length>8?{'data-long':'true'}:{},bk.id==='psa'?'Psalm':bk.name),bk.v.length>1?h('span.ch-num',String(c)):null),
+      sub?h('div.ch-caption',sub):null,h('div.ch-sub',version));
+    const quick=h('div.ch-guide-tools',
+      h('button.ch-guide-open',{onclick:showChapterStudy,title:'Chapter study','aria-label':'Study this chapter'},symbol('target'),h('span','Study')),
+      h('a.ch-map-open',{href:chapterMap(b,c),title:'Open in the atlas','aria-label':'Open in the atlas'},symbol('map'),h('span','Map')));
+    const head=h('header.ch-head',{'data-color':SECTIONS[bk.sec].color},
+      h('div.ch-paint'),text,expandArt(storyArt(b,c),{title:title(),caption:sub,seed:bk.id+c}),h('div.ch-controls',player.strip,quick));
     const body = h(`div.verses${settings.parallel && !interlinear ? '.parallel' : ''}${interlinear ? '.interlinear' : ''}`, { 'data-layout': settings.layout, class: settings.verseNumbers ? '' : 'no-nums' });
+    body.setAttribute('aria-label',title()+' · '+version);
     const n = Math.max(verses.length, second ? second.length : 0);
     for (let v = 1; v <= n; v++) {
       const text = verses[v - 1] || '';
@@ -166,9 +270,26 @@ export default async function reader(ctx) {
       h('div.ch-nav',
         prev ? h('a.card.card-hover.ch-nav-card', { href: refHref(chRef(prev.b, prev.c)) }, h('span', { html: icon('arrow-l') }), h('div', h('small', 'Previous'), h('b', formatRef(chRef(prev.b, prev.c))))) : h('span'),
         next ? h('a.card.card-hover.ch-nav-card.next', { href: refHref(chRef(next.b, next.c)) }, h('div', h('small', 'Next'), h('b', formatRef(chRef(next.b, next.c)))), h('span', { html: icon('arrow-r') })) : h('span')));
-    chapterEl.replaceChildren(head, body, foot);
+    foot.prepend(h('div.ch-close',
+      h('button.ch-progress',{onclick:()=>{
+        if(isRead(b,c)){endObs?.disconnect();unmarkRead(b,c)}
+        else markRead(b,c);
+        paintProgress();
+      }}),
+      h('button.ch-question',{onclick:showChapterStudy},symbol('target'),'Chapter study',symbol('chev-r'))));
+    const nearby=[prev,next].filter(Boolean);
+    $$('.ch-nav-card',foot).forEach((a,i)=>{
+      const r=nearby[i],label=storyTitle(r.b,r.c);
+      if(label)$('div',a).append(h('span.ch-next-title',label));
+    });
+    chapterEl.replaceChildren(head, ...(queue?[queueBanner(queue)]:[]), body, foot);
+    updateArt();paintProgress();
+    if (second && !interlinear) {
+      $$('.vcell',body).forEach(node=>{node.dataset.edition=node.classList.contains('alt')?settings.parallel:settings.translation;});
+    }
     document.title = `${title()} · Emmaus`;
     observeEnd(foot);
+    layout.schedule();
   }
 
   let endObs = null;
@@ -176,7 +297,7 @@ export default async function reader(ctx) {
     endObs?.disconnect();
     if (!('IntersectionObserver' in window)) return;
     endObs = new IntersectionObserver((e) => {
-      if (e[0].isIntersecting && Date.now() - loadedAt > 4000) { if (markRead(b, c)) toast(`${title()} marked as read`, 'check'); endObs.disconnect(); }
+      if (!cinema && !queue?.clip && e[0].isIntersecting && Date.now() - loadedAt > 4000 && e[0].target===foot && foot.isConnected) { if (markRead(b, c)) toast(`${title()} marked as read`, 'check'); endObs.disconnect(); }
     }, { threshold: 0.4 });
     endObs.observe(foot);
   }
@@ -214,48 +335,99 @@ export default async function reader(ctx) {
   function renderSelBar() {
     const list = selectedList();
     selBar.classList.toggle('show', list.length > 0);
-    if (!list.length) return;
+    if (!list.length) {selBar.replaceChildren();return}
     const gs = list.map((v) => gv(b, c, v));
     const marked = gs.every((g) => state.bookmarks[g]);
+    const clip=list.length>1&&list.at(-1)-list[0]===list.length-1;
+    const playTitle=clip?'Listen to selected verses':'Listen from verse '+list[0];
     selBar.replaceChildren(
       h('span.sel-label', list.length === 1 ? formatRef(selectionRef(), { short: true }) : `${list.length} verses`),
       h('div.sel-colors', HL_COLORS.map((col) => h(`button.dot.dot-${col}`, { 'aria-label': `Highlight ${col}`, onclick: (e) => { gs.forEach((g) => setHighlight(g, col)); burstFrom(e.currentTarget, { count: 14, power: 0.45 }); } })),
         h('button.dot.dot-none', { 'aria-label': 'Remove highlight', html: icon('x'), onclick: () => gs.forEach((g) => setHighlight(g, null)) })),
-      h('button.sel-btn', { title: 'Note', html: icon('pen'), onclick: () => { active = list[0]; tab = 'note'; openPanel(); renderPanel(); } }),
-      h('button.sel-btn', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
-      h(`button.sel-btn${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
-      h('button.sel-btn', { title: 'Copy', html: icon('copy'), onclick: () => copyText(selectionText(), 'Verse copied') }),
-      h('button.sel-btn', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
+      h('button.sel-btn.sel-marker',{'aria-label':'Highlight verses',html:icon('marker'),onclick:e=>{
+        popMenu(e.currentTarget,[h('div.menu-title','Highlight'),h('div.quick-colors',
+          [...HL_COLORS,null].map(col=>h('button.dot.dot-'+(col||'none'),{'aria-label':col?'Highlight '+col:'Clear color',html:col?'':icon('x'),
+            onclick:()=>{closeMenu();gs.forEach(g=>setHighlight(g,col))}})))]);
+      }}),
+      h('button.sel-btn.sel-hear', { 'aria-label':playTitle,title:playTitle,html:icon('volume'),onclick:()=>clip?player.excerpt(list[0]-1,list.at(-1)-1):player.jump(list[0]-1) }),
+      h('button.sel-btn.sel-write', { title: 'Note', html: icon('pen'), onclick: () => { active = list[0]; tab = 'note'; openPanel(); renderPanel(); } }),
+      h('button.sel-btn.sel-add', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
+      h(`button.sel-btn.sel-bookmark${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
+      h('button.sel-btn.sel-copy', { title: 'Copy', html: icon('copy'), onclick: () => copyText(selectionText(), 'Verse copied') }),
+      h('button.sel-btn.sel-memory', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
+      h('button.sel-btn.sel-playlist', { title:'Add to playlist','aria-label':'Add to playlist',html:icon('list'),onclick:addSelection }),
       h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
-      h('button.sel-btn', { title: 'Clear selection', html: icon('x'), onclick: () => { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); } }));
+      h('button.sel-btn.sel-actions',{'aria-label':'More verse actions',html:icon('ellipsis'),onclick:e=>{
+        const popup=(sel,ic,label)=>h('button.menu-item',{onclick:()=>{closeMenu();$('.sel-'+sel,selBar)?.click()}},h('b',{html:icon(ic)}),h('span',h('strong',label)));
+        popMenu(e.currentTarget,[h('div.menu-title',list.length===1?formatRef(selectionRef()):list.length+' selected verses'),
+          h('button.menu-item',{onclick:()=>{closeMenu();location.hash=learningHref(selectionRef(),settings.translation)}},h('b',{html:icon('people')}),h('span',h('strong','Verse context'))),
+          popup('copy','copy','Copy text'),popup('bookmark','bookmark',marked?'Remove bookmarks':'Bookmark'),
+          popup('playlist','list','Add to playlist'),popup('memory','seed','Memorize'),popup('add','note-add','Add to a notebook page'),popup('link','link','Copy link')]);
+      }}),
+      h('button.sel-btn.sel-cancel', { title: 'Clear selection', html: icon('x'), onclick: () => { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); } }));
   }
 
   // ---------------------------------------------------------------- study panel
-  function openPanel() { if (!settings.panelOpen) { setSetting('panelOpen', true); applyPanelClass(); updateBar(); } el.classList.add('sheet-up'); }
+  function hideSheet(){
+    el.classList.remove('sheet-up');panelStudy?.stop();
+  }
+  function closeStudy(){
+    if(narrow())hideSheet();else if(settings.panelOpen)togglePanel();
+  }
+  function openPanel(){
+    if(settings.readerFocus)toggleFocus();
+    if(!settings.panelOpen){setSetting('panelOpen',true);applyPanelClass();updateBar()}
+    if(narrow())el.classList.add('sheet-up');
+  }
+  function showChapterStudy(){
+    sel.clear();active=null;activeWord=null;
+    paintSelection();renderSelBar();openPanel();renderPanel();
+    requestAnimationFrame(()=>($('.field-say',panel)||$('.study-close',panel))?.focus({preventScroll:true}));
+  }
+  function followHint(r){
+    hideSheet();
+    const node=$('.v[data-v="'+r.v+'"]',chapterEl);
+    centerVerse(node,reduced()?'instant':'smooth');
+    for(let v=r.v;v<=r.ve;v++){
+      const n=$('.v[data-v="'+v+'"]',chapterEl);
+      if(!n)continue;
+      n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash');
+    }
+  }
   function togglePanel() {
+    if (settings.readerFocus) {openPanel();renderPanel();return;}
     const open = !settings.panelOpen || (matchMedia('(max-width: 1099px)').matches && !el.classList.contains('sheet-up'));
     setSetting('panelOpen', open); applyPanelClass(); updateBar();
-    el.classList.toggle('sheet-up', open);
+    if(open&&narrow())el.classList.add('sheet-up');else hideSheet();
     if (open) renderPanel();
   }
-  panel.querySelector('.study-grab').addEventListener('click', () => el.classList.remove('sheet-up'));
+  const grab=panel.querySelector('.study-grab');
+  let grabStart=null;
+  grab.addEventListener('click',hideSheet);
+  grab.addEventListener('touchstart',e=>{grabStart=e.touches[0]?.clientY},{passive:true});
+  grab.addEventListener('touchend',e=>{if(grabStart!=null&&e.changedTouches[0]?.clientY-grabStart>34)hideSheet();grabStart=null},{passive:true});
 
   const TABS = [['xref', 'Cross-refs', 'link'], ['words', 'Words', 'lang'], ['compare', 'Compare', 'columns'], ['note', 'Note', 'pen']];
   let panelToken = 0;
   async function renderPanel() {
     const token = ++panelToken;
+    panelStudy?.destroy();panelStudy=null;
     if (!active) {
-      panelHead.replaceChildren(h('div.study-title', h('b', 'Study'), h('button.icon-btn.study-close', { 'aria-label': 'Close panel', html: icon('x'), onclick: () => { el.classList.remove('sheet-up'); if (!matchMedia('(max-width: 1099px)').matches) togglePanel(); } })));
-      panelBody.replaceChildren(h('div.study-empty', { html: icon('sparkle') }, h('h3', 'Tap any verse'),
-        h('p', 'See its cross-references, the Hebrew or Greek behind every word, other translations, and your own notes.'),
-        h('div.study-tips', h('span', { html: `<kbd>←</kbd> <kbd>→</kbd> chapters` }), h('span', { html: `<kbd>I</kbd> original` }), h('span', { html: `<kbd>S</kbd> panel` }))));
+      panelHead.replaceChildren(h('div.study-title',
+        h('b','Chapter study'),h('button.icon-btn.study-close',{'aria-label':'Close panel',html:icon('x'),onclick:closeStudy})));
+      panelStudy=studyGuide({b,c,go:followHint,
+        listen:ref=>{hideSheet();player.excerpt(ref.v-1,ref.ve-1)},
+        pause:()=>{if(player.state.embedded)player.stop();else player.pause()},
+        changed:paintProgress});
+      panelBody.replaceChildren(panelStudy.el);
+      panelBody.scrollTop=0;
       return;
     }
     const ref = { b, c, v: active, ce: c, ve: active };
     const g = gv(b, c, active);
     panelHead.replaceChildren(
-      h('div.study-title', h('b', formatRef(ref)), h('button.icon-btn.study-close', { 'aria-label': 'Close panel', html: icon('x'), onclick: () => { el.classList.remove('sheet-up'); if (!matchMedia('(max-width: 1099px)').matches) togglePanel(); } })),
+      h('div.study-title',h('button.study-return',{'aria-label':'Back to chapter study',title:'Chapter study',onclick:showChapterStudy},symbol('chev-l'),h('b',formatRef(ref))),h('button.icon-btn.study-close',{'aria-label':'Close panel',html:icon('x'),onclick:closeStudy})),
       h('div.study-tabs', TABS.map(([id, label, ic]) => h(`button${tab === id ? '.on' : ''}`, { html: `${icon(ic)}<span>${label}</span>`, onclick: () => { tab = id; renderPanel(); } }))));
     panelBody.replaceChildren(loading(''));
     try {
@@ -265,7 +437,15 @@ export default async function reader(ctx) {
       else if (tab === 'compare') content = await compareTab(ref);
       else content = noteTab(ref, g);
       if (token !== panelToken) return;
-      panelBody.replaceChildren(content);
+      if(tab==='xref'&&linksFor(b,c,ref.v).length){
+        panelStudy=studyGuide({b,c,verse:ref.v});
+        panelBody.replaceChildren(panelStudy.el,content);
+      }else panelBody.replaceChildren(content);
+      if(tab==='xref'||tab==='words'||tab==='compare'){
+        const topic=readingAt(ref)?.[1];
+        panelBody.prepend(h('a.pv-teaser',{href:learningHref(ref,settings.translation)},artThumb(passageArt(ref)),
+          h('span',h('small','Verse context'),h('b',topic||'Compare interpretations')),symbol('chev-r')));
+      }
       panelBody.scrollTop = 0;
       stagger(content.querySelectorAll('[data-in]'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }, 28);
     } catch (e) { if (token === panelToken) panelBody.replaceChildren(errorBox(e)); }
@@ -307,7 +487,7 @@ export default async function reader(ctx) {
           lex?.n ? [h('dt', 'Used'), h('dd', `${plural(lex.n, 'time')} in ${plural(lex.verses.length, 'verse')}`)] : null),
         plain ? h('p.wd-def', plain.length > 300 ? `${plain.slice(0, 298)}…` : plain) : null,
         w[5] ? h('p.wd-note', 'This word appears in the traditional (Textus Receptus) text behind the KJV, not in the earliest manuscripts.') : null,
-        w[3] ? h('a.btn.btn-accent.btn-sm', { href: `#/word/${lex?.id || w[3]}`, html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
+        w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(ref),settings.translation,i), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
       animate(detail.firstChild, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
     };
     words.forEach((w, i) => row.append(h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-in': '', onclick: () => show(i) }, h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', w[2] || '·'))));
@@ -340,21 +520,29 @@ export default async function reader(ctx) {
   }
 
   // ---------------------------------------------------------------- menus
-  function closeMenu() { menuEl?.remove(); menuEl = null; document.removeEventListener('pointerdown', outside, true); }
-  function outside(e) { if (menuEl && !menuEl.contains(e.target) && !e.target.closest('.tool-btn')) closeMenu(); }
-  function popMenu(anchor, content) {
-    const wasFor = menuEl?.anchor === anchor;
-    closeMenu();
-    if (wasFor) return;
-    menuEl = h('div.menu', content); menuEl.anchor = anchor;
-    document.body.append(menuEl);
-    const r = anchor.getBoundingClientRect();
-    const mw = menuEl.offsetWidth;
-    menuEl.style.left = `${clamp(r.right - mw, 10, innerWidth - mw - 10) + scrollX}px`;
-    const mh = menuEl.offsetHeight, up = r.bottom + 8 + mh > innerHeight && r.top - mh - 8 > 0;
-    menuEl.style.top = `${(up ? r.top - mh - 8 : r.bottom + 8) + scrollY}px`;
-    requestAnimationFrame(() => menuEl?.classList.add('in'));
-    document.addEventListener('pointerdown', outside, true);
+  const menu = makePopover();
+  const closeMenu = () => menu.close();
+  const popMenu = (anchor, content) => menu.open(anchor, content);
+  function addSelection(){
+    if(player.state.embedded)player.stop();
+    else player.pause();
+    addToPlaylist(selectedParts(b,c,selectedList()));
+  }
+  function readerTools(anchor) {
+    const option = (symbol,name,action) => h('button.menu-item', {onclick:()=>{closeMenu();action();}},
+      h('b',{html:icon(symbol)}),h('span',h('strong',name)));
+    popMenu(anchor,[h('div.menu-title','Reading tools'),
+      option('expand','Verse view',openVerseView),
+      option('list',sel.size?'Add selection to playlist':'Add chapter to playlist',addSelection),
+      option('volume','Choose narrator',()=>player.voices(anchor)),
+      option('columns',settings.parallel?'Compare with '+settings.parallel:'Compare translations',()=>trMenu(anchor,true)),
+      option('lang',interlinear?'Hide original languages':'Hebrew and Greek',()=>setInterlinear(!interlinear)),
+      option('panel','Study this chapter',showChapterStudy),
+      option('people','Verse context',()=>location.hash=learningHref({b,c,v:active||1},settings.translation)),
+      option('map','Open atlas',()=>location.hash=chapterMap(b,c)),
+      option('headphones','Audio library',()=>location.hash='#/listen?tr='+settings.translation+'&book='+BOOKS[b].id+'&chapter='+c),
+      option('eye',settings.readerFocus?'Exit focus mode':'Focus mode',toggleFocus),
+      option('chev-l','Previous chapter',()=>step(-1)), option('chev-r','Next chapter',()=>step(1))]);
   }
   function trMenu(anchor, parallel) {
     const cur = parallel ? settings.parallel : settings.translation;
@@ -366,21 +554,31 @@ export default async function reader(ctx) {
         onclick: () => {
           closeMenu();
           if (parallel) setSetting('parallel', t.id); else { setSetting('translation', t.id); if (settings.parallel === t.id) setSetting('parallel', ''); }
+          if(!parallel){
+            const [base,raw]=location.hash.split('?');
+            const query=new URLSearchParams(raw);
+            query.set('t',t.id);history.replaceState(history.state,'',base+'?'+query);
+          }
           if (parallel && interlinear) setInterlinear(false); else reload();
         },
-      }, h('b', t.id), h('span', h('strong', t.name), h('small', t.note))));
+      }, h('b', t.id), h('span', h('strong', t.name), h('small', t.note), parallel?null:h('span.tr-audio', h('i',{html:icon('volume')}), humanAvailable(t.id)?'Human + AI':'AI narration'))));
     }
     popMenu(anchor, [h('div.menu-title', parallel ? 'Compare with' : 'Translation'), ...items]);
   }
   function typeMenu(anchor) {
-    const size = h('input', { type: 'range', min: '15', max: '28', step: '1', value: String(settings.fontSize), 'aria-label': 'Text size' });
-    size.addEventListener('input', () => { setSetting('fontSize', +size.value); applyType(); });
-    const seg = h('div.seg', [['paragraph', 'Paragraphs'], ['lines', 'Verse per line']].map(([id, label]) => h(`button${settings.layout === id ? '.on' : ''}`, { onclick: (e) => { setSetting('layout', id); $$('button', seg).forEach((x) => x.classList.toggle('on', x === e.currentTarget)); $('.verses', chapterEl)?.setAttribute('data-layout', id); } }, label)));
-    const sw = h(`button.switch${settings.verseNumbers ? '.on' : ''}`, { role: 'switch', 'aria-label': 'Verse numbers', onclick: () => { setSetting('verseNumbers', !settings.verseNumbers); sw.classList.toggle('on', settings.verseNumbers); $('.verses', chapterEl)?.classList.toggle('no-nums', !settings.verseNumbers); } });
-    popMenu(anchor, [h('div.menu-title', 'Text'), h('div.menu-row', h('span', { style: { fontSize: '13px' } }, 'A'), size, h('span', { style: { fontSize: '20px' } }, 'A')), h('div.menu-row', seg), h('div.menu-row', h('span', 'Verse numbers'), h('span.spacer'), sw)]);
+    popMenu(anchor, readingControls(applyType));
   }
-  function applyType() { el.style.setProperty('--read-size', `${settings.fontSize}px`); }
-  function reload() { load({ params: [BOOKS[b].id, String(c)], query: new URLSearchParams() }, false); }
+  function applyType() {
+    applyReading(el);
+    if (settings.readerFocus) hideSheet();
+    updateArt();
+    layout.schedule();
+  }
+  function toggleFocus(){
+    setSetting('readerFocus', !settings.readerFocus);
+    applyType();
+  }
+  function reload() { load({ params: [BOOKS[b].id, String(c)], query:new URLSearchParams(queue?{queue:queue.id,at:queue.at}:{}) },false); }
   async function setInterlinear(on) {
     interlinear = on;
     if (on && settings.parallel) setSetting('parallel', '');
@@ -389,209 +587,153 @@ export default async function reader(ctx) {
     reload();
   }
 
-  // ---------------------------------------------------------------- listen
-  const RATES = [0.85, 1, 1.15, 1.3, 1.5];
-  const audio = new Audio(); audio.preload = 'auto';
-  let mode = null, narr = null, subbing = false, toldSub = '', marks = null, curV = 0, pendingV = 0, autoNext = false, devPaused = false, seeking = false;
-  const ppBtn = h('button.pl-pp', { 'aria-label': 'Pause', onclick: () => togglePause() });
-  const plTitle = h('b'), plSub = h('small');
-  const plSeek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Position' });
-  const plNow = h('span', '0:00'), plEnd = h('span', '0:00');
-  const rateBtn = h('button.pl-btn.pl-rate', { 'aria-label': 'Speed', title: 'Speed', onclick: () => { const i = RATES.indexOf(settings.speechRate || 1); setRate(RATES[(i + 1) % RATES.length]); } });
-  const voiceBtn = h('button.pl-btn.tool-btn', { 'aria-label': 'Choose a voice', title: 'Voice', html: icon('volume'), onclick: (e) => voiceMenu(e.currentTarget) });
-  const player = h('div.player', { role: 'region', 'aria-label': 'Listening' },
-    h('div.pl-row', ppBtn, h('div.pl-info', plTitle, plSub), rateBtn, voiceBtn,
-      h('button.pl-btn', { 'aria-label': 'Stop listening', title: 'Stop', html: icon('x'), onclick: () => stopSpeaking() })),
-    h('div.pl-seek', plNow, plSeek, plEnd));
-  el.append(player);
-
-  const isPaused = () => (mode === 'human' ? audio.paused : devPaused);
-  /** Recordings of the translation on screen that cover this book. */
-  const ownNarrators = () => narratorsFor(settings.translation, b);
-  const standIn = () => { const list = standIns(); return list.find((x) => x.id === settings.narrator) || list[0]; };
-  function listenPlan() {
-    if (settings.listenWith !== 'device' && navigator.onLine !== false) {
-      const own = ownNarrators();
-      const want = settings.translation === 'BSB' ? settings.narrator : settings.narratorBy?.[settings.translation];
-      const n = want === 'bsb' ? null : own.find((x) => x.id === want) || own.find((x) => x.kind === 'human') || own[0];
-      if (n) return { mode: 'human', n, sub: false };
-      return { mode: 'human', n: standIn(), sub: true };          // no recording of this translation (or the reader prefers it): a narrator reads the BSB
+  // Listening is bound to the selected translation and the text on screen.
+  let autoNext=null, currentEdition='', audioNode=null, personal=null;
+  const player=narrationPlayer({
+    root:el, onChange:showPlayback, onCue:highlightAudio,
+    onEnd:advance=>{
+      markRead(b,c);
+      if(queue)return endEntry(null,advance);
+      const next=nextChapter(b,c);
+      if(advance && next){autoNext=next;go(next.b,next.c);}
     }
-    return { mode: 'device' };
+  });
+  function endEntry(clip,advance){
+    if(!queue||queue.clip?.first!==clip?.first||queue.clip?.last!==clip?.last)return;
+    queue.record(true);
+    const next=queue.at+1;
+    if(next>=queue.items.length){
+      queue.complete=true;
+      $('.ps-queue',chapterEl)?.replaceWith(queueBanner(queue));
+      cinema?.change();
+      if(!cinema)toast(queue.title+' finished','check');
+    }else if(advance)queue.move(next,!!cinema,true);
   }
-  function paintPlayer() {
-    if (!speaking) return;
-    ppBtn.innerHTML = icon(isPaused() ? 'play' : 'pause'); ppBtn.setAttribute('aria-label', isPaused() ? 'Play' : 'Pause');
-    plTitle.textContent = title();
-    const voice = mode === 'device' ? pickVoice(settings.voice) : null;
-    plSub.textContent = mode === 'human' ? (subbing ? `${narr.name} reads the BSB` : narr.kind === 'human' ? `Read by ${narr.name}` : narr.name) : `${voice ? voiceLabel(voice) : 'Device voice'}${curV ? ` · verse ${curV} of ${verses.length}` : ''}`;
-    rateBtn.textContent = `${settings.speechRate || 1}×`;
-    player.classList.toggle('no-seek', mode !== 'human');
+  function queuedNarrator(tr){
+    // External players own their timeline. Use a timed local edition for
+    // sequential clips, honouring the listener’s choice between local readers.
+    const selected=settings.narratorBy?.[tr]||(tr==='BSB'?settings.narrator:null);
+    const timed=bibleTracks(tr,b,c).filter(t=>t.meta||t.onDevice);
+    return timed.find(t=>t.id===selected)?.id||timed[0]?.id;
   }
-  function markVerse(v) {
-    if (v === curV) return;
-    curV = v;
-    $$('.v.speaking', chapterEl).forEach((n) => n.classList.remove('speaking'));
-    const node = $(`[data-v="${v}"]`, chapterEl);
-    node?.classList.add('speaking');
-    node?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
-    if (mode === 'device') paintPlayer();
+  function configureAudio(autoplay){
+    const tr=settings.translation;
+    currentEdition=tr;
+    const name=BOOKS[b].id+'-'+c;
+    player.configure({
+      id:'bible/'+tr+'/'+name, title:title(), edition:tr,
+      href:refHref(chRef(b,c))+'?t='+encodeURIComponent(tr),
+      key:editionKey(verses),lines:verses,
+      verseView:openVerseView,queue,selectionEnded:endEntry,
+      tracks:[personal,...bibleTracks(tr,b,c)].filter(Boolean),links:officialAudio(tr,b,c),
+      importAudio:()=>{
+        cinema?.close(false);
+        player.pause();
+        const book=b,chapter=c;
+        personalDialog({tr,b,c,onChange:async()=>{
+          const voice=await ownTrack(tr,book,chapter);
+          if(b===book&&c===chapter&&tr===settings.translation&&el.isConnected){
+            personal=voice;configureAudio(false);
+          }
+        }});
+      },
+      preferred:queue?queuedNarrator(tr):settings.narratorBy?.[tr] || (tr==='BSB'?settings.narrator:null),
+      select:voice=>{
+        if(voice.kind==='device')return;
+        setSetting('narratorBy',{...settings.narratorBy,[tr]:voice.id});
+        if(tr==='BSB')setSetting('narrator',voice.id);
+      },
+    },autoplay);
   }
-  function setRate(r) {
-    setSetting('speechRate', r); audio.playbackRate = r; paintPlayer();
-    if (mode === 'device' && speaking && !devPaused) speakFrom(curV || 1);
+  function verseData(){
+    return {b,c,edition:currentEdition,verses,ref:queue?.label||title(),queue,first:queue?.clip?.first??(sel.size?selectedList()[0]-1:0)};
   }
-  function stopSpeaking() {
-    if (!speaking) return;
-    speaking = false; speakToken++; mode = null; curV = 0; marks = null; devPaused = false;
-    audio.pause(); audio.removeAttribute('src');
-    window.speechSynthesis?.cancel();
-    $$('.v.speaking', chapterEl).forEach((n) => n.classList.remove('speaking'));
-    el.classList.remove('listening');
-    if (menuEl?.anchor === voiceBtn) closeMenu();
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
-    updateBar();
-  }
-  function speak(fromV) {
-    const plan = listenPlan();
-    if (plan.mode === 'device' && !window.speechSynthesis) { toast(navigator.onLine === false ? 'Listening needs a connection on this device' : 'This device has no voice to read with', 'alert'); return; }
-    if (speaking) { speakToken++; audio.pause(); window.speechSynthesis?.cancel(); }
-    speaking = true; mode = plan.mode; narr = plan.n || null; subbing = !!plan.sub; curV = 0; marks = null; devPaused = false;
-    if (subbing && toldSub !== settings.translation) {
-      toldSub = settings.translation;
-      toast(`No free ${settings.translation} recording can play here, so ${narr.name} reads the BSB. More choices: the speaker button.`, 'volume');
-    }
-    el.classList.add('listening');
-    const v = fromV ?? (selectedList()[0] || 1);
-    if (mode === 'human') {
-      pendingV = v > 1 ? v : 0;
-      plSeek.value = '0'; plNow.textContent = '0:00'; plEnd.textContent = '–:––';
-      audio.src = audioUrl(narr, b, c); audio.playbackRate = settings.speechRate || 1;
-      audio.play().catch((e) => { if (e?.name === 'NotAllowedError') paintPlayer(); });
-      if ('mediaSession' in navigator) {
-        try { navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: narr.name, album: `Emmaus · ${translation(subbing ? 'BSB' : settings.translation).name}` }); } catch {}
+  function openVerseView(){
+    if(cinema||!verses?.length)return;
+    hideSheet();closeMenu();player.closeMenu();panelStudy?.stop();
+    const focus=document.activeElement;
+    cinema=verseView({player,
+      onClose:(restore,current)=>{
+        cinema=null;
+        if(restore&&mounted){
+          if(focus?.isConnected)focus.focus({preventScroll:true});
+          const node=current>=0?$('.v[data-v="'+(current+1)+'"]',chapterEl):null;
+          if(node)centerVerse(node,'instant',true);
+        }
+      },
+      onType:applyType,
+      onStep:direction=>{
+        if(queue)return queue.move(queue.at+direction);
+        const next=direction<0?prevChapter(b,c):nextChapter(b,c);
+        if(next&&player.state.active&&!player.state.paused)autoNext=next;
+        step(direction);
+      },
+      onStudy:v=>{
+        sel=new Set([v]);active=v;activeWord=null;
+        paintSelection();renderSelBar();openPanel();renderPanel();
+        const target=$('.v[data-v="'+v+'"]',chapterEl);
+        requestAnimationFrame(()=>centerVerse(target,'instant'));
       }
-    } else speakFrom(v);
-    updateBar(); paintPlayer();
+    });
+    cinema.chapter(verseData());
+    if(!player.state.active)listen();
   }
-  function speakFrom(start) {
-    const synth = window.speechSynthesis;
-    const token = ++speakToken;
-    const voice = pickVoice(settings.voice);
-    let v = start;
-    const next = () => {
-      if (token !== speakToken) return;
-      if (v > verses.length) return finished();
-      const text = verses[v - 1];
-      const at = v++;
-      if (!text) return next();
-      markVerse(at);
-      const u = new SpeechSynthesisUtterance(text.replace(/[“”"‘’]/g, '').replace(/—/g, ', '));
-      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
-      u.rate = (settings.speechRate || 1) * 0.96;
-      u.onend = next; u.onerror = (e) => { if (token === speakToken && e.error !== 'interrupted' && e.error !== 'canceled') stopSpeaking(); };
-      synth.speak(u);
-    };
-    synth.cancel(); devPaused = false; next();
+  function listen(){
+    if(speaking||queue)player.toggle();
+    else if(sel.size)player.start(selectedList()[0]-1,{fresh:true});
+    else player.start();
   }
-  function finished() {
-    markRead(b, c);
-    const n = nextChapter(b, c);
-    if (!n) return stopSpeaking();
-    autoNext = true; go(n.b, n.c);
+  function showPlayback(play){
+    speaking=play.active;
+    cinema?.change();
+    if(play.active&&!play.paused)panelStudy?.stop();
+    const action=play.active?(play.embedded?'Close audio':play.paused?'Play':'Pause'):'Listen';
+    listenBtn.classList.toggle('on',speaking);
+    listenBtn.title=action+' · '+settings.translation;
+    listenBtn.setAttribute('aria-label',action);
+    listenBtn.innerHTML=icon(play.embedded?'x':play.active&&!play.paused?'pause':'headphones')+'<span>'+action+'</span>';
   }
-  function togglePause() {
-    if (!speaking) return;
-    if (mode === 'human') { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); }
-    else { const synth = window.speechSynthesis; if (devPaused) { devPaused = false; speakFrom(curV || 1); } else { devPaused = true; speakToken++; synth.cancel(); } }
-    paintPlayer();
+  function highlightAudio(i,follow,force){
+    cinema?.cue(i,follow,force);
+    audioNode?.classList.remove('speaking');
+    audioNode=i<0?null:$('.v[data-v="'+(i+1)+'"]',chapterEl);
+    if(!audioNode)return;
+    audioNode.classList.add('speaking');
+    if(!follow||cinema)return;
+    centerVerse(audioNode,reduced()?'instant':'smooth',!force);
   }
-  function seekVerse(d) { if (!speaking) return; const v = clamp((curV || 1) + d, 1, verses.length); if (mode === 'human' && marks) audio.currentTime = marks[v - 1]; else if (mode === 'device') speakFrom(v); }
-
-  audio.addEventListener('loadedmetadata', () => {
-    if (mode !== 'human') return;
-    marks = verseMarks(verses, audio.duration); plEnd.textContent = fmtTime(audio.duration);
-    if (pendingV) { audio.currentTime = marks[pendingV - 1] || 0; pendingV = 0; }
-  });
-  audio.addEventListener('timeupdate', () => {
-    if (mode !== 'human' || !marks) return;
-    if (!seeking) { plSeek.value = String(Math.round((audio.currentTime / audio.duration) * 1000) || 0); plNow.textContent = fmtTime(audio.currentTime); }
-    markVerse(verseAt(marks, audio.currentTime));
-  });
-  for (const ev of ['play', 'pause', 'playing']) audio.addEventListener(ev, () => { paintPlayer(); if ('mediaSession' in navigator && speaking) navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; });
-  audio.addEventListener('ended', () => { if (mode === 'human') finished(); });
-  audio.addEventListener('error', () => {
-    if (mode !== 'human' || !speaking || !audio.getAttribute('src')) return;
-    if (!window.speechSynthesis) { toast('The recording could not be reached', 'alert'); return stopSpeaking(); }
-    toast(narr?.kind === 'local' ? 'This chapter has not been generated yet — the device voice reads it for now' : 'The recording could not be reached — using this device’s voice', 'alert');
-    mode = 'device'; speakFrom(curV || 1); paintPlayer();
-  });
-  plSeek.addEventListener('input', () => { seeking = true; if (audio.duration) plNow.textContent = fmtTime((plSeek.value / 1000) * audio.duration); });
-  plSeek.addEventListener('change', () => { if (audio.duration) audio.currentTime = (plSeek.value / 1000) * audio.duration; seeking = false; });
-  if ('mediaSession' in navigator) {
-    const act = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch {} };
-    act('play', () => speaking && isPaused() && togglePause()); act('pause', () => speaking && !isPaused() && togglePause());
-    act('previoustrack', () => seekVerse(-1)); act('nexttrack', () => seekVerse(1));
-    act('seekbackward', () => { if (mode === 'human') audio.currentTime = Math.max(0, audio.currentTime - 15); });
-    act('seekforward', () => { if (mode === 'human') audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
-  }
-  window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (speaking && mode === 'device') paintPlayer(); });
-
-  function voiceMenu(anchor) {
-    const tr = settings.translation;
-    registerLocalAudio(tr);
-    const again = () => { closeMenu(); if (speaking) speak(curV || 1); };
-    const choose = (n) => {
-      setSetting('listenWith', 'human');
-      if (n.tr === 'BSB') { setSetting('narrator', n.id); if (tr !== 'BSB') setSetting('narratorBy', { ...settings.narratorBy, [tr]: 'bsb' }); }
-      else setSetting('narratorBy', { ...settings.narratorBy, [tr]: n.id });
-      again();
-    };
-    const row = (n, on, name, note) => h(`button.menu-item${on ? '.on' : ''}`, { onclick: () => choose(n) }, h('b', { html: icon('volume') }), h('span', h('strong', name), h('small', note)));
-    const items = [];
-    const own = ownNarrators();
-    const people = own.filter((n) => n.kind === 'human'), others = own.filter((n) => n.kind !== 'human');
-    const playing = (n, sub) => mode === 'human' && narr?.id === n.id && subbing === sub;
-    if (people.length) {
-      items.push(h('div.menu-title', tr === 'BSB' ? 'Human narration' : `Human narration · ${tr}`));
-      for (const n of people) items.push(row(n, playing(n, false), n.name, n.note));
-    }
-    if (others.length) {
-      items.push(h('div.menu-title', `Recording · ${tr}`));
-      for (const n of others) items.push(row(n, playing(n, false), n.name, n.note));
-    }
-    if (tr !== 'BSB') {
-      // a narrator reading the BSB while you follow in your own translation
-      items.push(h('div.menu-title', people.length ? 'Or a narrator reading the BSB' : 'Human narration · reads the BSB'));
-      if (!own.length) items.push(h('p.menu-note', `There is no free recording of the ${tr} that can play here, so a narrator reads the Berean Standard Bible while you follow along. The wording will differ a little.`));
-      for (const n of standIns().slice(0, people.length ? 1 : 3)) items.push(row(n, playing(n, true), n.name, 'Recorded reading of the BSB · public domain'));
-    }
-    const links = officialAudio(tr, b, c);
-    if (links.length) {
-      items.push(h('div.menu-title', `Hear the ${tr} itself`));
-      for (const l of links) items.push(h('a.menu-item', { href: l.href, target: '_blank', rel: 'noopener', onclick: () => { closeMenu(); if (speaking && !isPaused()) togglePause(); } },
-        h('b', { html: icon('external') }), h('span', h('strong', `${l.site}${l.by ? ` · ${l.by}` : ''}`), h('small', l.note || `Free on the publisher’s player · opens ${title()}`))));
-    }
-    const voices = deviceVoices().slice(0, 4);
-    if (voices.length) {
-      const cur = pickVoice(settings.voice);
-      items.push(h('div.menu-title', `This device · reads the ${tr}`));
-      for (const v of voices) items.push(h(`button.menu-item${mode === 'device' && cur?.voiceURI === v.voiceURI ? '.on' : ''}`, { onclick: () => { setSetting('listenWith', 'device'); setSetting('voice', v.voiceURI); again(); } },
-        h('b', v.lang.replace('_', '-').slice(0, 5)), h('span', h('strong', voiceLabel(v)), h('small', v.localService ? 'Works offline' : 'Needs a connection'))));
-    }
-    popMenu(anchor, items);
-  }
-  let resumeAt = 0;
 
   // ---------------------------------------------------------------- touch swipe between chapters
   let sx = 0, sy = 0, st = 0;
   main.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
   main.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 90 && Math.abs(dy) < 50 && Date.now() - st < 600 && !e.target.closest('.il-row')) step(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 90 && Math.abs(dy) < 50 && Date.now() - st < 600 && !e.target.closest('input,button,.il-row,svg,.map-frame,[data-no-swipe]')) step(dx < 0 ? 1 : -1);
   }, { passive: true });
 
+  let guideFrame=0, pointed=null;
+  function guide(){
+    guideFrame=0;
+    if(!settings.readGuide || speaking || !chapterEl.isConnected)return;
+    const body=$('.verses',chapterEl);
+    if(!body)return;
+    const r=body.getBoundingClientRect();
+    const node=document.elementFromPoint(r.left+Math.min(130,r.width*.43),innerHeight*.43)?.closest('.v');
+    if(!node || !body.contains(node) || node===pointed)return;
+    pointed?.classList.remove('guided');
+    pointed=node;pointed.classList.add('guided');
+  }
+  const scrollGuide=()=>{if(settings.readGuide&&!guideFrame)guideFrame=requestAnimationFrame(guide)};
+  addEventListener('scroll',scrollGuide,{passive:true});
+  chapterEl.addEventListener('pointermove',e=>{
+    if(!settings.readGuide || speaking || e.pointerType==='touch')return;
+    const node=e.target.closest('.v');
+    if(node&&node!==pointed){pointed?.classList.remove('guided');pointed=node;node.classList.add('guided');}
+  });
   const unsub = [
+    ()=>{removeEventListener('scroll',scrollGuide);cancelAnimationFrame(guideFrame);},
+    subscribe('read',paintProgress),
+    subscribe('settings',key=>{if(key==='readGuide')scrollGuide();}),
     subscribe('marks', () => { paintSelection(); renderSelBar(); }),
   ];
 
@@ -599,15 +741,21 @@ export default async function reader(ctx) {
 
   return {
     el,
+    mounted(){mounted=true;art?.mount();layout.schedule();afterMount?.();afterMount=null},
     get title() { return title(); },
     update: (cx) => load(cx, false),
     key(e) {
-      if (e.key === 'ArrowRight') step(1);
+      if (menu.isOpen || player.menuOpen || cinema || e.defaultPrevented) return;
+      if(e.key==='Escape'&&el.classList.contains('sheet-up')){hideSheet();return}
+      if(e.key===' ' && !e.target.closest?.('button,a,[role="button"]')){e.preventDefault();listen();return;}
+      if(speaking && (e.key==='['||e.key===']')){e.preventDefault();player.skip(e.key==='['?-1:1);return;}
+      if (e.key.toLowerCase() === 'f') toggleFocus();
+      else if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key.toLowerCase() === 'i') setInterlinear(!interlinear);
       else if (e.key.toLowerCase() === 's') togglePanel();
       else if (e.key === 'Escape' && sel.size) { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); }
     },
-    destroy() { stopSpeaking(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
+    destroy() { mounted=false;cinema?.close(false);loadToken++;panelToken++;art?.destroy();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
   };
 }

@@ -1,0 +1,8 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [6,9,"fire","What survives the fire","What is described as more precious than gold tested by fire?","The genuineness of faith","The length of a journey","An inheritance of land","Read the words about joy and grief together. The image of refining gives the writer a way to speak about value while the pain is still real."],
+  [4,6,"temple","Stones that live","What do the living stones become together?","A spiritual house","A road to the capital","A wall dividing two peoples","Start with a single stone rejected by people and chosen by God. A moment later the description has spread to the people coming to him."],
+  [15,17,"gate","When someone asks why","What qualities should shape a believer’s answer about hope?","Gentleness and respect","Speed and eloquence","Certainty and public acclaim","Imagine the exchange from the questioner’s side. The letter cares about both the reason for hope and the manner of the reply."],
+  [8,11,"feast","The sound of hospitality","What does the letter ask hosts to leave out of their welcome?","Grumbling","Conversation","Shared food","You can open a door while complaining about the guest. Listen to the tone of the welcome before moving on to the gifts people can offer each other."],
+  [1,4,"shepherd","In front of the flock","How should elders guide the people entrusted to them?","By setting an example","By asserting personal ownership","By pursuing financial rewards","Follow the chain of care from the flock to the elders to the chief Shepherd. The picture places even the people who lead under someone else’s care."],
+];

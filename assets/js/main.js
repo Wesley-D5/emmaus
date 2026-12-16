@@ -1,37 +1,50 @@
+import { trackToolbars } from './lib/toolbar.js';
 // Emmaus — application shell and router.
 import CONFIG from '../../config.js';
+import {startProgress} from './lib/progress.js';
 import { h, $, $$ } from './lib/dom.js';
 import { icon, LOGO } from './lib/icons.js';
 import { settings, setSetting, subscribe } from './lib/store.js';
 import { reveal, viewTransition, applyMotionPreference, reduced } from './lib/motion.js';
-import { initPopovers, openPalette, hydrateWords, modalOpen, errorBox } from './lib/ui.js';
+import { initPopovers, openPalette, hydrateWords, modalOpen, errorBox, toast } from './lib/ui.js';
 
 const view = $('#view');
 const app = $('#app');
 
 // ---------------------------------------------------------------- routes
 const ROUTES = [
+  { re:/^\/guides\/?$/,nav:'library',load:()=>import('./views/guides.js') },
+  { re:/^\/gallery(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/,nav:'library',load:()=>import('./views/gallery.js') },
+  { re: /^\/words(?:\/(alphabet|saved|review))?\/?$/, nav:'read', load:()=>import('./views/words.js') },
+  { re: /^\/listen\/sets(?:\/([a-z0-9-]+))?\/?$/, nav:'listen', load:()=>import('./views/playlists.js') },
+  { re: /^\/together(?:\/([a-z0-9-]+))?\/?$/, nav:'listen', load:()=>import('./views/together.js') },
   { re: /^\/?$/, nav: 'home', load: () => import('./views/home.js') },
   { re: /^\/read(?:\/([a-z0-9]+))?(?:\/(\d+))?(?:\/(\d+)(?:-(\d+))?)?\/?$/, nav: 'read', load: () => import('./views/reader.js') },
+  { re: /^\/listen\/?$/, nav:'listen', load:()=>import('./views/listen.js') },
+  { re: /^\/downloads\/?$/, nav:'listen', load:()=>import('./views/downloads.js') },
   { re: /^\/search\/?$/, nav: 'read', load: () => import('./views/search.js') },
-  { re: /^\/word\/([HG]\d+[A-Za-z]?)\/?$/, nav: 'read', load: () => import('./views/word.js') },
+  { re: /^\/context\/([a-z0-9]+)\/(\d+)\/(\d+)\/?$/,nav:'read',load:()=>import('./views/context.js') },
+  { re: /^\/word\/([HG]\d{1,5}[A-Za-z]?)\/?$/i, nav: 'read', load: () => import('./views/word.js') },
   { re: /^\/library(?:\/([a-z0-9]+))?\/?$/, nav: 'library', load: () => import('./views/library.js') },
   { re: /^\/learn\/?$/, nav: 'learn', load: () => import('./views/learn.js') },
   { re: /^\/learn\/([a-z0-9-]+)\/?$/, nav: 'learn', load: () => import('./views/course.js') },
   { re: /^\/learn\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/, nav: 'learn', load: () => import('./views/lesson.js') },
-  { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'explore', load: () => import('./views/explore.js') },
+  { re: /^\/atlas(?:\/([a-z0-9-]+))?\/?$/, nav: 'atlas', load: () => import('./views/atlas.js') },
+  { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'atlas', load: () => import('./views/explore.js') },
   { re: /^\/plans(?:\/([a-z0-9-]+))?\/?$/, nav: 'home', load: () => import('./views/plans.js') },
   { re: /^\/notes(?:\/(n[a-z0-9]+))?\/?$/, nav: 'notes', load: () => import('./views/notes.js') },
+  { re: /^\/practice(?:\/([a-z0-9-]+))?\/?$/, nav:'cards', load:()=>import('./views/practice.js') },
   { re: /^\/cards\/?$/, nav: 'cards', load: () => import('./views/cards.js') },
   { re: /^\/(settings|about)\/?$/, nav: '', load: () => import('./views/settings.js') },
 ];
 const NAV = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
+  { key: 'listen', label: 'Listen', href: '#/listen', icon: 'headphones' },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
-  { key: 'cards', label: 'Cards', href: '#/cards', icon: 'seed' },
+  { key: 'atlas', label: 'Atlas', href: '#/atlas', icon: 'map' },
+  { key: 'cards', label: 'Practice', href: '#/practice', icon: 'target' },
   { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
-  { key: 'explore', label: 'Explore', href: '#/explore', icon: 'compass' },
   { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
 ];
 
@@ -41,12 +54,16 @@ const DOCK = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
+  { key: 'atlas', label: 'Atlas', href: '#/atlas', icon: 'map' },
 ];
 const SHEET_ITEMS = [
+  { key: 'listen', label: 'Listen', href: '#/listen', icon: 'headphones' },
+  { key: 'together', label: 'Read together', href: '#/together', icon: 'people' },
   { key: 'plans', label: 'Plans', href: '#/plans', icon: 'path' },
-  { key: 'cards', label: 'Cards', href: '#/cards', icon: 'seed' },
+  { key: 'cards', label: 'Practice', href: '#/practice', icon: 'target' },
   { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
-  { key: 'explore', label: 'Explore', href: '#/explore', icon: 'compass' },
+  { key: 'words', label:'Word study', href:'#/words', icon:'lang' },
+  { key: 'explore', label: 'Connections', href: '#/explore', icon: 'compass' },
   { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
   { key: 'search', label: 'Search', href: '#/search', icon: 'search' },
   { key: 'settings', label: 'Settings', href: '#/settings', icon: 'settings' },
@@ -126,7 +143,7 @@ function setActiveNav(key) {
 // Which dock slot owns the current screen: a named place, or “more” for everything else.
 function dockKeyOf(key) {
   if (key === 'home') return /^\/plans\b/.test(parseHash().path) ? 'more' : 'home';
-  return key === 'read' || key === 'learn' ? key : 'more';
+  return key === 'read' || key === 'learn' || key === 'atlas' ? key : 'more';
 }
 function paintDock(key) {
   const dk = dockKeyOf(key);
@@ -199,8 +216,13 @@ function trackEntry() {
 }
 /** Where "up" leads from a page, for when there is nothing behind it to go back to. */
 function parentOf(path) {
+  if(path.startsWith('/listen/sets/'))return '#/listen/sets';
+  if(path==='/listen/sets')return '#/listen';
+  if(/^\/together\//.test(path))return '#/together';
+  if(path==='/together')return '#/listen';
+  if(path.startsWith('/gallery')||path.startsWith('/guides'))return '#/library';
   if (/^\/learn\/[^/]+\/[^/]+/.test(path)) return `#${path.replace(/\/[^/]+\/?$/, '')}`;
-  for (const [re, to] of [[/^\/learn\/./, '#/learn'], [/^\/library\/./, '#/library'], [/^\/notes\/./, '#/notes'], [/^\/plans\/./, '#/plans'], [/^\/(word|search)\b/, '#/read']]) if (re.test(path)) return to;
+  for (const [re, to] of [[/^\/(practice\/.|cards)/, '#/practice'], [/^\/learn\/./, '#/learn'], [/^\/library\/./, '#/library'], [/^\/notes\/./, '#/notes'], [/^\/plans\/./, '#/plans'], [/^\/(word\/|words\/)/, '#/words'], [/^\/(words|search|context)\b/, '#/read']]) if (re.test(path)) return to;
   return '#/';
 }
 function goBack() {
@@ -210,17 +232,10 @@ function goBack() {
 }
 function paintBack() {
   const btn = $('.back-btn');
-  if (btn) btn.hidden = depth <= 0 && /^\/(read|learn|library|explore|notes)?\/?$/.test(parseHash().path);   // a tab's own front page, with nothing behind it
+  if (btn) btn.hidden = depth <= 0 && /^\/(read|listen|learn|library|atlas|explore|notes|practice)?\/?$/.test(parseHash().path);   // a tab's own front page, with nothing behind it
 }
 
-// hide the top bar while reading down the page, bring it back on the way up
-let lastY = 0;
-addEventListener('scroll', () => {
-  const y = scrollY;
-  if (Math.abs(y - lastY) < 8) return;
-  document.body.classList.toggle('nav-hidden', y > lastY && y > 260 && !modalOpen());
-  lastY = y;
-}, { passive: true });
+const restoreTools = trackToolbars(settings, modalOpen);
 
 // ---------------------------------------------------------------- router
 let current = null;   // { route, mod, instance }
@@ -244,7 +259,7 @@ async function navigate() {
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
   const bar = $('.route-bar'); bar?.classList.add('on');
-  document.body.classList.remove('nav-hidden');
+  restoreTools();
   let loaded = false;
   try {
     const mod = await route.load();
@@ -289,6 +304,7 @@ const titleOf = (inst) => (inst?.title ? `${inst.title} · ${CONFIG.name}` : `${
 
 // ---------------------------------------------------------------- keyboard
 addEventListener('keydown', (e) => {
+  if(document.querySelector('dialog[open]'))return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
   if (sheetOpen() && e.key === 'Escape') { closeSheet(); return; }
@@ -301,6 +317,7 @@ addEventListener('keydown', (e) => {
 buildShell();
 applyMotionPreference();
 initPopovers();
+subscribe('storage-failed',()=>toast('Changes could not be saved. Save a backup in Settings before closing.','alert'));
 subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 'accent') applyAccent(); if (key === 'reduceMotion') applyMotionPreference(); });
 addEventListener('hashchange', navigate);
 addEventListener('resize', () => setActiveNav(current?.route?.nav || ''));
@@ -313,7 +330,14 @@ if (STANDALONE && !location.hash.replace(/^#\/?$/, '')) {
     if (last?.hash && last.hash.length > 2 && Date.now() - last.t < 30 * 60e3) history.replaceState(history.state, '', last.hash);
   } catch { /* ignore */ }
 }
+subscribe('progress-updated',()=>{
+  const {path}=parseHash();
+  if(current&&/^(?:\/|\/(?:learn|listen|plans|practice|library|notes)\/?)$/.test(path)&&
+      window.scrollY<35&&!document.querySelector('dialog[open],.listening,.modal,.sheet.open')&&
+      !document.activeElement?.matches('input,textarea,[contenteditable]'))void navigate();
+});
 navigate();
+startProgress();
 // keep what is saved here from being cleared when the device runs low on space
 if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */ } }
 
@@ -321,7 +345,7 @@ if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */
 // When a new version takes over while this page still runs the old one, files from the two must never be mixed.
 // So start again on the new version: at once if the reader is not in the middle of anything, otherwise at the next
 // change of screen or when the app goes to the background. Nothing is lost: notes save as they are typed.
-function midTask() { return !!$('.reader.listening, .modal') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); }
+function midTask() { return !!$('.listening, .modal') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); }
 function freshen() { if (stale) return; stale = true; if (!midTask() && once('emmaus:fresh')) location.reload(); }
 /** True at most once a minute per key, so an automatic reload can never turn into a loop. */
 function once(key) {
@@ -332,7 +356,8 @@ document.addEventListener('visibilitychange', () => { if (stale && document.hidd
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   const updating = !!navigator.serviceWorker.controller;           // false on a first visit, where there is nothing old to mix
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // In a private hosted library, offline storage is a user's explicit choice.
+  if(!CONFIG.online||updating)addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) freshen(); });
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type !== 'emmaus-update') return;

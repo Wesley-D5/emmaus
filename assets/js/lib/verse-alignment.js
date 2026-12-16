@@ -1,0 +1,226 @@
+import {plain} from './spelling.js';
+
+// An English phrase may carry several Hebrew or Greek words. Only link distinct
+// occurrences when both the ordered match and the expected count agree.
+// Numbers always refer to the token's position among uses of that lemma.
+const highlights={
+  'G3598 Mark 10:52':[
+    [/way(?![\s\S]*\bway\b)/giu,[[0]],['ASV','ESV','KJV']]
+  ],
+  'G2945 Mark 3:34':[
+    [/around(?= him)/giu,[[0]],['NHEB']]
+  ],
+  'G1247 Mark 10:45':[
+    [/served|serve|ministered|minister/giu,[[0],[1]]]
+  ],
+  'G3624G Mark 11:17':[
+    [/house|temple/giu,[[0],[1]],['NLT']]
+  ],
+  // Two tokens make one place name. Each half has its own observation.
+  'H5875 Judges 15:19':[
+    [/en|hak{1,2}ore/giu,[[0],[1]]],
+    [/spring|the one who cried out|fountain|him who is calling/giu,[[0],[1]],['NLT','YLT']]
+  ],
+  'H8462 Judges 20:18':[
+    [/first|commencement/giu,[[0],[1]]]
+  ],
+  'H2474 Judges 5:28':[
+    [/window(?= Sisera)/giu,[[0]],['NLT']]
+  ],
+  'H4672 Job 28:12':[
+    [/find(?= wisdom)/giu,[[0]],['NLT']]
+  ],
+  'H6501 Job 39:5':[
+    [/wild (?:ass|donkey)(?= (?:go )?free)/giu,[[0]]]
+  ],
+  'H4941H Isaiah 1:17':[
+    [/justice(?=, correct)/giu,[[0]],['ESV']]
+  ],
+  'H1319 Isaiah 40:9':[
+    [/messenger of good news/giu,[[0,1]],['NLT']]
+  ],
+  'H0216 Isaiah 49:6':[
+    [/light(?= (?:for|to|of) (?:the )?(?:gentiles|nations))/giu,[[0]]]
+  ],
+  'G1510 John 1:1':[
+    [/existed|was/giu,[[0],[1],[2]],['NLT']]
+  ],
+  'G3056 Acts 19:38':[
+    [/a case/giu,[[0]],['NLT']]
+  ],
+  'G1242 Hebrews 9:16':[
+    [/covenant(?= is)/giu,[[0]],['YLT']]
+  ],
+  'G5544 Romans 2:4':[
+    [/kind(?=, tolerant)/giu,[[0]],['NLT']],
+    [/(?:kindness|goodness)(?=[\s\S]*\b(?:kindness|goodness)\b)/giu,[[0]]]
+  ],
+  'G5543 Romans 2:4':[
+    [/(?:kindness|goodness)(?![\s\S]*\b(?:kindness|goodness)\b)/giu,[[0]]]
+  ],
+  'G4491 Romans 11:18':[
+    [/the root/giu,[[0,1]],['NLT']]
+  ],
+  'H5158A Job 6:15':[
+    [/seasonal brook/giu,[[0,1]],['NLT']],
+    [/torrent-bed|seasonal streams|torrential streams|intermittent streams|streams|freshets|wadis?|brooks?/giu,[[0],[1]]]
+  ],
+  'H2603A Job 19:21':[
+    [/(?:have )?(?:mercy|pity)/giu,[[0],[1]]]
+  ],
+  'H6213H Job 31:15':[
+    [/created both me and my servants/giu,[[0,1]],['NLT']],
+    [/made|make/giu,[[0],[1]]]
+  ],
+  'H8085G Job 37:2':[
+    [/listen|hear/giu,[[0],[1]]],
+    [/listen closely|listen carefully|keep listening|just listen|hear attentively|hearken diligently/giu,[[0,1]]]
+  ],
+  'H1543 Judges 1:15':[
+    [/springs|Gulloth/giu,[[0],[1],[2]]],
+    [/upper and lower springs|springs/giu,[[0],[1,2]],['BSB','NIV','CSB','NLT']]
+  ],
+  'H1755 Judges 2:10':[
+    [/generation/giu,[[0],[1]]]
+  ],
+  'H2472 Judges 7:13':[
+    [/dream/giu,[[0],[1]]],
+    [/this dream, and in my dream|dream/giu,[[0],[1]],['NLT']]
+  ],
+  'H4910 Judges 8:23':[
+    [/rule/giu,[[0],[1],[2]]],
+    [/rule|nor will my son/giu,[[0],[1],[2]],['BSB','NLT']]
+  ],
+  'H0539 Isaiah 7:9':[
+    [/stand firm in (?:your )?faith|(?:your )?faith is firm|stand firm|firm in faith|stand|firm|give credence|stedfast|believe|established|last/giu,[[0],[1]]]
+  ],
+  'H7307G Isaiah 11:2':[
+    [/spirit/giu,[[0],[1],[2],[3]]]
+  ],
+  'H5337 Isaiah 36:18':[
+    [/deliver(?:ed)?|rescue[ds]?|saved?/giu,[[0],[1]]]
+  ],
+  'H5162G Isaiah 40:1':[
+    [/comfort/giu,[[0],[1]]]
+  ],
+  'H5162G Isaiah 66:13':[
+    [/comforteth|comforts|comforted|comfort|consoled/giu,[[0],[1],[2]]],
+    [/comfort you there in Jerusalem|comforts/giu,[[1,2],[0]],['NLT']]
+  ],
+  'H7462B Isaiah 40:11':[
+    [/shepherd|tend|feedeth/giu,[[0],[1]],['NASB','YLT']],
+    [/tends?|feed|protects|shepherd/giu,[[1],[0]]]
+  ],
+  'H3701G Isaiah 55:1':[
+    [/money|silver|all free/giu,[[0],[1]]]
+  ],
+  'G4102G Romans 1:17':[
+    [/faith from (?:start to finish|first to last)|from start to finish by faith|faith/giu,[[0,1],[2]],['BSB','NLT','NIV']],
+  ],
+  'G2919 Romans 2:1':[
+    [/condemn|say they are wicked and should be punished|judge/giu,[[0],[1],[2]],['NLT']],
+    [/judgment|judging|judges|judgest|judge/giu,[[0],[1],[2]]]
+  ],
+  'G0936 Romans 5:17':[
+    [/reigned|reign|exercised? dominion/giu,[[0],[1]]],
+    [/rule|live in triumph/giu,[[0],[1]],['NLT']]
+  ],
+  'G0189 Romans 10:17':[
+    [/hearing|heard/giu,[[0],[1]],['NIV']],
+    [/heard|report/giu,[[0],[1]],['NRSV','CSB','YLT']]
+  ],
+  'G1249 Romans 13:4':[
+    [/servants?|ministers?|ministrant/giu,[[0],[1]]]
+  ],
+  'G2919 Romans 14:13':[
+    [/judging|judgment|judge|condemning|make up your mind|determine|resolve|decide/giu,[[0],[1]]]
+  ],
+  'G4355 Romans 15:7':[
+    [/accepted|accept|welcomed|welcome|received|receive/giu,[[0],[1]]]
+  ]
+};
+export function alignedTerms(id,ref,tr,verse,n){
+  if(n<1)return null;
+  for(const [pattern,groups,translations] of highlights[id+' '+ref]||[]){
+    if(translations&&!translations.includes(tr))continue;
+    if(groups.flat().length!==n)continue;
+    const bounds=new RegExp('(?<![\\p{L}\\p{N}])(?:'+pattern.source+')(?![\\p{L}\\p{N}])',pattern.flags);
+    const matches=[...verse.matchAll(bounds)];
+    if(matches.length!==groups.length)continue;
+    if(groups[0].length>1&&!matches[0][0].includes(' '))continue;
+    return matches.map((m,j)=>({start:m.index,end:m.index+m[0].length,indexes:groups[j]}));
+  }
+  return null;
+}
+
+// Only add a translation clue where the reader could otherwise draw a false
+// one-to-one link. Do not label an English phrase if the detail is implicit.
+const wording={
+  'G3056 Mark 8:32 NHEB':'Here the NHEB lets the previous sentence supply what Jesus said. The Greek names the message. Compare the wording in the BSB.',
+  'H0241G Job 36:15 CSB':'The CSB describes instruction through suffering. The Hebrew pictures someone opening a person’s ear.',
+  'H2617A Job 6:14 YLT':'This edition takes the difficult line in terms of shame. Compare the BSB for a reading about kindness to a friend.',
+  'H2600 Job 1:9 NLT':'The NLT makes the challenge a statement about a good reason. Other editions ask whether Job serves God for nothing.',
+  'H0518A Job 8:4 NLT':'Here the NLT uses “must have” to express Bildad’s certainty. Compare the opening words in the KJV and BSB.',
+  'H6016A Job 24:10 NLT':'The Hebrew pictures a bundle of grain. The NLT tells you what the workers are doing without naming the bundle.',
+  'H5410A Job 28:7 NLT':'The NLT follows the treasures hidden from sight. The Hebrew mentions the path to them.',
+  'H3448 Isaiah 11:1 NLT':'The NLT identifies the family by David’s name. The Hebrew names Jesse, David’s father.',
+  'H5650 Isaiah 49:6 NLT':'The NLT describes the assignment here without repeating the word for servant. Compare verse five.',
+  'H1319 Isaiah 40:9 NLT':'The Hebrew repeats the description of the messenger. The NLT states it once and keeps the repeated call to shout.',
+  'H2420 Judges 14:14 NLT':'Here the riddle is what the guests are still trying to figure out. The NLT leaves the noun implicit.',
+  'H2420 Judges 14:14 NIV':'The NIV mentions giving the answer. The Hebrew names the riddle that needs solving.',
+  'H3820A Judges 18:20 NRSV':'The NRSV gives the priest’s decision. Compare the Hebrew image of what happens to his heart.',
+  'H4541A Judges 17:4 NIV':'The NIV uses a single word for the object. Compare the two expressions in the KJV.',
+  'H3490 Isaiah 1:17 NLT':'The NLT uses the plural to speak about children as a group.',
+  'G3056 John 6:60 NLT':'In the NLT, “this” points back to the teaching. The Greek names it with the word logos.',
+  'G3049 Romans 4:4 NLT':'The NLT contrasts what a worker earns with a gift. The Greek uses a verb about how the wages are counted.',
+  'G4973 Romans 4:11 NLT':'The NLT draws the sign and seal into one picture. Compare the two nouns in the BSB.',
+  'G4491 Romans 11:18 NLT':'The Greek uses the word for root twice. The NLT condenses the comparison. Switch to the BSB to see the two clauses.',
+  'G5544 Romans 2:4 NLT':'The NLT has “kind” here and “kindness” later. The Greek uses a noun here and a related adjective in the second clause.',
+  'G5287 Hebrews 3:14 NLT':'The NLT turns this noun into a phrase about trusting. Compare “confidence” in the BSB.'
+};
+export function wordingNote(id,ref,tr){
+  return wording[id+' '+ref+' '+tr]||'';
+}
+
+
+export const gloss=raw=>String(raw||'').replace(/[‹›\[\]⟨⟩]/gu,'').replace(/[.,;:?!“”"()¶]/gu,'').replace(/\s+/g,' ').trim();
+export const isReal=t=>t&&/[A-Za-z]/.test(t)&&t!=='null';
+const anchorList=(story,row)=>{
+  const result=(story?.[4]||'').split('|').filter(Boolean);
+  const exact=gloss(row?.[2]);
+  if(isReal(exact))result.push(exact,exact.replace(/^(?:and |the |a |an |to |it |he |she |we |they |is |was )+/i,''));
+  return [...new Set(result.map(w=>w.trim()).filter(v=>v&&!/[/()]/.test(v)))];
+};
+const escapeReg=s=>s.replace(/[.*+?^$()|[\]\\]/g,'\\$&');
+function matchedSpans(text,anchors,count){
+  for(const value of anchors){
+    const matches=[...text.matchAll(new RegExp('(?<![\\p{L}\\p{N}])'+escapeReg(value)+'(?![\\p{L}\\p{N}])','igu'))];
+    if(matches.length!==count)continue;
+    return matches;
+  }
+  return [];
+}
+function guessedTerms(text,anchors,n){
+  if(!n)return [];
+  return matchedSpans(text,anchors,n).map((m,i)=>({start:m.index,end:m.index+m[0].length,indexes:[i]}));
+}
+export function splitVerse(text,spans,highlight){
+  if(!spans.length)return {runs:[text],count:0};
+  let last=0;const runs=[];
+  for(const {start,end,indexes} of spans){
+    runs.push(text.slice(last,start),highlight(text.slice(start,end),indexes));
+    last=end;
+  }
+  runs.push(text.slice(last));
+  return {runs,count:spans.length};
+}
+
+// With no explicit alignment, prefer silence to guessing at which repeated
+// occurrence a phrase contains. The reader and coverage check share this rule.
+export function wordMarks(id,story,tr,verse,terms,current=0){
+  const row=terms[current];
+  const equal=terms.every(w=>!!w?.[5]===!!row?.[5]&&plain(gloss(w?.[2]))===plain(gloss(row?.[2])));
+  const targets=!row?.[5]&&(equal||story?.[6]&&terms.every(w=>!w?.[5]))?terms.length:0;
+  const spans=story&&alignedTerms(id,story[0],tr,verse,targets);
+  return {targets,spans:spans||guessedTerms(verse,anchorList(story,row),targets)};
+}

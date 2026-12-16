@@ -199,7 +199,7 @@ function lists(ctx) {
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   file.addEventListener('change', async () => {
     const f = file.files?.[0]; if (!f) return;
-    try { importData(await f.text()); toast('Backup restored'); render(); } catch (e) { toast(e.message || 'That file could not be read', 'alert'); }
+    try { toast(importData(await f.text())); render(); } catch (e) { toast(e.message || 'That file could not be read', 'alert'); }
     file.value = '';
   });
 

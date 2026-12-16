@@ -83,8 +83,15 @@ export function viewTransition(update) {
   if (document.startViewTransition && !reduced()) {
     try {
       const vt = document.startViewTransition(update);
-      vt.ready.catch(() => {});                       // skipped (e.g. tab hidden): the update still runs
-      return vt.finished.catch(() => {});
+      vt.ready.catch(() => {}); // skipped in a background tab
+      const events = ['pointerdown', 'wheel', 'keydown', 'touchstart'];
+      const skip = () => vt.skipTransition?.();
+      const clear = () => events.forEach(name => removeEventListener(name, skip, true));
+      events.forEach(name => addEventListener(name, skip, { passive: true, capture: true }));
+      vt.finished.then(clear, clear);
+      // Mount the new page as soon as it is in the DOM. A reader who starts
+      // scrolling or selects a lesson during the fade should never lose a tap.
+      return vt.updateCallbackDone || vt.finished;
     } catch { /* fall through */ }
   }
   return Promise.resolve(update());

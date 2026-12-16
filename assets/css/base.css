@@ -45,7 +45,7 @@
   --c-teal: #3fd0bd; --c-olive: #a9cc6a; --c-sky: #5cc4f2; --c-coral: #ff8a73; --c-magenta: #e879c6;
   --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 20px 50px -20px rgba(0,0,0,.7);
   --shadow-lg: 0 1px 0 rgba(255,255,255,.05) inset, 0 40px 90px -30px rgba(0,0,0,.85);
-  --glass: rgba(15, 17, 28, .72);
+  --glass: rgba(15, 17, 28, .91);
   --hl-gold: rgba(236,187,79,.28); --hl-rose: rgba(238,107,139,.28); --hl-teal: rgba(63,208,189,.26); --hl-lapis: rgba(107,147,255,.3); --hl-violet: rgba(167,139,250,.3);
   --aurora-1: rgba(236,187,79,.14); --aurora-2: rgba(107,147,255,.13); --aurora-3: rgba(167,139,250,.1);
 }
@@ -59,7 +59,7 @@
   --c-teal: #0d8c7d; --c-olive: #5d8212; --c-sky: #0f7fb5; --c-coral: #d5503a; --c-magenta: #b3318f;
   --shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 16px 40px -22px rgba(80,55,10,.35);
   --shadow-lg: 0 1px 0 rgba(255,255,255,.8) inset, 0 40px 80px -36px rgba(80,55,10,.45);
-  --glass: rgba(255, 250, 240, .78);
+  --glass: rgba(255, 250, 240, .93);
   --hl-gold: rgba(240,190,60,.42); --hl-rose: rgba(238,107,139,.32); --hl-teal: rgba(63,208,189,.36); --hl-lapis: rgba(107,147,255,.3); --hl-violet: rgba(167,139,250,.34);
   --aurora-1: rgba(214,160,40,.2); --aurora-2: rgba(90,130,240,.12); --aurora-3: rgba(190,90,60,.1);
 }
@@ -268,11 +268,17 @@ button.chip:hover, a.chip:hover { border-color: var(--line-2); color: var(--text
 @keyframes shimmer { to { background-position: -220% 0; } }
 
 /* ---------- view transitions ---------- */
-@keyframes vt-out { to { opacity: 0; transform: translateY(-14px) scale(.985); filter: blur(6px); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(22px) scale(.985); filter: blur(8px); } }
-::view-transition-old(root) { animation: vt-out .28s var(--ease) both; }
-::view-transition-new(root) { animation: vt-in .5s var(--ease-out) both; }
-.view-enter { animation: vt-in .5s var(--ease-out) both; }
+/* Keep the controls stationary across routes. Blurring an entire monitor on
+   every change is expensive on a phone and especially on a scaled display. */
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+::view-transition, ::view-transition-group(root), ::view-transition-image-pair(root),
+::view-transition-old(root), ::view-transition-new(root) { pointer-events: none; }
+::view-transition-old(root) { animation: vt-out .16s var(--ease) both; }
+::view-transition-new(root), .view-enter { animation: vt-in .26s var(--ease-out) both; }
+@media (pointer: coarse) {
+  ::view-transition-new(root), .view-enter { animation-duration: .20s; }
+}
 
 /* ---------- overlays ---------- */
 .scrim { position: fixed; inset: 0; z-index: 90; background: rgba(4, 5, 10, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .3s; }

@@ -1,0 +1,197 @@
+// Browsing begins with one book. Load a preview for nearby cards and a
+// single full painting for the plate on display, even in a very long book.
+import {h} from '../lib/dom.js';
+import {icon} from '../lib/icons.js';
+import {BOOKS} from '../lib/ref.js';
+import {byChapter} from '../lib/folio.js';
+import {artThumb,painting} from '../lib/painting.js';
+import {viewingArt,openArt} from '../lib/art-lens.js';
+import {storyTitle} from '../lib/story-art.js';
+import {chapterMap,linksFor} from '../lib/geography.js';
+import {isRead} from '../lib/store.js';
+import {getChapter,localId} from '../lib/bible.js';
+import {paintingNotes,paintingVerses,artSources} from '../content/art-notes.js';
+
+const glyph=name=>h('i',{'aria-hidden':'true',html:icon(name)});
+const books=BOOKS.map((book,b)=>{
+  const list=book.v.map((v,i)=>{
+    const c=i+1,key=book.id+'-'+c,art=byChapter[key];
+    return art?{b,c,book,key,art,href:'#/gallery/'+book.id+'/'+c,label:book.name+' '+c}:null;
+  }).filter(Boolean);
+  return {b,book,list};
+}).filter(row=>row.list.length);
+const all=books.flatMap(row=>row.list);
+const choose=ctx=>all.find(s=>s.book.id===ctx.params[0]&&s.c===+ctx.params[1])||
+  books.find(b=>b.book.id===ctx.params[0])?.list[0]||all[0];
+
+import {challenge} from '../lib/chapter-study.js';
+import {discover} from '../lib/discovery.js';
+import {refHref,formatRef} from '../lib/ref.js';
+
+// Keep the drawing, the witness of the passage and comparisons with
+// surviving objects distinct. Fetch the reader's edition only on request.
+function paintingNote(item,signal){
+  const {key,b,c,book,art}=item;
+  const [v,ve]=paintingVerses[key]||[art.start,art.end];
+  const ref={b,c,v,ce:c,ve};
+  const [title,body,link]=paintingNotes[key]||paintingNotes[book.id];
+  const source=artSources[link];
+  const version=localId();
+  const excerpt=h('blockquote',{'aria-live':'polite'});
+  const detail=h('details.plate-history',
+    h('summary',h('span','Behind the painting'),glyph('chev-d')),
+    h('div.plate-facts',
+      h('h3',title),h('p',body),
+      source?h('a.plate-source',{href:source[1],target:'_blank',rel:'noopener noreferrer'},source[0],h('span',{'aria-hidden':'true'},' ↗')):null,
+      h('a.plate-focus',{href:refHref(ref)},glyph('book'),formatRef(ref),' · '+version),
+      excerpt,
+      h('small','AI-assisted painting. Faces, colors and staging are imagined.')));
+  let fetched=false;
+  detail.addEventListener('toggle',async()=>{
+    if(!detail.open||fetched||signal.aborted)return;
+    fetched=true;
+    excerpt.textContent='Opening the passage…';
+    try{
+      const text=await getChapter(version,b,c);
+      if(signal.aborted)return;
+      const verses=text.slice(v-1,ve).filter(Boolean);
+      excerpt.textContent=verses.join(' ')||'This edition places the words in a nearby verse. Open the chapter to compare.';
+    }catch{
+      if(signal.aborted)return;
+      fetched=false;
+      excerpt.textContent='Passage unavailable. Reopen when connected or save this translation offline.';
+    }
+  },{signal});
+  return detail;
+}
+
+
+export default function view(ctx){
+  if(!all.length)return {el:h('a.btn',{href:'#/library'},'Back to the library'),title:'Chapter gallery'};
+  let current,art,quiz,busy,started=false,closed=false,limit=0,lastBook;
+  const select=h('select',{'aria-label':'Book of paintings',onchange:e=>location.hash=e.target.value},
+    books.map(x=>h('option',{value:x.list[0].href},x.book.name)));
+  const more=h('a.plate-download',{},glyph('download'),h('span','Save offline'));
+  const any=h('button.plate-random',{onclick:()=>{
+    if(all.length===1)return;
+    const next=all[(all.indexOf(current)+1+Math.floor(Math.random()*(all.length-1)))%all.length];
+    location.hash=next.href;
+  },'aria-label':'Surprise me with a chapter',title:'Surprise me with a chapter'},glyph('sparkle'),h('span','Surprise me'));
+  const title=h('h1.plate-title');
+  const heading=h('header.plate-bar',h('a.plate-home',{href:'#/library'},glyph('chev-l'),'Library'),
+    h('h2','Chapter gallery'),h('div.plate-tools',h('label.plate-pick',select,glyph('chev-d')),any,more));
+  const info=h('div.plate-info',{'aria-live':'polite','aria-atomic':'true'});
+  const stage=h('button.plate-stage',{'aria-label':'View illustration at full size',type:'button',onclick:e=>{
+    if(performance.now()<limit){e.preventDefault();return}
+    const {book,key,c,art,label}=current;
+    openArt(art.key,{title:label,alt:art.alt,caption:art.alt,seed:key,opener:stage});
+  }});
+  const bar=h('div.plate-arrows');
+  const strip=h('nav.plate-strip',{'aria-label':'Chapters in this book'});
+  const grid=h('div.plate-grid');
+  const question=h('div.plate-question.field-study');
+  const preview=h('div.plate-preview',stage,h('div.plate-band',info,bar),strip);
+  const side=h('aside.plate-side',question);
+  const lead=h('div.plate-lead',preview,side);
+  const chapterList=h('section.plate-collection',title,grid);
+  const el=h('div.plates',heading,lead,chapterList);
+  let origin=null;
+  stage.addEventListener('touchstart',e=>{
+    origin=e.touches.length===1?e.touches[0]:null;
+  },{passive:true});
+  stage.addEventListener('touchcancel',()=>{origin=null},{passive:true});
+  stage.addEventListener('touchend',e=>{
+    const p=e.changedTouches[0];
+    if(!origin||!p)return;
+    const dx=p.clientX-origin.clientX,dy=p.clientY-origin.clientY;origin=null;
+    if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.8){limit=performance.now()+500;shift(dx<0?1:-1)}
+  },{passive:true});
+  const shift=n=>{const item=all[all.indexOf(current)+n];if(item)location.hash=item.href};
+  function onKey(e){
+    if(e.defaultPrevented||viewingArt()||e.shiftKey)return;
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();shift(e.key==='ArrowLeft'?-1:1);
+  }
+  const previous=h('button',{type:'button','aria-label':'Previous painting',onclick:()=>shift(-1)},glyph('arrow-l'));
+  const next=h('button',{type:'button','aria-label':'Next painting',onclick:()=>shift(1)},glyph('arrow-r'));
+  const count=h('span');
+  bar.append(previous,count,next);
+
+  function chooseBook(item){
+    const {book,b}=item;
+    if(lastBook===book)return;
+    lastBook=book;
+    const {list}=books.find(x=>x.b===b);
+    select.value=list[0].href;
+    more.href='#/downloads?kind=art&book='+book.id;
+    more.title='Save paintings from '+book.name;more.setAttribute('aria-label',more.title);
+    title.replaceChildren(document.createTextNode(book.name),h('small',list.length===1?'1 painting':list.length+' paintings'));
+    grid.replaceChildren(...list.map(({c,key,art,href,label})=>{
+      const card=h('a.plate-card',{href,dataset:{story:key}},
+        h('div.plate-print',artThumb(art.key),isRead(b,c)?h('span.plate-read',{'aria-label':'Read'},glyph('check')):null),
+        h('small',label),h('b',storyTitle(b,c)));
+      return card;
+    }));
+    strip.replaceChildren(...list.map(({c,key,href,label})=>h('a',{href,title:label,dataset:{story:key},'aria-label':label},String(c))));
+  }
+  function align(){
+    if(closed)return;
+    const active=strip.querySelector('[aria-current]');
+    if(!active)return;
+    strip.scrollLeft+=active.getBoundingClientRect().x-strip.getBoundingClientRect().x+(active.offsetWidth-strip.offsetWidth)/2;
+  }
+  function render(ctx){
+    const item=choose(ctx);
+    if(current===item)return;
+    const {b,c,book,art:p,key,label}=item;
+    const bookSwitched=current&&item.b!==current.b;
+    const focusCard=document.activeElement?.closest('.plate-card');
+    current=item;
+    const index=all.indexOf(item),list=books.find(x=>x.b===b).list;
+    previous.disabled=index===0;next.disabled=index===all.length-1;
+    count.textContent=(list.indexOf(item)+1)+' / '+list.length;
+    previous.title=all[index-1]?.label||'Previous painting';
+    next.title=all[index+1]?.label||'Next painting';
+    busy?.abort();busy=new AbortController();
+    const {signal}=busy;
+    art?.destroy();quiz?.destroy();quiz=null;
+    const sub=storyTitle(b,c);
+    art=painting(p.key,{seed:key,fullHeight:true,alt:p.alt});
+    const badge=h('span.plate-note','Chapter painting unavailable offline');
+    const ad=art.el.querySelector('img');
+    ad.addEventListener('error',()=>{if(current===item){stage.classList.add('plate-missing');stage.disabled=true}},{once:true});
+    stage.classList.remove('plate-missing');stage.disabled=false;
+    stage.replaceChildren(art.el,h('span.plate-loupe',glyph('expand')),badge);
+    stage.title='Enlarge '+label;stage.setAttribute('aria-label','Enlarge '+label+'. '+p.alt);
+    if(started)art.mount();
+    info.replaceChildren(h('span',label),h('h2',sub));
+    const reader='#/read/'+book.id+'/'+c;
+    const links=h('div.plate-links',
+      h('a.plate-main',{href:reader},glyph('book'),'Read'),
+      h('a',{href:reader+'?listen=1'},glyph('headphones'),'Listen'),
+      linksFor(b,c).length?h('a',{href:chapterMap(b,c)},glyph('map'),'Map'):null);
+    side.replaceChildren(h('p.plate-legend',p.alt),links,paintingNote(item,signal),question);
+    question.replaceChildren();
+    discover(b,c).then(d=>{
+      if(signal.aborted||closed||!d)return;
+      quiz=challenge(d,{go:r=>location.hash=refHref(r),listen:r=>location.hash=refHref(r)+'?listen=1&range=1'});
+      question.replaceChildren(quiz.el);
+    });
+    chooseBook(item);
+    for(const e of el.querySelectorAll('[data-story][aria-current]'))e.removeAttribute('aria-current');
+    for(const e of el.querySelectorAll('[data-story="'+key+'"]'))e.setAttribute('aria-current','page');
+    if(started){
+      if(focusCard||bookSwitched||lead.getBoundingClientRect().top<0){
+        if(focusCard)stage.focus({preventScroll:true});
+        window.scrollTo({top:0,behavior:'instant'});
+      }
+      requestAnimationFrame(align);
+    }
+  }
+  render(ctx);
+  return {el,get title(){return current.label+' · Chapter gallery'},
+    mounted(){started=true;art.mount();requestAnimationFrame(align)},
+    update:render,key:onKey,
+    destroy(){closed=true;busy?.abort();quiz?.destroy();art?.destroy()}
+  };
+}

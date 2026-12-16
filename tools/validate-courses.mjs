@@ -5,7 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseRef } from '../assets/js/lib/ref.js';
+import {byImage} from '../assets/js/lib/folio.js';
+import {ensemble} from '../assets/js/content/ensemble.js';
+import {JOURNEYS} from '../assets/js/content/atlas/journeys.js';
+import { BOOKS,parseRef } from '../assets/js/lib/ref.js';
 import { passageText, lexicon } from './verse.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,7 +47,92 @@ function html(s, label = 'html') {
   if (open !== close) err(`${label}: unbalanced [[ ]]`);
 }
 
+const validArt=key=>typeof key==='string'&&(/^[a-z0-9-]+$/.test(key)||Object.hasOwn(byImage,key))&&fs.existsSync(path.join(ROOT,'assets/art',key+'.webp'));
 const BLOCKS = {
+  arrange(b) {
+    need(b,'title');need(b,'task');
+    if(need(b,'items','array')){
+      if(b.items.length<3||b.items.length>8)err('An arrangement needs 3 to 8 events');
+      for(const row of b.items){need(row,'title');if(need(row,'ref'))ref(row.ref);need(row,'text');}
+    }
+  },
+  evidence(b){
+    need(b,'title');need(b,'task');need(b,'note');
+    if(need(b,'ref')&&ref(b.ref)&&!passageText(b.ref))err('No text to check claims against');
+    if(need(b,'claims','array')){
+      if(b.claims.length<3||b.claims.length>6)err('Write 3–6 claims');
+      const key=new Set();
+      for(const e of b.claims){
+        need(e,'claim');need(e,'reason');
+        if(!['stated','open','out'].includes(e.answer))err('Use stated, open or out');
+        key.add(e.answer);
+      }
+      if(key.size!==3)err('Include a clear example of each verdict');
+    }
+  },
+  decision(b){
+    need(b,'title');need(b,'task');
+    if(need(b,'options','array')){
+      if(b.options.length<2)err('Include at least two readings');
+      for(const o of b.options){need(o,'title');need(o,'note');if(need(o,'ref'))ref(o.ref);}
+    }
+  },
+  observe(b){
+    need(b,'title');need(b,'task');
+    if(!need(b,'ref')||!ref(b.ref))return;
+    const t=passageText(b.ref).toLowerCase();
+    const selected=[];
+    if(need(b,'targets','array'))for(const e of b.targets){
+      if(!need(e,'phrase')||!need(e,'note'))continue;
+      const query=e.phrase.toLowerCase();
+      let start=0,hits=0;
+      while((start=t.indexOf(query,start))!==-1){
+        const end=start+query.length;
+        if(!/\p{L}/u.test(t[start-1]||'')&&!/\p{L}/u.test(t[end]||'')){
+          if(selected.some(([a,z])=>a<end&&z>start))err('Overlapping observations '+e.phrase);
+          selected.push([start,end]);hits++;
+        }
+        start=end;
+      }
+      if(!hits)err('Observation needs an exact BSB phrase '+e.phrase);
+    }
+  },
+  voices(b){
+    for(const key of ['title','scene','ref','role','task','note'])need(b,key);
+    const s=ensemble.find(e=>e.id===b.scene);
+    if(!s||!s.cast.some(p=>p.name===b.role))err('Unknown part '+b.role+' for '+b.scene);
+    if(s?.ref!==b.ref)err('The workshop and its scene must reference the same passage');
+    ref(b.ref);
+  },
+  journey(b){
+    need(b,'title');need(b,'task');
+    const j=JOURNEYS.find(j=>j.id===b.route);
+    if(!j||!j.stops[b.step||0])err('Unknown atlas journey or stop '+b.route);
+  },
+  lyre(b){
+    need(b,'title');need(b,'task');need(b,'note');
+    if(need(b,'ref'))ref(b.ref);
+    if(!/^[1-6](?:[1-6]|-(?=[1-6])){2,19}$/.test(b.pattern)||b.pattern.replace(/-/g,'').length<3)
+      err('A refrain needs 3 to 20 notes on strings 1–6 with optional dashes for rests');
+  },
+  trace(b){
+    for(const key of ['title','task','note','strong','ref'])need(b,key);
+    if(!strongs.has(b.strong))err('Unknown entry '+b.strong);
+    const r=ref(b.ref);
+    if(!r||!r.v||r.c!==r.ce||r.ve-r.v>4){err('Choose 1 to 5 verses in one chapter');return}
+    const book=JSON.parse(fs.readFileSync(path.join(ROOT,'data/orig/'+BOOKS[r.b].id+'.json'),'utf8'));
+    const words=book[r.c-1].slice(r.v-1,r.ve).flat().filter(w=>!w[5]);
+    if(!words.some(w=>w[3]===b.strong))err('No occurrences of '+b.strong+' in '+b.ref);
+    if(words.length>60)warn('Consider a shorter passage for the word activity');
+  },
+  gallery(b){
+    need(b,'title');need(b,'caption');need(b,'alt');
+    if(!validArt(b.art))err('Unknown painting '+b.art);
+    if(need(b,'spots','array'))for(const s of b.spots){
+      if(![s.x,s.y].every(n=>Number.isFinite(n)&&n>=4&&n<=96))err('Markers must be on the artwork');
+      need(s,'title');need(s,'note');if(s.ref)ref(s.ref);
+    }
+  },
   text(b) { if (need(b, 'html')) html(b.html); },
   heading(b) { need(b, 'title'); },
   scripture(b) {
@@ -100,6 +188,7 @@ function validate(course, file) {
   if (!course || typeof course !== 'object') return err('default export must be an object');
   need(course, 'id'); need(course, 'title'); need(course, 'subtitle'); need(course, 'description');
   if (!/^[a-z0-9-]+$/.test(course.id || '')) err('id must be kebab-case');
+  if(course.art&&!validArt(course.art))err('Unknown cover art '+course.art);
   if (!COLORS.includes(course.color)) err(`color must be one of ${COLORS.join(', ')}`);
   if (!GLYPHS.includes(course.glyph)) err(`glyph must be one of ${GLYPHS.join(', ')}`);
   if (!LEVELS.includes(course.level)) err(`level must be one of ${LEVELS.join(', ')}`);
@@ -111,6 +200,7 @@ function validate(course, file) {
     where = `${file} › ${lesson.id || '?'}`;
     need(lesson, 'id'); need(lesson, 'title'); need(lesson, 'summary'); need(lesson, 'minutes', 'number');
     if (ids.has(lesson.id)) err('duplicate lesson id'); ids.add(lesson.id);
+    if(lesson.art&&!validArt(lesson.art))err('Unknown art '+lesson.art);
     if (!SCENES.includes(lesson.scene)) err(`scene must be one of ${SCENES.join(', ')}`);
     if (need(lesson, 'keyVerse')) ref(lesson.keyVerse, 'keyVerse');
     if (!need(lesson, 'blocks', 'array')) continue;
@@ -122,8 +212,12 @@ function validate(course, file) {
       words += JSON.stringify(b).split(/\s+/).length;
     });
     where = `${file} › ${lesson.id}`;
-    if (!types.has('quiz')) warn('lesson has no quiz');
+    const discussion = course.care?.[lesson.id] && types.has('reflect') && types.has('evidence');
+    if (!types.has('quiz') && !discussion) warn('lesson has no quiz');
     if (types.size < 5) warn(`only ${types.size} different block types — add more interactive variety`);
+  }
+  for(const [id,note] of Object.entries(course.care||{})){
+    if(!ids.has(id)||typeof note!=='string'||!note.trim())err('Invalid content note '+id);
   }
   console.log(`  ${course.id}: ${course.lessons.length} lessons, ${blocks} blocks, ~${words} words`);
 }

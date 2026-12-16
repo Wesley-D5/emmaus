@@ -1,0 +1,7 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [3,7,"fire","A faith remembered by name","In whom does Paul remember seeing Timothy’s sincere faith first?","His grandmother Lois and mother Eunice","His friends Titus and Silas","His teachers Paul and Barnabas","Read the names slowly before moving to the image of rekindling a gift. The encouragement begins in a family history."],
+  [1,2,"messenger","Four links in a teaching chain","What must the people Timothy teaches be able to do in turn?","Teach others","Travel to Rome","Recognize every witness","Sketch the chain from Paul through Timothy to trustworthy people and their future listeners. The sentence already imagines a fourth group."],
+  [14,17,"scrolls","From childhood to practice","What does the passage say the teaching of Scripture equips a person for?","Every good work","A place in the public assembly","A life without opposition","Start with a child acquainted with sacred writings and follow the description to its purpose. Teaching, correction and training all have an outcome in view."],
+  [9,13,"harbor","A cloak left in Troas","Which personal belongings should Timothy bring along with the cloak?","Books and especially the parchments","A tent and a pair of sandals","Coins for the winter journey","After the sweeping picture of finishing a race, notice the small things still on Paul’s mind. Imagine Timothy packing for the journey with this list in hand."],
+];

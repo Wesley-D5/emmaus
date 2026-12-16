@@ -1,5 +1,7 @@
 // Library: the shelf of sixty-six books, and an introduction page for each one.
 import { h, esc, fmt, plural } from '../lib/dom.js';
+import { byChapter,illustrated } from '../lib/folio.js';
+import { artThumb } from '../lib/painting.js';
 import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, bookIndex, parseRef, formatRef, refHref, chapterCount } from '../lib/ref.js';
 import { getPassage, localId } from '../lib/bible.js';
@@ -30,6 +32,14 @@ function tile(b) {
 function group(label, color, books, i) {
   return h('section.shelf-group', { dataset: { color }, 'data-reveal': '', style: { '--reveal-delay': `${Math.min(i, 6) * 50}ms` } },
     h('div.shelf-label', label), h('div.shelf', books.map(tile)));
+}
+
+function galleryLink(){
+  const item=byChapter['gen-6']||illustrated[0];
+  if(!item)return null;
+  return h('a.shelf-gallery',{href:'#/gallery'},
+    artThumb(item.key),h('span',h('div',h('b','Chapter gallery'),h('small','Browse the paintings, hear a passage and try the question.')),
+    h('i',{'aria-hidden':'true',html:icon('arrow-r')})));
 }
 
 function shelf() {
@@ -64,6 +74,10 @@ function shelf() {
     el: h('div.wrap',
       h('header.page-head', h('div.kicker', 'Library'), h('h1', 'Sixty-six books. One shelf.'),
         h('p', 'Every book has a short introduction: what it is, when it was written, how it is built, and where it fits in the larger story.')),
+      h('div.shelf-entries',galleryLink(),
+        h('a.shelf-gallery',{href:'#/guides'},artThumb('logos'),h('span',
+          h('div',h('b','Study questions'),h('small','Choose a passage, a question or a word in its original setting.')),
+          h('i',{'aria-hidden':'true',html:icon('arrow-r')})))),
       h('div.lib-tools', seg, h('span.spacer'),
         h('span.muted', { style: { fontSize: '13.5px' } }, totalRead ? `${fmt(totalRead)} of 1,189 chapters read` : 'Chapters you read fill in each book’s bar.')),
       body),
@@ -88,6 +102,8 @@ async function bookPage(b) {
     intro ? h('p.book-tagline', intro.tagline) : null,
     h('div.book-actions',
       h('a.btn.btn-accent', { href: `#/read/${book.id}/${next}`, html: `${icon('book')}<span>${read ? `Continue at chapter ${next}` : 'Start reading'}</span>` }),
+      h('a.btn.btn-ghost',{href:'#/guides?book='+book.id},'Study questions'),
+      illustrated.some(p=>p.ref.startsWith(book.id+'-'))?h('a.btn.btn-ghost',{href:'#/gallery/'+book.id+'/'+next},'Chapter gallery'):null,
       h('span.chip', plural(n, 'chapter')), h('span.chip', `${fmt(verses)} verses`),
       h('span.spacer'), ring(Math.round((read / n) * 100), `${Math.round((read / n) * 100)}%`, 52))));
 

@@ -1,5 +1,6 @@
+import {activities} from './activities.js';
 // Course blocks: each lesson is a list of blocks, and each block type is an interactive component.
-import { h, esc, fmt } from './dom.js';
+import { h, esc, fmt, $ } from './dom.js';
 import { icon } from './icons.js';
 import { BOOKS, SECTIONS, parseRef, formatRef, refHref, gv, verseCount, strongLabel, TOTAL_VERSES, fromGv } from './ref.js';
 import { getPassage, getLex } from './bible.js';
@@ -125,7 +126,7 @@ function linkHover(root, onPick) {
 }
 
 // ============================================================================ renderers
-const B = {};
+const B = { ...activities };
 
 B.text = (b) => h('div.prose', { html: R(b.html) });
 
@@ -338,42 +339,82 @@ B.cards = (b) => h('section.b-cards', b.title ? head('Flip the cards', b, { icon
   })));
 
 B.quiz = (b, env) => {
-  let cur = 0, score = 0;
-  const qs = b.questions;
-  const stage = h('div.qz-stage'); const dots = h('div.qz-dots', qs.map(() => h('i')));
+  let cur = 0, submitted = false;
+  const qs = b.questions, answers = new Map(), reviewed = new Set();
+  const stage = h('div.qz-stage');
+  const dots = h('div.qz-dots', qs.map((_, i) => h('button', {
+    title:'Question '+(i+1), 'aria-label':'Question '+(i+1), onclick:()=>{cur=i;show();}
+  })));
   const el = h('section.b-quiz.card', head('Check yourself', { title: b.title }, { icon: 'question' }), dots, stage);
-  function show() {
-    const q = qs[cur];
-    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === cur));
-    const after = h('div.qz-after');
-    const opts = h('div.qz-opts', q.options.map((o, i) => h('button.qz-opt', { dataset: { i } }, h('b', 'ABCDEF'[i]), h('span', { html: T(o) }))));
-    opts.addEventListener('click', (e) => {
-      const btn = e.target.closest('.qz-opt'); if (!btn || opts.classList.contains('done')) return;
-      opts.classList.add('done');
-      const right = +btn.dataset.i === q.answer;
-      if (right) { score++; btn.classList.add('right'); burstFrom(btn, { count: 34, power: 0.7 }); }
-      else { btn.classList.add('wrong'); opts.children[q.answer]?.classList.add('right'); }
-      dots.children[cur].classList.add(right ? 'ok' : 'no');
-      after.replaceChildren(h(`div.qz-explain.${right ? 'ok' : 'no'}`, h('b', right ? 'Yes.' : 'Not quite.'), h('span', { html: ` ${T(q.explain)}` })),
-        h('button.btn.btn-accent.btn-sm', { onclick: () => { cur++; cur < qs.length ? show() : finish(); }, html: `<span>${cur < qs.length - 1 ? 'Next question' : 'See result'}</span>${icon('arrow-r')}` }));
-      after.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 1 : 380 });
-      after.dispatchEvent(new CustomEvent('emmaus:content', { bubbles: true }));
+  function show(playAnswer=false) {
+    const q = qs[cur], attempted=answers.has(cur);
+    [...dots.children].forEach((d,k)=>{
+      d.setAttribute('aria-current',k===cur?'step':'false');
+      d.className=[k===cur?'on':'',!answers.has(k)?'':answers.get(k)===qs[k].answer?'ok':'no'].join(' ').trim();
     });
-    stage.replaceChildren(h('div.qz-count', `Question ${cur + 1} of ${qs.length}`), h('h4.qz-q', { html: T(q.q) }), opts, after);
-    stage.animate?.([{ opacity: 0, transform: 'translateX(22px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 1 : 420, easing: 'cubic-bezier(.16,1,.3,1)' });
-    stage.dispatchEvent(new CustomEvent('emmaus:content', { bubbles: true }));
+    const after = h('div.qz-after', {'aria-live':'polite'});
+    const opts = h('div.qz-opts', q.options.map((o,i) => h('button.qz-opt', { dataset:{i} }, h('b','ABCDEF'[i]),h('span',{html:T(o)}))));
+    const explain=(selected,celebrate=false)=>{
+      const preview=selected==null, right=selected===q.answer;
+      opts.classList.add('done');
+      [...opts.children].forEach((btn,i)=>{
+        btn.disabled=true;
+        if(i===q.answer)btn.classList.add('right');
+        if(selected===i && !right)btn.classList.add('wrong');
+      });
+      if(!preview){
+        dots.children[cur].classList.add(right?'ok':'no');
+        if(right&&celebrate)burstFrom(opts.children[selected],{count:34,power:.7});
+      }
+      const all=answers.size===qs.length;
+      const forward=cur<qs.length-1;
+      const advance=()=> {
+        if(forward)cur++;
+        else if(all)return finish();
+        else cur=qs.findIndex((_,i)=>!answers.has(i));
+        show();
+        $('.qz-opt:not([disabled])',stage)?.focus({preventScroll:true});
+      };
+      after.replaceChildren(
+        h('div.qz-explain',{class:preview||right?'ok':'no'},h('b',preview?'Listen along.':right?'Yes.':'Not quite.'),h('span',{html:' '+T(q.explain)})),
+        h('div.qz-actions',
+          preview?h('button.btn.btn-soft.btn-sm',{onclick:()=>show()},'Try it myself'):null,
+          h('button.btn.btn-accent.btn-sm',{onclick:advance},h('span',forward?'Next question':all?'See result':'Return to unanswered'),h('i',{html:icon('arrow-r')}))));
+      if(celebrate)after.animate?.([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:reduced()?1:380});
+      after.dispatchEvent(new CustomEvent('emmaus:content',{bubbles:true}));
+    };
+    opts.addEventListener('click',e=>{
+      const btn=e.target.closest('.qz-opt');
+      if(!btn||answers.has(cur)||opts.classList.contains('done'))return;
+      answers.set(cur,+btn.dataset.i);
+      explain(answers.get(cur),true);
+      el.dispatchEvent(new CustomEvent('emmaus:attempt',{bubbles:true,detail:{part:cur}}));
+    });
+    stage.replaceChildren(h('div.qz-count','Question '+(cur+1)+' of '+qs.length), h('h4.qz-q',{html:T(q.q)}),opts,after);
+    if(attempted)explain(answers.get(cur));
+    else if(playAnswer){reviewed.add(cur);explain(null);}
+    stage.animate?.([{opacity:0,transform:'translateX(15px)'},{opacity:1,transform:'none'}],{duration:reduced()?1:310,easing:'cubic-bezier(.16,1,.3,1)'});
+    stage.dispatchEvent(new CustomEvent('emmaus:content',{bubbles:true}));
   }
   function finish() {
-    saveQuiz(env.courseId, env.lessonId, score, qs.length);
-    const all = score === qs.length;
-    const num = h('b', '0');
-    stage.replaceChildren(h('div.qz-result', h('div.qz-score', num, h('span', `/ ${qs.length}`)),
-      h('h4', all ? 'Every one. Well read.' : score >= qs.length / 2 ? 'Good work.' : 'Worth another look.'),
-      h('p.muted', all ? 'You have the heart of this lesson.' : 'The explanations above are the lesson in miniature. Try again whenever you like.'),
-      h('button.btn.btn-soft.btn-sm', { onclick: () => { cur = 0; score = 0; [...dots.children].forEach((d) => (d.className = '')); show(); }, html: `${icon('refresh')}<span>Try again</span>` })));
-    countUp(num, score, { dur: 700 });
-    if (all) burstFrom(num, { count: 90 });
+    if(answers.size!==qs.length)return;
+    const score=qs.reduce((n,q,i)=>n+(answers.get(i)===q.answer?1:0),0);
+    if(!submitted)saveQuiz(env.courseId,env.lessonId,score,qs.length);
+    submitted=true;
+    const all=score===qs.length, num=h('b','0');
+    stage.replaceChildren(h('div.qz-result',h('div.qz-score',num,h('span','/ '+qs.length)),
+      h('h4',all?'Every one. Well read.':score>=qs.length/2?'Good work.':'Worth another look.'),
+      h('p.muted',reviewed.size?'You reviewed '+reviewed.size+' '+(reviewed.size===1?'answer':'answers')+' with the narrator.':'Tap a question above to review its explanation.'),
+      h('button.btn.btn-soft.btn-sm',{onclick:()=>{cur=0;answers.clear();reviewed.clear();submitted=false;show();}},h('i',{html:icon('refresh')}),'Try again')));
+    countUp(num,score,{dur:700});
+    if(all)burstFrom(num,{count:90});
   }
+  // Seeking never submits an answer, alters an attempt or awards progress.
+  el.addEventListener('emmaus:narrate',({detail})=>{
+    if(!Number.isInteger(detail.p)||!qs[detail.p]||submitted)return;
+    if(cur===detail.p&&answers.has(cur))return;
+    cur=detail.p;show(detail.k==='answer');
+  });
   show();
   return el;
 };
@@ -474,7 +515,7 @@ B.stats = (b, env) => {
   return el;
 };
 
-const WIDE = new Set(['compare', 'pairs', 'timeline', 'thread', 'chiasm', 'structure', 'layers', 'cards', 'parallel', 'stats']);
+const WIDE = new Set(['trace','voices','lyre', 'journey', 'gallery', 'compare', 'pairs', 'timeline', 'thread', 'chiasm', 'structure', 'layers', 'cards', 'parallel', 'stats']);
 const FULL = new Set(['scene']);
 
 /**

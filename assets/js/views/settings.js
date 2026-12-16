@@ -1,78 +1,109 @@
-// Settings, offline downloads, backup, and the About / credits page.
-import { h } from '../lib/dom.js';
-import { icon } from '../lib/icons.js';
+import {h} from '../lib/dom.js';
 import CONFIG from '../../../config.js';
-import { settings, setSetting, exportData, importData, wipe, state } from '../lib/store.js';
-import { TRANSLATIONS, availableTranslations, DATA_BASE, DATA_CACHE } from '../lib/bible.js';
-import { toast } from '../lib/ui.js';
+import {watchProgress,syncProgress,pauseProgress} from '../lib/progress.js';
+import {icon} from '../lib/icons.js';
+import {settings,setSetting,exportData,importData,wipe,state,subscribe} from '../lib/store.js';
+import {availableTranslations,getChapter,localId} from '../lib/bible.js';
+import {toast} from '../lib/ui.js';
+import {bookIndex} from '../lib/ref.js';
+import {readingControls,readingLayout,applyReading,READING} from '../lib/reading.js';
+import {aboutPage,more} from '../lib/credits.js';
+import {painting} from '../lib/painting.js';
 
-const row = (title, sub, control) => h('div.set-row', h('div', h('b', title), sub ? h('small', sub) : null), control);
-function seg(options, value, onPick) {
-  const el = h('div.seg', options.map(([id, label]) => h(`button${id === value ? '.on' : ''}`, { dataset: { id } }, label)));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); onPick(b.dataset.id);
+const row=(title,sub,control)=>h('div.set-row',h('div',h('b',title),sub?h('small',sub):null),control);
+const accents=['gold','ember','rose','violet','lapis','teal','olive','sky','coral','magenta'];
+const styles={
+  'Book':{},
+  'Easy read':{readerFace:'clear',fontSize:22,readWeight:460,readHeight:1.9,readSpacing:.02,layout:'lines',readGuide:true},
+  'Large print':{readerFace:'sans',fontSize:29,readWeight:510,readHeight:1.72,readPaper:'contrast',readerArt:false},
+  'Night reading':{fontSize:21,readWeight:420,readPaper:'night',readerArt:false}
+};
+const choices=(key,items,make,label)=>{
+  const group=h('div',{role:'group','aria-label':label},items.map(([id,name])=>{
+    const el=make(id,name);
+    el.dataset.value=id;
+    el.onclick=()=>setSetting(key,id);
+    return el;
+  }));
+  const refresh=()=>[...group.children].forEach(b=>{
+    const on=b.dataset.value===settings[key];
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
   });
-  return el;
-}
-function toggle(key, label) {
-  const sw = h(`button.switch${settings[key] ? '.on' : ''}`, { role: 'switch', 'aria-checked': String(!!settings[key]), 'aria-label': label });
-  sw.onclick = () => { setSetting(key, !settings[key]); sw.classList.toggle('on', settings[key]); sw.setAttribute('aria-checked', String(settings[key])); };
-  return sw;
-}
+  refresh();
+  return {el:group,refresh};
+};
 
-const ACCENTS = ['gold', 'ember', 'rose', 'violet', 'lapis', 'teal', 'olive', 'sky', 'coral', 'magenta'];
-function accentRow() {
-  const wrap = h('div.accent-swatches', ACCENTS.map((a) => h(`button.swatch${a === (settings.accent || 'gold') ? '.on' : ''}`, {
-    'data-accent': a, 'aria-label': `Accent: ${a}`, title: a, style: { '--sw': `var(--c-${a})` },
-    onclick: (e) => { setSetting('accent', e.currentTarget.dataset.accent); wrap.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('on', x === e.currentTarget)); },
-  })));
-  return wrap;
-}
-function appearance() {
-  const size = h('input', { type: 'range', min: '15', max: '28', step: '1', value: String(settings.fontSize), 'aria-label': 'Reading text size', style: { width: '180px' } });
-  const sample = h('span.serif', { style: { fontSize: `${settings.fontSize}px` } }, 'In the beginning');
-  size.addEventListener('input', () => { setSetting('fontSize', +size.value); sample.style.fontSize = `${size.value}px`; });
-  const tr = h('select', { 'aria-label': 'Default translation' }, availableTranslations().map((t) => h('option', { value: t.id, selected: t.id === settings.translation }, `${t.id} — ${t.name}`)));
-  tr.addEventListener('change', () => setSetting('translation', tr.value));
-  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Reading & appearance'), h('p', 'These are remembered on this device.'),
-    row('Theme', 'Ink at night, parchment by day.', seg([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match system']], settings.theme, (v) => setSetting('theme', v))),
-    row('Accent colour', 'The highlight that runs through the whole app.', accentRow()),
-    row('Default translation', 'Used by the reader, search and verse previews.', h('label.field', { style: { maxWidth: '340px' } }, tr)),
-    row('Reading size', null, h('div.row', size, sample)),
-    row('Layout', 'Flowing paragraphs, or one verse per line.', seg([['paragraph', 'Paragraphs'], ['lines', 'Verse per line']], settings.layout, (v) => setSetting('layout', v))),
-    row('Verse numbers', null, toggle('verseNumbers', 'Verse numbers')),
-    row('Reduce motion', 'Turns off animation everywhere. Your system setting is respected automatically.', toggle('reduceMotion', 'Reduce motion')));
+function appearance(){
+  const theme=choices('theme',[['dark','Dark'],['light','Light'],['auto','System']],(id,name)=>h('button',name),'App theme');
+  theme.el.className='rc-choices';
+  const accent=choices('accent',accents.map(id=>[id,id]),id=>h('button.swatch',{'aria-label':id+' accent',title:id,style:{'--sw':'var(--c-'+id+')'}}),'Accent');
+  accent.el.className='accent-swatches';
+  const tr=h('select',{'aria-label':'Default translation',onchange:()=>setSetting('translation',tr.value)},
+    availableTranslations().map(t=>h('option',{value:t.id,selected:t.id===localId()},t.id+' · '+t.name)));
+  const page=h('div.verses');
+  const preview=h('div.reader.preview-sheet',h('div.preview-sample',page));
+  const open=more('#/read/luk/24/13','Open chapter');
+  const ref=h('b');
+  const art=painting('road');
+  const poster=h('div.preview-hero',art.el);
+  const sample=h('aside.preview-card.card',{'aria-label':'Live reading preview'},
+    poster,h('div.preview-top',ref,open),
+    h('div.preview-window',{tabindex:0,'aria-label':'Preview verses'},preview));
+  let layout=null,release=null,serial=0;
+  const apply=()=>{
+    applyReading(preview);
+    poster.hidden=!settings.readerArt||settings.readerFocus;
+    layout?.schedule();
+  };
+  const refresh=async()=>{
+    const id=++serial,edition=localId();
+    ref.textContent='Luke 24 · '+edition;
+    open.href='#/read/luk/24/13?t='+encodeURIComponent(edition);
+    try{
+      const lines=await getChapter(edition,bookIndex('luk'),24);
+      if(id!==serial)return;
+      page.replaceChildren(...lines.slice(12,36).map((text,i)=>h('span.v',{dataset:{v:13+i}},
+        h('sup.vn',13+i),h('span.vt',text),' ')));
+      apply();
+    }catch{if(id===serial)page.textContent='Open Luke 24 in this translation to load a preview.'}
+  };
+  const controls=h('div');
+  const resetControls=()=>controls.replaceChildren(readingControls(apply,false));
+  resetControls();
+  let previous=null;
+  const revert=h('button',{hidden:true,onclick:()=>{
+    if(!previous)return;
+    for(const [k,v] of Object.entries(previous))setSetting(k,v);
+    previous=null;revert.hidden=true;resetControls();apply();
+    toast('Restored your reading settings');
+  }},'Undo');
+  const presets=Object.entries(styles).map(([name,style])=>h('button',{onclick:()=>{
+    const {compactBars,...values}=READING;
+    previous=Object.fromEntries(Object.keys(values).map(k=>[k,settings[k]]));
+    for(const [k,v] of Object.entries({...values,...style}))setSetting(k,v);
+    revert.hidden=false;resetControls();apply();toast(name+' applied');
+  }},name));
+  const panel=h('div.card.set-card.pref-reader',
+    h('h2','Reading'),
+    h('p','Changes are saved on this device. You can adjust them again in any chapter.'),
+    h('div.pref-styles',h('div.rc-label','Start with a style',revert),h('div',presets)),controls);
+  const global=h('section.card.set-card.pref-theme',h('h2','Appearance'),
+    row('Theme',null,theme.el),row('Accent',null,accent.el),row('Default translation','For reading and search',h('label.field',tr)));
+  const el=h('section.pref-grid',h('div.set-stack',global,panel),sample);
+  apply();refresh();
+  return {el,mount(){
+    layout=readingLayout(preview);art.mount();
+    release=subscribe('settings',key=>{
+      if(key==='theme')theme.refresh();
+      if(key==='accent')accent.refresh();
+      if(key==='translation')refresh();
+    });
+  },destroy(){serial++;art.destroy();layout?.destroy();release?.()}};
 }
 
 function offline() {
-  const bar = h('i'); const status = h('small', { style: { display: 'block', marginTop: '8px' } }, '');
-  const line = h('div.progress-line', { hidden: true }, bar);
-  const supported = 'caches' in window;
-  let busy = false;
-  async function grab(pick, label) {
-    if (busy) return; busy = true; line.hidden = false; bar.style.width = '0%';
-    try {
-      const packs = await (await fetch(`${DATA_BASE}manifest.json`, { cache: 'no-cache' })).json();
-      const files = pick(packs);
-      const total = files.reduce((a, f) => a + f[1], 0);
-      const cache = await caches.open(DATA_CACHE);
-      let done = 0, failed = 0, i = 0;
-      const worker = async () => {
-        while (i < files.length) {
-          const [f, n] = files[i++]; const url = DATA_BASE + f;
-          try { if (!(await cache.match(url))) await cache.add(url); } catch { failed++; }
-          done += n; bar.style.width = `${(done / total) * 100}%`;
-          status.textContent = `${label}: ${Math.round(done / 1048576)} of ${Math.round(total / 1048576)} MB`;
-        }
-      };
-      await Promise.all(Array.from({ length: 6 }, worker));
-      status.textContent = failed ? `${label}: finished, but ${failed} files did not download. Try again on a better connection.` : `${label} is saved on this device.`;
-      if (!failed) toast('Saved for offline use');
-      navigator.storage?.persist?.();
-    } catch (e) { status.textContent = e.message || 'Download failed.'; }
-    busy = false; usage();
-  }
+  const status = h('small',{role:'status'});
+  const supported='caches' in window&&'serviceWorker' in navigator;
   const use = h('small');
   const usage = async () => {
     try { const e = await navigator.storage.estimate(); use.textContent = `Emmaus is using ${Math.round((e.usage || 0) / 1048576)} MB on this device.`; } catch { /* not supported */ }
@@ -92,20 +123,52 @@ function offline() {
     } catch { /* offline: just reload what is saved */ }
     location.reload();
   };
-  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Offline'),
-    h('p', live ? 'Offline mode is on. The app itself is already saved; anything you open is kept for next time.' : 'Once you open Emmaus from its web address, the app saves itself and everything you open is kept for next time.'),
+  return h('section.card.set-card#storage', h('h2', 'Offline'),
+    h('p',live?'Offline support is active. Save the books, voices and study tools you want available without a connection.':'Choose books, voices and study tools for offline reading and listening.'),
+    row('Downloads','Manage the recordings saved in this browser.',h('a.btn.btn-soft.btn-sm',{href:'#/downloads',html:icon('download')+'<span>Downloads</span>'})),
     row('Update', 'Get the newest version of Emmaus and reload. Your notes and Bibles are kept.',
       h('button.btn.btn-soft.btn-sm', { onclick: update, html: `${icon('refresh')}<span>Check for updates</span>` })),
     supported ? null : h('p.muted', 'This browser does not support offline storage.'),
-    line, status, h('div', { style: { marginTop: '10px' } }, use),
-    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'On an iPhone: open Emmaus in Safari, tap Share, then “Add to Home Screen”. It then opens full screen like an app, and what you save on the phone is kept there.'));
+    status, h('div', { style: { marginTop: '10px' } }, use),
+    h('p.muted', { style: { fontSize: '13px', margin: '14px 0 0' } }, 'On iPhone or iPad, open Emmaus in Safari, tap Share and choose “Add to Home Screen”. Open it from the Home Screen before saving downloads.'));
 }
 
-function data() {
+function syncCard(){
+  const status=h('p.sync-line',{role:'status'}),time=h('small.sync-time');
+  const primary=h('button.btn.btn-accent.btn-sm');
+  const stop=h('button.btn.btn-soft.btn-sm',{onclick:()=>pauseProgress()},'Turn off here');
+  const reset=h('button.btn.btn-ghost.btn-sm',{onclick:()=>{
+    if(confirm('Remove the private study copy and stop sync on other devices? Each device keeps its local notes and progress.'))void syncProgress('clear');
+  }},'Remove private copy');
+  const copies=h('a.lx-go',{href:'#/notes'},'See saved versions in My notes');
+  const details=h('details.sync-options',h('summary','Manage sync'),h('p','Turning off sync keeps the private copy. Removing it stops sync everywhere until you choose to turn it on again.'),h('div.sync-controls',stop,reset));
+  const el=h('section.card.set-card.sync-box#sync',
+    h('div.sync-copy',h('h2','Pick up on another device'),
+      h('p','Turn on sync in each browser where you use Emmaus. Your private site combines notes, highlights, study progress, saved words, playlists and listening positions for this account.'),
+      h('small','Reading preferences and downloads stay on this device. Offline changes sync when you reconnect.')),
+    h('div.sync-control',h('div.sync-controls',primary,time),status,copies,details));
+  let enabled;
+  const clean=watchProgress(s=>{
+    el.dataset.active=String(s.enabled);
+    if(enabled!==s.enabled){
+      enabled=s.enabled;
+      primary.replaceChildren(h('span',{html:icon('refresh')}),h('span',enabled?'Sync now':'Turn on sync'));
+      primary.onclick=()=>syncProgress(enabled?'sync':'link');
+    }
+    details.hidden=!enabled;
+    primary.disabled=s.active||s.offline;stop.disabled=reset.disabled=s.active;
+    copies.hidden=!s.copies;
+    status.textContent=s.offline?(enabled?'Offline · Changes will sync when connected.':'Connect to turn on sync.'):s.trouble||s.status||(enabled?'Sync is on':'Sync is off. Your study data stays in this browser.');
+    time.textContent=enabled&&s.time?'Last sync '+new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(s.time):'';
+    status.classList.toggle('problem',!!s.trouble);
+  });
+  return {el,clean};
+}
+function data(render) {
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   file.addEventListener('change', async () => {
     const f = file.files?.[0]; if (!f) return;
-    try { importData(await f.text()); toast('Backup restored'); } catch (e) { toast(e.message || 'That file could not be read', 'alert'); }
+    try { const message=importData(await f.text()); render(); toast(message); } catch (e) { toast(e.message || 'That file could not be read', 'alert'); }
     file.value = '';
   });
   const download = () => {
@@ -113,35 +176,35 @@ function data() {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup saved');
   };
   const n = Object.keys(state.docs).length + Object.keys(state.notes).length + Object.keys(state.highlights).length + Object.keys(state.bookmarks).length;
-  return h('section.card.set-card', { 'data-reveal': '' }, h('h2', 'Your data'),
-    h('p', 'There are no accounts and nothing is sent anywhere. Notes, highlights, reading history and course progress live only in this browser.'),
+  return h('section.card.set-card#backup', h('h2', 'Your data'),
+    h('p', CONFIG.online?'A backup saves your notes, highlights, reading history and progress in a file you control. It leaves downloads on this device.':'Notes, highlights, reading history and course progress live in this browser. A backup keeps a copy of your study data. Downloaded media and imported Bibles stay on this device.'),
     row('Back up', `${n} notes, highlights and bookmarks, plus your progress.`, h('button.btn.btn-soft.btn-sm', { onclick: download, html: `${icon('download')}<span>Save a backup file</span>` })),
-    row('Restore', 'Merge a backup file into this device.', h('button.btn.btn-soft.btn-sm', { onclick: () => file.click(), html: `${icon('upload')}<span>Choose file</span>` })),
-    row('Start over', 'Erase notes, highlights, history and progress on this device. Settings are kept.',
-      h('button.btn.btn-ghost.btn-sm', { onclick: () => { if (confirm('Erase all notes, highlights, reading history and course progress on this device? This cannot be undone.')) { wipe(); toast('Everything cleared'); } }, html: `${icon('trash')}<span>Erase</span>` })),
+    row('Restore', 'Merge study progress and listening positions. Alternate versions of notes go to My notes. This device keeps its settings.', h('button.btn.btn-soft.btn-sm', { onclick: () => file.click(), html: `${icon('upload')}<span>Choose file</span>` })),
+    row('Start over', 'Erase notes, highlights, history and progress on this device. Settings are kept.'+(CONFIG.online?' This turns off sync here and leaves your private copy intact.':''),
+      h('button.btn.btn-ghost.btn-sm', { onclick: () => { if (confirm('Erase all notes, highlights, reading history and course progress on this device? This cannot be undone.')) { try{wipe();render();toast('Study data cleared')}catch(e){toast(e.message,'alert')} } }, html: `${icon('trash')}<span>Erase</span>` })),
     file);
 }
 
-const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
-function about() {
-  return h('section.card.set-card#about', { 'data-reveal': '' }, h('h2', `About ${CONFIG.name}`),
-    h('p', 'On the road to Emmaus two travellers had the Scriptures opened to them and found their hearts burning. This app exists for that moment: careful tools, and courses that teach you to read for yourself. It is free, has no ads or accounts, and works without a connection.'),
-    h('div.credit', h('b', 'Bible text. '), 'Berean Standard Bible, King James Version, American Standard Version, Young’s Literal Translation and New Heart English Bible are in the public domain. Text files come from the ', link('https://github.com/scrollmapper/bible_databases', 'scrollmapper Bible databases'), '.'),
-    h('div.credit', h('b', 'Hebrew, Greek and lexicons. '), 'Tagged Hebrew Old Testament (TAHOT), tagged Greek New Testament (TAGNT) and the brief lexicons (TBESH, TBESG) are from ', link('https://github.com/STEPBible/STEPBible-Data', 'STEPBible Data'), ', created by Tyndale House, Cambridge (', link('https://www.stepbible.org', 'STEPBible.org'), '), licensed ', link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '. The data has been reformatted for this app.'),
-    h('div.credit', h('b', 'Cross-references. '), 'From ', link('https://www.openbible.info/labs/cross-references/', 'OpenBible.info'), ', licensed CC BY. Emmaus keeps the most-agreed references for each verse.'),
-    ...TRANSLATIONS.filter((t) => t.notice).map((t) => h('div.credit', h('b', `${t.id}. `), t.notice)),
-    h('div.credit', h('b', 'Narration. '), 'The Berean Standard Bible is read by Bob Souer, Barry Hays and Jordan Gilbert; their recordings are dedicated to the public domain and streamed from ', link('https://openbible.com/audio/', 'openbible.com'), '. Parts of the King James, American Standard and Young’s Literal versions are read by ', link('https://librivox.org', 'LibriVox'), ' volunteers; those recordings are in the public domain and streamed from the ', link('https://archive.org', 'Internet Archive'), '. Recordings of the ESV, NIV, NLT, CSB and NASB belong to their publishers, so Emmaus links to the publishers’ own free players instead of playing them.'),
-    h('div.credit', h('b', 'Typefaces. '), 'Fraunces, Literata, Inter and Noto Serif Hebrew, each under the SIL Open Font License.'),
-    h('div.credit', h('b', 'Courses and introductions. '), 'Written for Emmaus. They draw on widely shared scholarship about how biblical literature works, and they will contain mistakes: test everything against the text itself.'),
-    h('div.credit', h('b', 'Independence. '), 'Emmaus is an independent project. It is not affiliated with, endorsed by, or derived from the materials of BibleProject, Logos Bible Software (Faithlife), Crossway or Tyndale House Publishers.'),
-    h('div.credit', h('b', 'Keyboard. '), '⌘K or / opens search and commands. In the reader, ← and → change chapter.'));
-}
-
-export default async function view(ctx) {
-  const isAbout = ctx.params[0] === 'about';
-  const body = h('div.settings');
-  body.replaceChildren(...(isAbout ? [about(), offline(), data()] : [appearance(), offline(), data(), about()]));
-  const el = h('div.wrap-narrow',
-    h('header.page-head', h('div.kicker', isAbout ? 'About' : 'Settings'), h('h1', isAbout ? 'What this is, and who to thank.' : 'Make it yours.')), body);
-  return { el, title: isAbout ? 'About' : 'Settings' };
+export default async function view(ctx){
+  if(ctx.params[0]==='about')return aboutPage(ctx);
+  let prefs,installed=false,clean=null;
+  const body=h('div.settings');
+  function render(note){
+    prefs?.destroy();clean?.();
+    prefs=appearance();
+    const extra=[];
+    if(CONFIG.online){const widget=syncCard();extra.push(widget.el);clean=widget.clean}
+    const storage=offline();
+    const backup=data(render);
+    body.replaceChildren(prefs.el,h('div.pref-utilities',extra,storage,backup));
+    if(installed)prefs.mount();
+  }
+  render();
+  const el=h('div.preferences',h('header.pref-head',h('h1','Settings'),
+    h('div',CONFIG.online?more('#/settings?sync','Sync','refresh'):null,more('#/listen','Voices','headphones'),more('#/about','Credits'))),body);
+  return {el,title:'Settings',mounted(){
+    installed=true;prefs.mount();
+    const anchor=ctx.query.has('sync')?'#sync':ctx.query.has('bibles')?'#bibles':ctx.query.has('offline')?'#storage':ctx.query.has('backup')?'#backup':'';
+    if(anchor)requestAnimationFrame(()=>body.querySelector(anchor)?.scrollIntoView({block:'start'}));
+  },destroy(){installed=false;prefs.destroy();clean?.()}};
 }

@@ -1,7 +1,7 @@
 {
   "name": "Emmaus — Bible study",
   "short_name": "Emmaus",
-  "description": "Read five translations, study the Hebrew and Greek, follow 340,000 cross-references and take interactive courses. Works offline.",
+  "description": "Read and listen in eleven translations, study Hebrew and Greek, and follow interactive courses and maps. Save books and recordings for offline use.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

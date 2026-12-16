@@ -1,171 +1,267 @@
-// Home: the front door.
-import CONFIG from '../../../config.js';
-import { h, esc, $, $$, fmt } from '../lib/dom.js';
-import { icon } from '../lib/icons.js';
-import { BOOKS, SECTIONS, parseRef, formatRef, refHref } from '../lib/ref.js';
-import { getPassage } from '../lib/bible.js';
-import { state, lastRead, courseProgress, lessonDone, memoryStats } from '../lib/store.js';
-import { mountScene } from '../lib/scenes.js';
-import { createArcMap } from '../lib/arcs.js';
-import { splitWords, countUp, onVisible, tilt, reveal } from '../lib/motion.js';
-import { loadAllCourses, courseMinutes } from '../content/courses/index.js';
-import { ring } from '../lib/ui.js';
+import {activePlans} from '../lib/plans.js';
+import {planDay,jumpTo} from '../lib/playlist.js';
+import {h,plural} from '../lib/dom.js';
+import {icon} from '../lib/icons.js';
+import {BOOKS,SECTIONS,formatRef,refHref,parseRef} from '../lib/ref.js';
+import {getPassage,localId} from '../lib/bible.js';
+import {state,lastRead,memoryStats,settings,bookReadCount,courseProgress} from '../lib/store.js';
+import {animate,onVisible,reduced} from '../lib/motion.js';
+import {latestPosition} from '../lib/player.js';
+import {fmtTime} from '../lib/audio.js';
+import {painting,artThumb,artOf} from '../lib/painting.js';
+import {ic,courseCard,lessonHref,nextUnit,inProgress} from '../lib/school.js';
+import {loadCourse,COURSE_IDS} from '../content/courses/index.js';
+import {JOURNEYS} from '../content/atlas/journeys.js';
+import {MOMENTS} from '../content/moments.js';
 
-const DAILY = ['Ps 23:1-3', 'John 1:14', 'Isa 40:31', 'Rom 8:38-39', 'Lam 3:22-23', 'Matt 11:28-30', 'Phil 4:6-7', 'Josh 1:9', 'Prov 3:5-6', 'Ps 46:10', 'John 14:6', 'Mic 6:8', '2 Cor 5:17', 'Isa 53:5', 'Ps 119:105', 'Heb 4:12', 'Gal 2:20', 'Zeph 3:17', 'John 15:5', 'Rom 12:2', 'Ps 19:1', 'Deut 6:4-5', 'Isa 9:6', 'Eph 2:8-10', '1 John 4:19', 'Ps 27:1', 'Matt 5:14-16', 'Col 1:15-17', 'Rev 21:5', 'Gen 1:1', 'Num 6:24-26', 'Jer 29:11', 'Ps 139:13-14', 'John 3:16', 'Rom 5:8', '1 Cor 13:4-7', 'Hab 3:17-18', 'Ps 34:8', 'Isa 43:1-2', 'Luke 24:32', 'Phil 2:5-8', 'Ps 103:1-5', 'Matt 6:33', 'John 11:25-26', 'Rev 22:17'];
-
+const stories=[
+  ['The road to','Emmaus','Luke 24:13–35','Two travelers invite a stranger to stay. What opens their eyes at the table?','road','emmaus'],
+  ['The first','light','Genesis 1:1–5','Before there is a sun, a voice speaks into darkness. Listen for the first thing God calls good.','first-light',null],
+  ['Across','the sea','Exodus 14:10–31','The people are told to stand firm and then to go forward. Listen for who says each one.','crossing','exodus'],
+  ['The edge of','the field','Ruth 2:1–17','Ruth goes looking for grain. The reader overhears a quiet act of kindness.','harvest','ruth'],
+  ['A voice in','the storm','Mark 4:35–41','The wind has died down. Why are the people in the boat still afraid?','storm','lake'],
+  ['A promise','under the stars','Genesis 15:1–6','A man who longs for a child is invited outside to count the stars.','stars','promise'],
+  ['The meal on','the shore','John 21:1–14','After a long night of empty nets, a fire is already burning on the beach.','galilee','signs'],
+];
+const cap=(label,ico='')=>h('div.front-cap',ico?ic(ico):null,label);
+const more=(href,label)=>h('a.front-more',{href},label,ic('arrow-r'));
+const heading=(title,link)=>h('header.front-heading',h('h2',title),link);
+const localDay=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const nudge=(el,back=false)=>{
+  if(!reduced())animate(el,[{opacity:0,transform:'translate3d('+(back?-12:12)+'px,0,0)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.18,.8,.25,1)'});
+};
+function panorama(){
+  let index=0,scene=null,mounted=false,entry=null;
+  const layer=h('div.front-view');
+  const copy=h('div.front-copy',{'aria-live':'polite','aria-atomic':'true'});
+  const control=(dir,label)=>h('button.front-turn',{'aria-label':label,onclick:()=>show(index+dir)},ic(dir>0?'chev-r':'chev-l'));
+  const dots=stories.map(([a,b],i)=>h('button',{'aria-label':'Show '+a+' '+b,onclick:()=>show(i)},h('span')));
+  const pages=h('div.front-pager',{role:'group','aria-label':'Featured stories'},control(-1,'Previous story'),h('div.front-dots',dots),control(1,'Next story'));
+  const root=h('section.front-cover',{'aria-roledescription':'carousel','aria-label':'Stories from the Bible'},
+    layer,h('div.front-frame.front-cover-inner',copy,pages));
+  function show(i){
+    const back=i<index;
+    index=(i+stories.length)%stories.length;
+    const [a,b,ref,blurb,key,map]=stories[index],href=refHref(ref);
+    const next=painting(key,{seed:ref});
+    const previous=scene;
+    scene=next;
+    layer.append(next.el);
+    if(mounted)next.mount();
+    if(previous){
+      previous.destroy();
+      const wait=next.el.querySelector('img').decode?.();
+      const swap=()=>{
+        previous.el.remove();
+        if(scene===next&&!reduced())animate(next.el,[{opacity:.68},{opacity:1}],{duration:410});
+      };
+      if(wait)wait.then(swap,swap);else swap();
+    }
+    const inner=h('div',cap(formatRef(ref),'book'),
+      h('h1',a,' ',h('em',b)),h('p',blurb),
+      h('div.front-actions',
+        h('a.btn.school-primary',{href},ic('book'),'Read the story'),
+        h('a.btn.school-secondary',{href:href+'?listen=1&range=1'},ic('headphones'),'Listen'),
+        map?h('a.front-locate',{href:'#/atlas?journey='+map,'aria-label':'Open this journey in the atlas',title:'See the journey'},ic('map'),h('span','Journey')):null));
+    copy.replaceChildren(inner);
+    if(previous)nudge(inner,back);
+    dots.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+  }
+  show(0);
+  root.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault();e.stopPropagation();show(index+(e.key==='ArrowRight'?1:-1));
+      if(e.target.closest('.front-dots'))dots[index].focus({preventScroll:true});
+    }
+  });
+  root.addEventListener('touchstart',e=>{entry=e.touches.length===1&&!e.target.closest('button,a')?e.touches[0]:null},{passive:true});
+  root.addEventListener('touchend',e=>{
+    if(!entry||!e.changedTouches.length)return;
+    const dx=e.changedTouches[0].clientX-entry.clientX,dy=e.changedTouches[0].clientY-entry.clientY;
+    if(Math.abs(dx)>54&&Math.abs(dy)<Math.abs(dx)*.6)show(index+(dx<0?1:-1));
+    entry=null;
+  },{passive:true});
+  return {el:root,mount(){mounted=true;scene.mount()},destroy(){scene?.destroy()}};
+}
+function todaysReading(){
+  const line=h('blockquote'),title=h('h3'),hint=h('div.front-hint',{hidden:true});
+  const opening=more('#/read','Open chapter');
+  const change=h('button.front-switch',{'aria-label':'Another passage',title:'Another passage',onclick:()=>show(n+1)},ic('refresh'));
+  const sound=h('a.front-hear',{'aria-label':'Listen to this passage'},ic('headphones'),'Listen');
+  const where=h('a.front-where');
+  const reveal=h('button.front-peek',{'aria-expanded':'false',onclick:()=>{
+    hint.hidden=!hint.hidden;
+    reveal.setAttribute('aria-expanded',String(!hint.hidden));
+    reveal.replaceChildren(ic('bulb'),hint.hidden?'Show a clue':'Hide clue');
+    if(!hint.hidden)nudge(hint);
+  }},ic('bulb'),'Show a clue');
+  const top=cap('A question for today','sun');
+  const card=h('section.front-prompt',h('div.front-mini-head',top,change),title,line,where,
+    hint,h('div.front-prompts',reveal,sound,opening));
+  const day=localDay()%MOMENTS.length;
+  let n=day,version=0;
+  async function show(i) {
+    const request=++version;
+    n=i%MOMENTS.length;
+    const [ref,question,clue]=MOMENTS[n],tr=localId();
+    const href=refHref(ref);
+    opening.href=where.href=href;
+    sound.href=href+'?listen=1&range=1';
+    where.textContent=formatRef(ref)+' · '+tr;
+    top.replaceChildren(ic('sun'),n===day?'A question for today':'Read closely');
+    hint.textContent=clue;hint.hidden=true;
+    reveal.setAttribute('aria-expanded','false');
+    reveal.replaceChildren(ic('bulb'),'Show a clue');
+    title.textContent=question;
+    line.textContent='';line.setAttribute('aria-busy','true');
+    try{
+      const words=await getPassage(ref,tr);
+      if(request!==version)return;
+      line.textContent=words.map(v=>v.text).filter(Boolean).join(' ')||'Open the chapter to read this passage in context.';
+    }catch{if(request===version)line.textContent='This passage is unavailable offline. Open it once while connected.'}
+    if(request===version)line.removeAttribute('aria-busy');
+  }
+  return {el:card,mount:()=>show(n),destroy(){version++}};
+}
+function journeyCard(day){
+  const list=['macedonia','lake','exile','ruth','rome','emmaus','exodus','promise','jacob','paul','elijah','crossing','jonah','child','witnesses','letters'];
+  const chosen=JOURNEYS.find(j=>j.id===list[day%list.length])||JOURNEYS[0];
+  const map='#/atlas?journey='+chosen.id;
+  return h('article.front-journey',artThumb(chosen.art),
+    h('div',cap('Atlas · '+chosen.stops.length+' stops','map'),h('h3',chosen.title),h('p',chosen.question),
+      h('div.front-route-cta',h('a.front-map',{href:map},'Explore route',ic('arrow-r')),
+      h('a.front-hear',{href:map+'&listen=1'},ic('headphones'),'Listen'))));
+}
+const shortcut=(ico,over,title,href,color='gold')=>h('a.front-start',{href,dataset:{color}},
+  h('span.front-start-symbol',ic(ico)),h('div',h('small',over),h('b',title)),ic('chev-r'));
+function safeResume(x){
+  if(!x||typeof x.href!=='string'||!/^#\/(?:read|learn|atlas)(?:\/|\?)/.test(x.href))return null;
+  return x.href+(x.href.includes('?')?'&':'?')+'listen='+(x.category==='bible'?'1':'resume');
+}
+function nextReading(){
+  const active=activePlans()[0];
+  if(!active)return null;
+  const {plan,day,days,next,n}=active;
+  const queue=planDay(plan,day,next);
+  const destination='#/plans/'+plan.id;
+  const at=Math.max(0,next.findIndex(r=>!(active.st.seen||state.read)[r.b+'.'+r.c]));
+  const title=plan.lessons?.[day]?.[1]||formatRef(next[at]);
+  return h('section.rp-home',
+    h('a',{href:destination},ic('path'),h('div',h('small',plan.title+' · Day '+(day+1)+' of '+days.length),h('b',title))),
+    h('a',{href:jumpTo(queue,at)},ic('headphones'),'Listen'),
+    h('a',{href:refHref(next[at])},ic('book'),'Read'));
+}
+function shortcuts(){
+  const last=lastRead(),cards=memoryStats();
+  const list=h('div.front-quick');
+  const audio=['bible','lesson','journey'].map(latestPosition).filter(safeResume).sort((a,b)=>b.t-a.t)[0];
+  const ref=last&&BOOKS[last.b]?.v[last.c-1]?{b:last.b,c:last.c,ce:last.c,v:null,ve:null}:null;
+  const read=ref?shortcut('book','Continue reading · '+localId(),formatRef(ref),refHref(ref)):
+    shortcut('book','Open the Bible','Start in Genesis','#/read/gen/1');
+  const listen=audio?shortcut('headphones','Resume · '+fmtTime(audio.pos)+' / '+fmtTime(audio.duration),audio.title,safeResume(audio),'teal'):
+    shortcut('headphones','Listen to Scripture','Choose a voice','#/listen','teal');
+  const study=shortcut('cap',COURSE_IDS.length+' courses','Browse classes','#/learn','sky');
+  const savedIds=COURSE_IDS.filter(id=>state.courses[id]?.last);
+  if(savedIds.length)Promise.all(savedIds.map(loadCourse)).then(cs=>{
+    const c=inProgress(cs.filter(Boolean))[0];
+    if(c)study.replaceWith(shortcut('cap','Continue · '+c.title,nextUnit(c).title,lessonHref(c,nextUnit(c),'continue'),'sky'));
+  });
+  list.append(read,listen,study,cards.due?shortcut('seed','Memory cards',plural(cards.due,'card')+' due','#/cards','olive'):
+    shortcut('target','Five questions a day','Try a challenge','#/practice','olive'));
+  return list;
+}
 // Genesis 1:1, word by word (from the bundled interlinear data).
 const DEMO = [
   ['בְּרֵאשִׁית', 'bereshit', 'In the beginning', 'H7225G'], ['בָּרָא', 'bara', 'created', 'H1254A'], ['אֱלֹהִים', 'elohim', 'God', 'H0430G'],
   ['אֵת', 'et', '(object marker)', 'H0853'], ['הַשָּׁמַיִם', 'hashamayim', 'the heavens', 'H8064'], ['וְאֵת', "ve'et", 'and', 'H0853'], ['הָאָרֶץ', "ha'aretz", 'the earth', 'H0776G'],
 ];
 
-export default async function home() {
-  const el = h('div.home');
-  const last = lastRead();
-  const startHref = last ? refHref({ b: last.b, c: last.c, v: null, ce: last.c, ve: null }) : '#/read/jhn/1';
-
-  // ---------------------------------------------------------------- hero
-  const canvas = h('canvas.hero-canvas', { 'aria-hidden': 'true' });
-  const h1 = h('h1.hero-title');
-  h1.append(splitWords(h('span', 'Open the'), 120), h('br'), splitWords(h('span.shimmer-wrap', 'Scriptures.'), 420));
-  const hero = h('section.hero',
-    canvas, h('div.hero-veil'),
-    h('div.hero-inner',
-      h('div.kicker', { 'data-reveal': '', style: { '--i': 0 } }, CONFIG.tagline),
-      h1,
-      h('p.hero-sub', { 'data-reveal': 'blur', style: { '--i': 6 } },
-        'Read five translations side by side. Tap any verse to see its Hebrew or Greek, word by word. Follow 340,000 cross-references. Then take courses that trace one story from Genesis to Revelation.'),
-      h('div.hero-cta', { 'data-reveal': '', style: { '--i': 9 } },
-        h('a.btn.btn-gold', { href: startHref, html: `${icon('book')}<span>${last ? 'Continue reading' : 'Start reading'}</span>` }),
-        h('a.btn.btn-ghost', { href: '#/learn', html: `${icon('cap')}<span>Explore the courses</span>` })),
-      h('p.hero-note', { 'data-reveal': '', style: { '--i': 12 } }, 'Free. No account. Works offline. Your notes never leave your device.')),
-    h('a.hero-scroll', { href: '#/', 'aria-label': 'Scroll down', onclick: (e) => { e.preventDefault(); $('.home-continue, .home-stats', el)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, html: icon('chev-d') }));
-  el.append(hero);
-
-  // ---------------------------------------------------------------- continue
-  const cont = h('section.wrap.home-continue');
-  el.append(cont);
-
-  // ---------------------------------------------------------------- stats
-  const stats = [[31102, 'verses in five translations'], [447444, 'Hebrew & Greek words, each one tappable'], [341421, 'cross-references'], [17002, 'lexicon entries']];
-  const statEls = stats.map(([n, label], i) => h('div.stat', { 'data-reveal': '', style: { '--i': i } }, h('b', '0'), h('span', label)));
-  const statsSec = h('section.wrap.home-stats', statEls);
-  el.append(statsSec);
-  onVisible(statsSec, () => statEls.forEach((s, i) => setTimeout(() => countUp(s.firstChild, stats[i][0]), i * 120)));
-
-  // ---------------------------------------------------------------- study tools: Memory cards
-  const mem = memoryStats();
-  const toolsSec = h('section.wrap.home-tools',
-    h('a.card.card-hover.tilt.tool-card', { href: '#/cards', dataset: { color: 'olive' }, 'data-reveal': '', style: { '--i': 0 } },
-      h('div.course-glyph', { html: icon('seed') }),
-      h('h3', 'Memory cards'),
-      h('p', 'Spaced repetition for hidden treasure: add verses as you read, and each one returns right before you would forget it.'),
-      h('div.course-meta', h('span.chip.chip-accent', mem.total ? `${fmt(mem.total)} cards · ${mem.due} due` : 'Start a deck'), h('span.spacer'), h('span.cont-go', { html: icon('arrow-r') }))));
-  el.append(toolsSec);
-  toolsSec.querySelectorAll('.tool-card').forEach((c) => tilt(c, 5));
-
-  // ---------------------------------------------------------------- feature: word by word
-  const demoRow = h('div.demo-words', { dir: 'rtl' }, DEMO.map(([w, t, g, id], i) =>
-    h('a.demo-word', { href: `#/word/${id}`, dir: 'ltr', style: { '--i': i }, 'data-reveal': 'scale' }, h('span.heb', w), h('em', t), h('small', g))));
-  el.append(h('section.wrap.feature',
-    h('div.feature-copy', { 'data-reveal': 'left' },
-      h('div.kicker', 'Original languages'),
-      h('h2', 'Every word, in the language it was written.'),
-      h('p', 'Tap a verse and its Hebrew or Greek unfolds beneath it — pronunciation, grammar, meaning, and every other place that word appears. No seminary required.'),
-      h('a.btn.btn-ghost.btn-sm', { href: '#/read/gen/1/1', html: `<span>Try it on Genesis 1:1</span>${icon('arrow-r')}` })),
-    h('div.feature-demo.card', { 'data-reveal': 'right' },
-      h('div.demo-cap', h('span.kicker', 'Genesis 1:1'), h('span.muted', 'Hover or tap a word')),
-      demoRow,
-      h('p.demo-eng.serif', '“In the beginning God created the heavens and the earth.”'))));
-
-  // ---------------------------------------------------------------- feature: arcs
-  const arcCanvas = h('canvas.arc-mini', { 'aria-label': 'Map of cross-references across the Bible' });
-  const arcSec = h('section.wrap.feature.feature-rev',
-    h('div.feature-demo.card.arc-card', { 'data-reveal': 'left' }, arcCanvas,
-      h('div.arc-mini-labels', h('span', 'Genesis'), h('span', 'Psalms'), h('span', 'Isaiah'), h('span', 'Matthew'), h('span', 'Revelation'))),
-    h('div.feature-copy', { 'data-reveal': 'right' },
-      h('div.kicker', 'Cross-references'),
-      h('h2', 'Sixty-six books that never stop talking to each other.'),
-      h('p', 'Each arc joins two chapters that quote, echo or answer one another. Open any verse to follow its threads — or explore the whole web at once.'),
-      h('a.btn.btn-ghost.btn-sm', { href: '#/explore', html: `<span>Explore the map</span>${icon('arrow-r')}` })));
-  el.append(arcSec);
-  let arcMap = null;
-  onVisible(arcSec, () => { arcMap = createArcMap(arcCanvas, { compact: true }); }, { threshold: 0.15 });
-
-  // ---------------------------------------------------------------- courses
-  const rail = h('div.course-rail');
-  el.append(h('section.home-courses',
-    h('div.wrap.section-title', { 'data-reveal': '' }, h('div', h('div.kicker', 'Courses'), h('h2', 'Learn to read it for yourself.')), h('a', { href: '#/learn' }, 'All courses →')),
-    rail));
-
-  // ---------------------------------------------------------------- canon ribbon
-  const ribbon = h('div.ribbon');
-  const tip = h('div.ribbon-tip', 'Hover a book');
-  BOOKS.forEach((bk, i) => {
-    const bar = h('a.ribbon-bar', { href: `#/library/${bk.id}`, 'data-color': SECTIONS[bk.sec].color, 'aria-label': bk.name, style: { '--h': `${14 + Math.sqrt(bk.v.length / 150) * 86}%`, '--i': i } });
-    bar.addEventListener('pointerenter', () => { tip.innerHTML = `<b>${esc(bk.name)}</b> · ${bk.v.length} chapter${bk.v.length > 1 ? 's' : ''} · ${SECTIONS[bk.sec].name}`; tip.dataset.color = SECTIONS[bk.sec].color; });
-    ribbon.append(bar);
+function shelf(){
+  let chosen=-1;
+  const status=h('span.front-shelf-label');
+  const navigate=h('a.front-shelf-link');
+  const rows=h('div.front-spines',{'aria-label':'Bible books'});
+  const color=n=>SECTIONS[BOOKS[n].sec].color;
+  const legend=h('div.front-colors',Object.entries(SECTIONS).map(([id,entry])=>h('button',{dataset:{color:entry.color},onclick:()=>show(BOOKS.findIndex(b=>b.sec===id))},h('i'),entry.name)));
+  const choose=h('select',{'aria-label':'Choose a Bible book',onchange:e=>show(+e.target.value)},BOOKS.map((b,n)=>h('option',{value:n,text:b.name})));
+  const buttons=BOOKS.map((book,n)=>{
+    const btn=h('button.front-spine',{title:book.name,'aria-label':book.name,
+      style:{'--height':(12+88*Math.sqrt(book.v.length/150))+'%'},dataset:{color:color(n)},onclick:()=>show(n),
+      onkeydown:e=>{
+        if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+          e.stopPropagation();e.preventDefault();
+          const i=e.key==='Home'?0:e.key==='End'?BOOKS.length-1:(n+BOOKS.length+(e.key==='ArrowRight'?1:-1))%BOOKS.length;
+          show(i);buttons[i].focus({preventScroll:true});
+        }
+      }},h('span'));
+    return btn;
   });
-  const ribbonSec = h('section.wrap.home-ribbon',
-    h('div.section-title', { 'data-reveal': '' }, h('div', h('div.kicker', 'The library'), h('h2', 'One shelf. Sixty-six books.')), h('a', { href: '#/library' }, 'Browse the library →')),
-    h('div.card.ribbon-card', { 'data-reveal': 'scale' }, tip, ribbon,
-      h('div.ribbon-legend', Object.values(SECTIONS).map((s) => h('span', { 'data-color': s.color }, h('i'), s.name)))));
-  el.append(ribbonSec);
-  onVisible(ribbon, () => ribbon.classList.add('in'), { threshold: 0.3 });
-
-  // ---------------------------------------------------------------- verse of the day
-  const ref = parseRef(DAILY[Math.floor(Date.now() / 864e5) % DAILY.length]);
-  const votd = h('blockquote.votd-text.serif', '…');
-  el.append(h('section.wrap-narrow.votd', { 'data-reveal': 'blur' },
-    h('div.kicker', 'Today'),
-    votd,
-    h('a.votd-ref', { href: refHref(ref), html: `<span>${esc(formatRef(ref))}</span>${icon('arrow-r')}` })));
-  getPassage(ref, 'BSB').then((vs) => { votd.textContent = `“${vs.map((v) => v.text).join(' ').replace(/^[“"]|[”"]$/g, '')}”`; }).catch(() => { votd.textContent = formatRef(ref); });
-
-  // ---------------------------------------------------------------- footer
-  el.append(h('footer.footer', h('div.wrap',
-    h('span', `${CONFIG.name} — free Bible study for everyone.`),
-    h('span', h('a', { href: '#/plans' }, 'Reading plans'), ' · ', h('a', { href: '#/notes' }, 'My notes'), ' · ', h('a', { href: '#/about' }, 'About & credits')))));
-
-  // ---------------------------------------------------------------- async sections
-  loadAllCourses().then((courses) => {
-    // continue cards
-    const cards = [];
-    if (last) {
-      const r = { b: last.b, c: last.c, v: null, ce: last.c, ve: null };
-      cards.push(h('a.card.card-hover.cont-card', { href: refHref(r), 'data-color': SECTIONS[BOOKS[last.b].sec].color },
-        h('div.cont-ic', { html: icon('book') }), h('div', h('small', 'Continue reading'), h('b', formatRef(r))), h('span.cont-go', { html: icon('arrow-r') })));
-    }
-    const active = courses.map((c) => ({ c, p: courseProgress(c) })).filter((x) => x.p.done > 0 && x.p.done < x.p.total)[0];
-    if (active) {
-      const next = active.c.lessons.find((l) => !lessonDone(active.c.id, l.id));
-      cards.push(h('a.card.card-hover.cont-card', { href: `#/learn/${active.c.id}/${next.id}`, 'data-color': active.c.color },
-        ring(active.p.pct, `${active.p.pct}%`), h('div', h('small', `Continue · ${active.c.title}`), h('b', next.title)), h('span.cont-go', { html: icon('arrow-r') })));
-    }
-    if (state.streak.n > 1) {
-      cards.push(h('div.card.cont-card', { 'data-color': 'ember' }, h('div.cont-ic', { html: icon('flame') }), h('div', h('small', 'Streak'), h('b', `${state.streak.n} days in a row`))));
-    }
-    if (cards.length) { cont.append(h('div.cont-grid', cards)); cards.forEach((c, i) => { c.dataset.reveal = ''; c.style.setProperty('--i', i); }); }
-
-    // course rail
-    courses.forEach((c, i) => {
-      const p = courseProgress(c);
-      const card = h('a.card.card-hover.tilt.course-card', { href: `#/learn/${c.id}`, 'data-color': c.color, 'data-reveal': '', style: { '--i': Math.min(i, 6) } },
-        h('div.course-glyph', { html: icon(c.glyph) }),
-        h('span.chip.chip-accent', c.level),
-        h('h3', c.title), h('p', c.subtitle),
-        h('div.course-meta', h('span', `${c.lessons.length} lessons`), h('span', `${courseMinutes(c)} min`), p.done ? h('span.done', `${p.pct}%`) : null),
-        h('div.bar', { style: { '--p': p.pct } }, h('i')));
-      tilt(card, 5);
-      rail.append(card);
-    });
-    reveal(el);
-  });
-
-  let scene = null;
-  return {
-    el,
-    mounted() { scene = mountScene(canvas, 'light'); requestAnimationFrame(() => h1.querySelectorAll('.split-target').forEach((s) => s.classList.add('in'))); },
-    destroy() { scene?.destroy(); arcMap?.destroy(); },
-  };
+  rows.append(...buttons);
+  function show(n){
+    const book=BOOKS[n];
+    if(!book)return;
+    chosen=n;
+    buttons.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===n));b.tabIndex=n===i?0:-1});
+    choose.value=String(n);
+    const read=bookReadCount(n,book.v.length);
+    navigate.href='#/library/'+book.id;
+    navigate.replaceChildren('Study '+book.name,ic('arrow-r'));
+    status.textContent=SECTIONS[book.sec].name+' · '+plural(book.v.length,'chapter')+(read?' · '+read+' read':'');
+    status.dataset.color=color(n);
+  }
+  show(lastRead()?.b||0);
+  return h('section.front-shelf',heading('Browse all 66 books',more('#/library','Library')),
+    h('div.front-bindery',h('div.front-book-picker',choose,status,navigate),rows,legend));
+}
+function featuredClasses(){
+  const row=h('div.front-courses');
+  const roll=COURSE_IDS.filter(id=>!['whole-story','ruth','exodus'].includes(id));
+  const active=COURSE_IDS.filter(id=>state.courses[id]?.last).sort((a,b)=>state.courses[b].t-state.courses[a].t);
+  const visible=()=>innerWidth<700?2:innerWidth<1120?2:innerWidth<1520?3:innerWidth<2070?4:innerWidth<2870?5:6;
+  const ids=[...new Set([active[0],...['whole-story','exodus','ruth'],...roll.slice(localDay()%roll.length),...roll])].filter(Boolean);
+  let count=0,alive=true;
+  async function fill(){
+    const next=visible();
+    if(next===count)return;
+    count=next;
+    const courses=(await Promise.all(ids.slice(0,next).map(loadCourse))).filter(Boolean);
+    if(!alive||count!==next)return;
+    row.replaceChildren(...courses.map(c=>courseCard(c)));
+    row.style.setProperty('--front-count',courses.length||1);
+  }
+  return {el:h('section.front-learn',heading('In the classroom',more('#/learn','All courses')),row),
+    mount(){fill();addEventListener('resize',fill)},destroy(){alive=false;removeEventListener('resize',fill)}};
+}
+function tools(){
+  let arcs=null,unwatch=null,gone=false;
+  const graph=h('canvas',{'aria-label':'Links across the chapters of the Bible'});
+  const link=h('a.front-links',{href:'#/explore'},cap('Cross-references','compass'),h('h3','Follow a connection'),graph,
+    h('div.front-links-labels',h('span','Genesis'),h('span','Psalms'),h('span','Revelation')),h('span.front-more','Explore the connections',ic('arrow-r')));
+  const terms=h('div.front-hebrew',{dir:'rtl'},DEMO.map(([form,sound,meaning,id])=>h('a',{dir:'ltr',href:'#/word/'+id+'?ref=Genesis+1%3A1'},
+    h('span',{lang:'he',dir:'rtl'},form),h('em',sound),h('small',meaning))));
+  const card=h('div.front-words',cap('Word study','lang'),h('h3','Genesis 1:1 in Hebrew'),h('p','Read from right to left. Choose a word to find it elsewhere in the Bible.'),terms,more('#/read/gen/1/1','Study the verse'));
+  const el=h('section.front-tools',card,link);
+  return {el,mount(){
+    unwatch=onVisible(link,async()=>{
+      const {createArcMap}=await import('../lib/arcs.js');
+      if(!gone)arcs=createArcMap(graph,{compact:true});
+    },{threshold:.1});
+  },destroy(){gone=true;arcs?.destroy();unwatch?.()}};
+}
+export default function home(){
+  const cover=panorama(),today=todaysReading(),library=featuredClasses(),study=tools();
+  const shortcuts2=[
+    ['path','Reading plans','#/plans'],['headphones','Audio library','#/listen'],['seed','Memory cards','#/cards'],
+    ['note','My notes','#/notes'],['bookmark','My learning','#/learn?tab=mine'],['external','BibleProject','#/learn?tab=online']];
+  const links=h('nav.front-paths',{'aria-label':'My tools'},shortcuts2.map(([name,label,href])=>h('a',{href},ic(name),label)));
+  const front=h('div.front-page',
+    cover.el,
+    h('div.front-frame.front-body',
+      shortcuts(),nextReading(),
+      h('div.front-duet',today.el,journeyCard(localDay())),
+      library.el,links,study.el,shelf(),
+      h('footer.front-footer',h('a',{href:'#/about'},'About Emmaus & credits'),h('span.spacer'),
+        h('a',{href:'#/settings'},'Reading settings',ic('sliders')))));
+  const parts=[cover,today,library,study];
+  return {el:front,mounted(){parts.forEach(p=>p.mount())},destroy(){parts.forEach(p=>p.destroy())}};
 }

@@ -2,81 +2,50 @@
 
 **Hearts burning. Scriptures opened.**
 
-Emmaus is a free Bible study web app. It is a plain static site: no server, no accounts, no ads, no tracking. Everything it needs is in this repository, so it keeps working for as long as the files are hosted, and after the first visit it works with no connection at all.
+[Open Emmaus](https://wesley-d5.github.io/emmaus/) · [Find a first lesson](https://wesley-d5.github.io/emmaus/#/learn?tab=start) · [Explore a word](https://wesley-d5.github.io/emmaus/#/word/G3056)
 
-## What is in it
+Emmaus is a free Bible reader and school. Open a passage, ask a question about a particular word, follow a journey on the map, or hear a lesson. Reading history, annotations and progress stay in the current browser profile. Use the backup and restore tools when changing devices or sites.
 
-- **Reader.** Eleven translations — NIV, ESV, NLT, KJV, CSB, NASB, NRSV, BSB, ASV, YLT and NHEB, ordered by popularity — all bundled in `data/text/`, side-by-side view, verse-per-line or paragraph layout, read aloud, highlights in five colours, notes and bookmarks.
-- **Listen.** Human narration, streamed, with the verse being read lit up as it goes: three narrators for the whole BSB, LibriVox volunteers for the ASV New Testament and parts of the KJV and YLT. Where a translation has no recording that may be played inside another app (NIV, NLT, CSB, NASB, NRSV, NHEB), a narrator reads the BSB while you follow along, and the menu links to the publisher's own free player. The device's built-in voice works offline for everything.
-- **Original languages.** Tap any verse to see its Hebrew or Greek word by word, with transliteration, gloss and grammar. Every word opens a word study: definition, how it is translated, and every place it occurs.
-- **Cross-references.** 341,421 of them, shown beside each verse.
-- **Explore.** A zoomable atlas of the whole web of cross-references: pinch, drag or scroll from the whole canon down to one chapter, tap a book or chapter to light up its links, isolate the links between two books, filter by Testament or strength, and open any link to read the verses on both ends. Works with touch on phones and with a mouse or trackpad on laptops.
-- **Search.** Whole-Bible search with exact phrases, prefixes and exclusions, plus Hebrew and Greek words by meaning, sound or Strong's number.
-- **Library.** A short introduction to each of the 66 books: what it is, how it is built, key verses, and where it fits.
-- **Courses.** Eleven interactive courses (67 lessons) that teach how to read biblical narrative, poetry and the storyline of the whole Bible. Lessons are built from interactive pieces: mirror structures, linked passages, timelines, threads traced across the canon, quizzes and reflection prompts.
-- **Reading plans**, progress tracking, backup and restore, light and dark themes, reduced-motion support, installable on a phone.
-- **Memory cards.** “Thy word have I hid in mine heart” — with a system. Add verses from the reader's selection bar, your highlights, or a reference box; spaced repetition brings each one back exactly when forgetting would take it (one day, three, seven, a month). Streaks included. Everything stays on the device.
-- **Accent colours.** Ten palettes (gold, ember, rose, violet, lapis, teal, olive, sky, coral, magenta) in Settings → Reading & appearance; the whole site re-tints instantly and the choice is remembered.
-- **Notes.** A notebook of your own pages: a title, free-form writing, and any verses you attach — from the reader's selection bar, from your highlights, or by typing a reference. Stored on the device, included in backups.
-- **Made for the home screen.** Installed on an iPhone or Android home screen it runs full screen, has its own Back button, respects the notch and home indicator, and picks up where you left off.
+## Start here
 
-## Put it online (GitHub Pages)
+- **Follow a story.** Open [Genesis 33](https://wesley-d5.github.io/emmaus/#/gallery/gen/33), see the brothers on the road and compare the artist’s choices with the text. Each of the 1,189 chapters has a painting and a listening question. Images are AI-assisted acrylic-style interpretations. Archaeology can inform materials, buildings and places. Clothing, faces, gestures and scene layouts often have to be imagined.
+- **Learn at your own pace.** Choose a few interests for a three-lesson route. Each course has its own reading list. You can try a translation, listen to a scene, take a speaking part, rearrange a story or test a claim against a passage.
+- **Study a word in its sentence.** Open a verse, then a Hebrew or Greek word. Follow forms, meanings and other occurrences. Selected passages add historical background and differing readings, with links for further study. A short gloss is only a starting point.
+- **Read comfortably.** Use the reading settings to adjust typography, spacing, layout and motion. The reader can collapse its controls as you move down the page and restore them on the way back up.
+- **Come back tomorrow.** Keep notes, highlights, memory cards and reading plans on your device. The library has introductions to all 66 books. Search by phrase, prefix, word or Strong’s number.
 
-1. Push this folder to a GitHub repository.
-2. In the repository: **Settings → Pages → Build and deployment → Deploy from a branch**, pick `main` and `/ (root)`, and save.
-3. A minute or two later the site is live at `https://<your-username>.github.io/<repository>/`.
+## Listening
 
-Any static host works the same way (Cloudflare Pages, an S3 bucket, a USB stick with a local server). There is no build step.
+Choose a narrator in the player. The app distinguishes recorded readers, AI voices, a device’s built-in speech, publisher players and personal imports. A publisher’s player or website may require internet access or a separate account. Printed editions can differ from a reader’s recording.
 
-## Run it on your own computer
+| Feature | Public site | Edition with a full media library |
+| --- | --- | --- |
+| Human Bible audio | BSB, KJV, ASV and YLT from public recordings, plus publisher options | Local recordings in those four translations, plus publisher options |
+| Cedar | Generates English audio in the browser for any of the eleven editions after a one-time model download of about 110 MB | Recorded AI narration for each chapter |
+| Olive and Cedar for teaching | Lesson and journey tracks and chapter questions from GitHub Releases | The same teaching voices from the host |
+| Dramatic readings | Selected BSB scenes with an AI cast | The same scenes |
 
-```bash
-python3 -m http.server 4173
-```
+The public Cedar player downloads its model from Hugging Face and checks the file before use. It generates speech on the device. Its pace depends on the hardware. For offline use, save the relevant text and voice while connected, then try them in airplane mode. Remote streams still require a connection. Download options depend on the site and available storage.
 
-Then open <http://localhost:4173>. (Opening `index.html` directly from disk will not work, because browsers block module scripts on `file://`.)
+## Preview a checkout
 
-## Read the whole Bible aloud, on your own machine
+With a recent Node.js installation, run `npm run serve` and open [localhost on port 4173](http://localhost:4173/). The preview supports audio seeking. Without the optional media library it selects public recordings. For a different port use `node tools/serve.mjs 4180`.
 
-Most translations already have free human narration that the Listen menu links to. Two of them (NRSV, NHEB) do not — so Emmaus grows its own: it synthesises the entire Bible locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an Apache-2.0 speech model, on your own computer. No API, no cloud, nothing leaves the machine.
+The app uses HTML, CSS and JavaScript modules. `index.html` starts `assets/js/main.js`. The router loads screens from `assets/js/views/`. Public hosting uses GitHub Pages at the repository root on `main`. The public audio manifest points at the two teaching releases for this project. Update `assets/js/lib/distribution.js` to use your own releases if you maintain a fork.
 
-```bash
-uv venv tools/.venv-tts --python 3.12
-uv pip install --python tools/.venv-tts/bin/python kokoro-onnx numpy
+## Working on the app
 
-tools/.venv-tts/bin/python tools/tts_bible.py --list-voices   # 28 English voices
-tools/.venv-tts/bin/python tools/tts_bible.py NRSV --voice af_heart --jobs 1 --provider cpu
-tools/run-tts-overnight.sh        # NRSV then NHEB, overnight, resumable
-```
-
-Each chapter becomes a small M4A in `data/audio/<TR>/`, tracked by a resumable index; on an M4 Max a whole Bible takes about ten hours. The reader picks the generated audio up by itself (“This device · reads the …”). Audition voices in `data/audio/_samples/`.
-
-## Changing things
-
-| To change | Edit |
+| To change | Start with |
 | --- | --- |
-| App name, tagline | `config.js` |
-| Colours, type, motion | `assets/css/base.css` (the tokens at the top) |
-| A course, or add a new one | `assets/js/content/courses/` — see `tools/COURSES.md` |
-| Book introductions | `assets/js/content/book-intros.js` |
-| Reading plans | `assets/js/views/plans.js` |
+| App name and tagline | `config.js` |
+| Typography and reading controls | `assets/css/reading.css`, `assets/js/views/reader.js` |
+| A course | `assets/js/content/courses/`, `assets/js/content/workshop.js`, `tools/COURSES.md` |
+| Starting interests and course references | `assets/js/content/starters.js`, `assets/js/content/course-sources.js` |
+| Word and passage discussions | `assets/js/content/word-stories.js`, `assets/js/content/passage-voices.js` |
+| Chapter art and gallery notes | `assets/js/content/paintings.js`, `assets/js/content/art-notes.js` |
+| Narration and playback | `tools/narration/`, `assets/js/lib/audio.js`, `assets/js/lib/player.js` |
 
-After changing any file, run this so installed copies pick up the update:
-
-```bash
-node tools/build-precache.mjs
-```
-
-Check course content with `node tools/validate-courses.mjs` and introductions with `node tools/validate-intros.mjs`.
-
-
-## How it is built
-
-- Vanilla JavaScript modules, CSS and HTML. No framework, no bundler, no dependencies.
-- `index.html` loads `assets/js/main.js`, a small hash router that lazy-loads one module per screen from `assets/js/views/`.
-- `data/` holds the Bible as small JSON files, one per book, fetched on demand and cached by the service worker (`sw.js`).
-- `tools/build-data.mjs` converts the raw sources into `data/`. `tools/fetch-sources.sh` downloads those sources and rebuilds everything from scratch.
-- Notes, highlights and progress are stored in the browser's `localStorage` under one key, `emmaus:v1`.
+Run `npm run validate` to check courses, chapters, art, passages and language tools. Rebuild the chapter index with `node tools/build-chapters.mjs` when course references change. For spoken changes, regenerate and verify both sets of teaching tracks and timings before release. `node tools/narration/lessons.mjs --verify` checks narration fingerprints. On the media build host run `node tools/build-precache.mjs` to refresh the inventory, offline packs and service worker version.
 
 ## Sources and licences
 
@@ -87,11 +56,12 @@ Check course content with `node tools/validate-courses.mjs` and introductions wi
 | Tagged Hebrew OT (TAHOT), tagged Greek NT (TAGNT), brief lexicons (TBESH, TBESG) | [STEPBible Data](https://github.com/STEPBible/STEPBible-Data), Tyndale House, Cambridge — [STEPBible.org](https://www.stepbible.org) | CC BY 4.0 (reformatted for this app) |
 | Cross-references | [OpenBible.info](https://www.openbible.info/labs/cross-references/) | CC BY |
 | BSB narration (Bob Souer, Barry Hays, Jordan Gilbert) | [openbible.com](https://openbible.com/audio/), streamed | Public domain (CC0) |
-| KJV, ASV and YLT narration (selected books) | [LibriVox](https://librivox.org) volunteers, streamed from the [Internet Archive](https://archive.org) | Public domain |
-| Fraunces, Literata, Inter, Noto Serif Hebrew | Their respective authors | SIL Open Font License 1.1 |
+| Public KJV, ASV and YLT readings | [LibriVox](https://librivox.org) volunteers, streamed from the [Internet Archive](https://archive.org) | Public domain |
+| Fraunces, Literata, Inter, Noto Serif Hebrew, Atkinson Hyperlegible Next | Their respective authors | SIL Open Font License 1.1 |
+| Generated readings | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) | [Voice credits and runtime notices](data/voice/NOTICE.txt) |
 | App code | This project | MIT |
 | Courses and book introductions | This project | CC BY-SA 4.0 |
 
-The ESV, NLT, NIV, NASB, CSB and NRSV are copyrighted by their publishers; their notices travel with the app (Settings → About). No audio is stored in this repository; the only generated audio is the local Kokoro narration described above, which lives in the git-ignored `data/audio/` folder. The map of LibriVox files is `assets/js/lib/audio-lv.js`.
+The ESV, NLT, NIV, NASB, CSB and NRSV are copyrighted by their publishers. See the notices in About. Texts and third-party audio retain their respective terms. The public repository includes selected edited public-domain chapters and original dramatic readings. The voice menu identifies edits, including passages that combine human and generated speech. Files you import stay on your device.
 
-Emmaus is an independent project. It is not affiliated with, endorsed by, or derived from the materials of BibleProject, Logos Bible Software (Faithlife), Crossway or Tyndale House Publishers. The courses are original writing and will contain mistakes; corrections are welcome.
+Emmaus is independent. Mentioning an outside resource does not imply affiliation or endorsement. Corrections to the lessons, illustrations and study notes are welcome.

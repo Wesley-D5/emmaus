@@ -1,3 +1,4 @@
+import {studyUrl} from '../lib/study-url.js';
 // Search: every verse of a translation, plus Hebrew/Greek words by meaning, sound or Strong's number.
 import { h, esc, fmt, plural, markTerms, debounce } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
@@ -20,8 +21,11 @@ export default async function view(ctx) {
   const modeSeg = h('div.seg', h('button.on', { dataset: { m: 'all' } }, 'All words'), h('button', { dataset: { m: 'any' } }, 'Any word'));
   const out = h('div.search-out');
 
+  const lexLink=h('a.btn.btn-soft',{href:'#/words'},h('i',{html:icon('lang')}),'Word study');
+  const updateLex=()=>lexLink.href='#/words'+(q.trim()?'?q='+encodeURIComponent(q.trim()):'');
+  updateLex();
   const el = h('div.wrap.search-page',
-    h('header.page-head', h('div.kicker', 'Search'), h('h1', 'Find anything.')),
+    h('header.page-head.lx-line', h('h1', 'Search the Bible'),lexLink),
     h('div.search-box', h('label.field', { html: icon('search') }, input)),
     h('div.search-opts', trSel, scopeSel, modeSeg,
       h('span.muted', { style: { fontSize: '12.5px', marginLeft: 'auto' } }, 'Tips: "exact phrase" · prefix* · -exclude')),
@@ -29,10 +33,10 @@ export default async function view(ctx) {
 
   const go = debounce(() => {
     const next = `#/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`;
-    if (location.hash !== next) history.replaceState(history.state, '', next);
+    if (location.hash !== next) studyUrl(next);
     runSearch();
   }, 220);
-  input.addEventListener('input', () => { q = input.value; bookFilter = -1; go(); });
+  input.addEventListener('input', () => { q = input.value; updateLex(); bookFilter = -1; go(); });
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const r = parseRef(q);

@@ -1,5 +1,11 @@
-// Local, private persistence. Everything lives in this browser's localStorage.
+// Local notes, progress and reading preferences. Audio files have their own storage.
+import {combineBackup} from './backup.js';
 const KEY = 'emmaus:v1';
+export const POSITION_KEY='emmaus:audio:v2';
+export function readPositions(){
+  try{const values=JSON.parse(localStorage.getItem(POSITION_KEY));return Array.isArray(values)?values:[]}
+  catch{return []}
+}
 
 const DEFAULTS = {
   settings: {
@@ -7,6 +13,11 @@ const DEFAULTS = {
     translation: 'BSB',
     parallel: '',             // second translation id or ''
     fontSize: 19,
+    readerFace: 'book', readWeight: 370, readHeight: 1.78, readSpacing: 0,
+    readWidth: 96, readColumns: 'auto', readPaper: 'auto', scaleText: true,
+    guideWords: true, compactBars: true, readerFocus: false, readGuide: false, readerArt: true, studyWidth: 0,
+    audioFollow: true, audioContinue: true, lessonContinue: false, lessonPause: false, lessonCare: 'pause',
+    lessonSpeed: 1, lessonVoice: 'olive',
     layout: 'paragraph',      // paragraph | lines
     verseNumbers: true,
     reduceMotion: false,
@@ -15,26 +26,36 @@ const DEFAULTS = {
     listenWith: 'human',      // human | device
     narrator: 'souer',        // recorded reader (see lib/audio.js)
     voice: '',                // device voice URI, '' = best available
-    narratorBy: {},           // chosen recording per translation (other than the BSB): { KJV: 'lv-kjv' }
+    narratorBy: {},           // preferred narrator by translation
     canonOrder: 'english',    // english | tanak
     accent: 'gold',           // highlight color of the whole app: gold | ember | rose | violet | lapis | teal | olive | sky | coral | magenta
   },
   highlights: {},             // gv -> color
   notes: {},                  // gv -> { text, t }
   bookmarks: {},              // gv -> t
+  practice: {rounds:{}, review:{}, best:{}},
+  discoveries: {},          // book.chapter -> time of a completed close reading
   read: {},                   // "b.c" -> t
   history: [],                // [{ b, c, t }]
+  guide: {topics:[],t:0},   // interests selected in Start here
   courses: {},                // courseId -> { done: {lessonId: t}, quiz: {lessonId: [score,total]}, last: lessonId }
+  vocabulary:{},              // exact entry id -> saved time & recall history
+  playlists:{},               // personal, ordered scripture references
+  listeningSets:{},           // current selection and finished items per set
+  performances: {},          // scene -> {key,part,at,t,finished,done}
+  melodies: {},               // activity -> {notes: [[string,ms]], t}
   reflections: {},            // key -> text
   docs: {},                   // notebook pages: id -> { title, body, verses: [{ g, n, text? }], t, created }
+  customPlans:{},             // book ranges and the number of daily readings
   plans: {},                  // planId -> { start, done: {dayIndex: t} }
   memory: [],                 // memorization cards: [{ id, ref: {b,c,v,ce,ve}, text, tr, box, due, reps, t }]
   streak: { last: '', n: 0 },
 };
 
+let lastStored,studyHooks;
 function load() {
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { saved = {}; }
+  try { lastStored=localStorage.getItem(KEY);saved = JSON.parse(lastStored || '{}') || {}; } catch { saved = {}; }
   const s = structuredClone(DEFAULTS);
   for (const k of Object.keys(s)) {
     if (saved[k] == null) continue;
@@ -46,12 +67,28 @@ function load() {
 export const state = load();
 export const settings = state.settings;
 
-let timer = 0;
-export function save() {
-  clearTimeout(timer);
-  timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ } }, 150);
+let timer=0,storageWarning=false;
+function flush(){
+  clearTimeout(timer);timer=0;
+  try{
+    studyHooks?.reconcile(lastStored,localStorage.getItem(KEY));
+    const value=JSON.stringify(state);
+    localStorage.setItem(KEY,value);
+    lastStored=value;
+    storageWarning=false;
+    studyHooks?.changed();
+  }catch{
+    if(!storageWarning)emit('storage-failed');
+    storageWarning=true;
+  }
 }
-window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } });
+export function save(){
+  clearTimeout(timer);
+  timer=setTimeout(flush,150);
+}
+// A read-only tab must never rewrite newer notes when it closes.
+window.addEventListener('pagehide',()=>{if(timer||storageWarning)flush()});
+window.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)flush()});
 
 const subs = new Map();
 export function subscribe(topic, fn) {
@@ -88,11 +125,17 @@ export function toggleBookmark(g) {
 }
 
 // ---- reading ----------------------------------------------------------------
-const today = () => new Date().toISOString().slice(0, 10);
+// Use the reader’s local calendar, including days with a DST change.
+export const localDate=(offset=0)=>{
+  const date=new Date();
+  date.setDate(date.getDate()+offset);
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+};
+const today=()=>localDate();
 function touchStreak() {
   const d = today();
   if (state.streak.last === d) return;
-  const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const y = localDate(-1);
   state.streak = { last: d, n: state.streak.last === y ? state.streak.n + 1 : 1 };
 }
 export function pushHistory(b, c) {
@@ -101,10 +144,22 @@ export function pushHistory(b, c) {
 }
 export function markRead(b, c) {
   const k = `${b}.${c}`;
+  let any=false;
+  for(const p of Object.values(state.plans)){
+    if(p.seen&&!p.seen[k]){p.seen[k]=Date.now();any=true;}
+  }
+  if(any){save();emit('plans');}
   if (state.read[k]) return false;
   state.read[k] = Date.now();
   touchStreak(); save(); emit('read');
   return true;
+}
+export function unmarkRead(b,c) {
+  delete state.read[b+'.'+c]; save(); emit('read');
+}
+export function rememberDiscovery(b,c) {
+  state.discoveries[b+'.'+c]=Date.now();
+  studyStreak(); emit('discovery');
 }
 export const isRead = (b, c) => !!state.read[`${b}.${c}`];
 export function bookReadCount(b, chapters) {
@@ -124,7 +179,18 @@ export function completeLesson(courseId, lessonId) {
   touchStreak(); save(); emit('courses');
   return first;
 }
-export function visitLesson(courseId, lessonId) { course(courseId).last = lessonId; save(); }
+export function visitLesson(courseId, lessonId) {
+  const c=course(courseId);c.last=lessonId;c.t=Date.now();save();
+}
+export function savePlace(courseId,lessonId,block) {
+  const c=course(courseId);
+  (c.place ||= {})[lessonId]=block;c.t=Date.now();save();
+}
+export function saveCourse(id) {
+  const c=course(id);c.pinned=!c.pinned;
+  save();emit('courses');
+  return c.pinned;
+}
 export function saveQuiz(courseId, lessonId, score, total) { course(courseId).quiz[lessonId] = [score, total]; save(); }
 export function courseProgress(c) {
   const done = c.lessons.filter((l) => lessonDone(c.id, l.id)).length;
@@ -172,11 +238,18 @@ export function removeFromDoc(id, gs) {
 
 // ---- plans ------------------------------------------------------------------
 export function planState(id) { return state.plans[id] || null; }
-export function startPlan(id) { state.plans[id] = { start: today(), done: {} }; save(); emit('plans'); }
+export function startPlan(id,prior=false) {
+  if(state.plans[id])return;
+  state.plans[id]={start:today(),t:Date.now(),done:{},seen:prior?{...state.read}:{},manual:{}};
+  save();emit('plans');
+}
 export function leavePlan(id) { delete state.plans[id]; save(); emit('plans'); }
 export function togglePlanDay(id, i) {
   const p = state.plans[id]; if (!p) return;
-  if (p.done[i]) delete p.done[i]; else { p.done[i] = Date.now(); touchStreak(); }
+  p.manual??={};
+  p.t=Date.now();
+  if(p.done[i]){delete p.done[i];p.manual[i]=p.t;}
+  else {p.done[i]=p.t;delete p.manual[i];touchStreak();}
   save(); emit('plans');
 }
 
@@ -220,27 +293,68 @@ export function memoryStats() {
   return { total: all.length, due, learned };
 }
 
+export function keepWord(id,keep=!state.vocabulary[id]){
+  if(!/^[HG]\d{4,5}[A-Za-z]?$/.test(id))return false;
+  if(keep)state.vocabulary[id]??={t:Date.now(),box:0,reps:0,due:0};
+  else delete state.vocabulary[id];
+  save();emit('vocabulary');
+  return !!keep;
+}
+export function gradeWord(id,grade){
+  const item=state.vocabulary[id];
+  if(!item)return;
+  item.t=Date.now();item.reps++;
+  item.box=grade==='again'?0:Math.min(5,item.box+(grade==='easy'?2:1));
+  item.due=item.t+BOX_DAYS[item.box]*864e5;
+  touchStreak();save();emit('vocabulary');
+  return item.due;
+}
+
 /** Count a study session toward the daily streak (reviewing cards, finishing a plan day). */
 export function studyStreak() { touchStreak(); save(); }
 
 // ---- backup -----------------------------------------------------------------
 export function exportData() {
-  const copy = structuredClone(state);
-  return JSON.stringify({ app: 'emmaus', version: 1, exported: new Date().toISOString(), data: copy }, null, 2);
+  return JSON.stringify({app:'emmaus',version:2,exported:new Date().toISOString(),data:state,listening:readPositions()},null,2);
+}
+function install(next,positions){
+  const old=localStorage.getItem(POSITION_KEY);
+  try{
+    if(positions.length)localStorage.setItem(POSITION_KEY,JSON.stringify(positions));
+    else localStorage.removeItem(POSITION_KEY);
+    const value=JSON.stringify({...next,settings});
+    localStorage.setItem(KEY,value);lastStored=value;storageWarning=false;
+  }catch{
+    try{
+      if(old===null)localStorage.removeItem(POSITION_KEY);
+      else localStorage.setItem(POSITION_KEY,old);
+    }catch{}
+    throw new Error('Storage is unavailable or full. Free some space before trying again.');
+  }
+  clearTimeout(timer);timer=0;
+  Object.assign(state,next,{settings});
+  for(const topic of ['marks','courses','read','plans','docs','memory','practice','vocabulary'])emit(topic);
 }
 export function importData(json) {
-  const parsed = JSON.parse(json);
-  const data = parsed?.data;
-  if (parsed?.app !== 'emmaus' || !data || typeof data !== 'object') throw new Error('This is not an Emmaus backup file.');
-  for (const k of Object.keys(DEFAULTS)) {
-    if (k === 'settings' || data[k] == null) continue;
-    state[k] = Array.isArray(DEFAULTS[k]) ? data[k] : { ...state[k], ...data[k] };
-  }
-  save(); emit('marks'); emit('courses'); emit('read'); emit('plans'); emit('docs');
+  const {out,listening,copies}=combineBackup(json,state,readPositions(),refKey);
+  install(out,listening);
+  studyHooks?.changed();
+  return copies?'Restored. Alternate versions in My notes · '+copies:'Backup restored';
 }
 export function wipe() {
-  const fresh = structuredClone(DEFAULTS);
-  fresh.settings = settings;                       // keep the same settings object (and its values)
-  Object.assign(state, fresh);
-  save(); emit('marks'); emit('courses'); emit('read'); emit('plans'); emit('docs');
+  studyHooks?.disconnect();
+  install({...structuredClone(DEFAULTS),settings},[]);
+}
+// Device preferences and recordings are intentionally outside the synced file.
+export const studyDefaults=()=>{const s=structuredClone(DEFAULTS);delete s.settings;return s};
+export function studyHooksFor(hooks){studyHooks=hooks}
+export function studyCopy(){
+  if(timer||storageWarning||studyHooks&&lastStored!==localStorage.getItem(KEY))flush();
+  if(storageWarning)throw Error('This browser could not save your study data. Check your available space.');
+  const {settings:ignore,...data}=state;
+  return {data:JSON.parse(JSON.stringify(data)),listening:readPositions()};
+}
+export function acceptRemote({data,listening}){
+  install(data,listening);
+  emit('synced');
 }

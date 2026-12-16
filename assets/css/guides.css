@@ -1,0 +1,130 @@
+.shelf-entries{margin:16px 0 28px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.shelf-entries .shelf-gallery{margin:0;min-width:0}
+.shelf-entries .shelf-gallery img{width:30%;aspect-ratio:1.36}
+.lx-guide-link{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 0;font-size:15px;color:var(--gold)}
+.lx-guide-link i{display:inline-flex}
+.lx-guide-link svg{width:18px;height:18px}
+.guide-index{
+  width:min(94vw,3500px);margin:0 auto;padding:clamp(5px,1vw,26px) 0 clamp(88px,9vw,135px);
+  font-size:clamp(15px,1.11vw,22px);--guide-gap:clamp(14px,1.32vw,34px);
+}
+.guide-index [hidden]{display:none!important}
+.guide-index :is(a,button,input,select){touch-action:manipulation}
+.guide-index :is(button,select){cursor:pointer}
+.guide-index i{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.guide-index svg{width:1.24em;height:1.24em}
+.guide-crumb,.guide-crumb a,.guide-meta,.guide-script,.guide-lead-actions,.guide-lead-actions :is(button,a),
+.guide-search,.guide-types,.guide-totals,.guide-crop>span,.guide-foot{display:flex;align-items:center}
+.guide-crumb{margin-bottom:1.02em;gap:1.4em}
+.guide-crumb a{font-size:.97em;gap:.3em;color:var(--muted);min-height:44px}
+.guide-crumb>span{font:540 1.65em/1.1 var(--font-display);letter-spacing:-.025em}
+.guide-lead{
+  position:relative;isolation:isolate;overflow:hidden;background:#141c23;color:#fff5e3;
+  border-radius:clamp(20px,2vw,35px);display:flex;align-items:center;min-height:clamp(314px,24vw,565px)
+}
+.guide-art,.guide-art:after{content:"";position:absolute;inset:0;z-index:-1}
+.guide-art:after{
+  z-index:1;background:linear-gradient(91deg,rgba(8,18,26,.98),rgba(9,20,29,.83) 31%,rgba(6,18,26,.48) 55%,transparent 79%)
+}
+.guide-note{padding:clamp(28px,3.4vw,78px);width:min(54%,47em);text-wrap:pretty}
+.guide-meta{gap:.6em;text-transform:uppercase;font-size:.78em;font-weight:630;letter-spacing:.105em;color:#efc983}
+.guide-lead h1{font:500 2.71em/1.1 var(--font-display);letter-spacing:-.035em;text-wrap:balance;margin:.33em 0}
+.guide-lead p{margin:0;font-size:1em;line-height:1.6;color:#f0e8db;max-width:57ch}
+.guide-script{gap:1em;flex-wrap:wrap;color:#e6dccc}
+.guide-script span:first-child{font-size:2.3em;line-height:1.3;color:#f5d6a4}
+.guide-script i{font-family:var(--font-display);font-size:1.3em}
+.guide-lead-actions{gap:.7em;flex-wrap:wrap;margin-top:1.55em}
+.guide-lead-actions :is(button,a){
+  border-radius:99px;font-size:.94em;font-weight:600;justify-content:center;
+  padding:.77em 1.32em;gap:.57em;background:#f2ce88;color:#241c10;min-height:44px
+}
+.guide-lead-actions button{background:#132431aa;color:#fff7ea;border:1px solid #fffaed60}
+.guide-controls{display:grid;grid-template-columns:minmax(240px,1fr) minmax(166px,.41fr) auto;gap:.8em;margin:1.6em 0 .4em}
+.guide-controls :is(select,.guide-search,.guide-types){
+  border:1px solid var(--line-2);border-radius:1em;font:inherit;min-width:0;
+  min-height:max(50px,3.45em);background:var(--surface);color:var(--text)
+}
+.guide-search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.guide-search{padding:0 1em;gap:.66em;color:var(--muted)}
+.guide-search input{background:transparent;border:0;min-width:0;padding:0;min-height:44px;flex:1;outline:0;color:var(--text);font-size:max(1em,16px)}
+.guide-search input::placeholder{color:var(--muted)}
+.guide-controls select{padding:0 .85em;max-width:100%;font-size:max(1em,16px)}
+.guide-types{padding:.24em;gap:.2em}
+.guide-types button{border-radius:.79em;flex:auto;font-size:.92em;padding:.66em 1.17em;min-height:44px;font-weight:530;color:var(--text-2)}
+.guide-types [aria-pressed=true]{color:var(--text);background:var(--line-2);box-shadow:inset 0 0 0 1px var(--line)}
+.guide-totals{justify-content:space-between;min-height:max(52px,4.3em);font-size:.92em;color:var(--muted);gap:.8em}
+.guide-reset{color:var(--gold);min-height:44px;flex:none}
+.guide-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18.1em),1fr));gap:var(--guide-gap)}
+.guide-card{
+  display:flex;flex-direction:column;border:1px solid var(--line);border-radius:1.16em;min-width:0;
+  overflow:hidden;background:var(--surface);position:relative;transition:border-color .16s;scroll-margin-top:calc(var(--nav-h) + 14px)
+}
+.guide-crop{position:relative;aspect-ratio:2.4;overflow:hidden;background:#101c23;color:#fff7e6}
+.guide-crop img,.guide-type{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.guide-crop>span{position:absolute;bottom:.89em;left:1em;gap:.49em;border-radius:20px;font-size:.78em;padding:.42em .9em;
+  background:#111b20e8;font-weight:550;border:1px solid #eedcbd3d;letter-spacing:.007em}
+.guide-type{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.14em;
+  padding:.4em 1.2em 1.5em;
+  background:radial-gradient(ellipse at 72% 20%,#295557,#132f37 65%,#12242a);
+}
+.guide-type span{font-size:2.45em;line-height:1.2;color:#fae4b9;text-align:center}
+.guide-type small{font:italic 1.16em/1.22 var(--font-display);color:#e1d8c8}
+.guide-card-copy{padding:1.06em 1.17em 1.1em;display:flex;flex:1;flex-direction:column;min-width:0}
+.guide-card-copy small{font-size:.83em;color:var(--muted);font-weight:550}
+.guide-card-copy h2{font:540 1.46em/1.22 var(--font-display);margin:.35em 0 1.07em;letter-spacing:-.018em;text-wrap:pretty}
+.guide-foot{color:var(--gold);font-size:.87em;justify-content:space-between;margin-top:auto;gap:.7em}
+.guide-more{display:flex;margin:2em auto;min-height:48px}
+.guide-empty{padding:clamp(30px,6vw,100px) 1.4em;text-align:center;border:1px solid var(--line);border-radius:1.25em}
+.guide-empty h2{font:500 1.85em/1.2 var(--font-display);margin:0}
+.guide-empty p{color:var(--muted);margin:1em 0 1.5em}
+@media(hover:hover){
+ .guide-card:hover{border-color:var(--gold)}
+ .guide-crumb a:hover,.guide-reset:hover,.lx-guide-link:hover{color:var(--text)}
+ .guide-lead-actions :is(a,button):hover{filter:brightness(1.14)}
+ .guide-types button:not([aria-pressed=true]):hover{background:var(--line)}
+}
+@media(max-width:1090px){
+ .guide-controls{grid-template-columns:1fr minmax(185px,.55fr)}
+ .guide-types{grid-column:1/-1}
+ .guide-note{width:64%}
+ .guide-lead h1{font-size:2.38em}
+ .shelf-entries{grid-template-columns:1fr;gap:11px}
+ .shelf-entries .shelf-gallery img{aspect-ratio:2.4;width:26%}
+}
+@media(max-width:760px){
+ .guide-index{width:92vw;padding-top:0}
+ .guide-crumb{margin-bottom:10px;gap:1em}
+ .guide-crumb>span{font-size:1.54em}
+ .guide-lead{display:block}
+ .guide-art{position:relative;aspect-ratio:2.4}
+ .guide-art:after{background:linear-gradient(transparent 62%,#141c23)}
+ .guide-note{width:100%;padding:0 clamp(16px,4.8vw,28px) 1.56em}
+ .guide-lead h1{font-size:clamp(25px,6.2vw,33px)}
+ .guide-lead p{font-size:.97em}
+ .guide-meta{font-size:.73em;letter-spacing:.055em}
+ .guide-lead-actions{margin-top:1.3em;gap:.47em}
+ .guide-lead-actions :is(button,a){padding:.63em .9em;font-size:.86em}
+ .guide-controls{gap:.67em;margin-top:1.1em}
+ .guide-types button{font-size:.88em;padding:.54em .72em}
+ .guide-card-copy h2{font-size:1.38em}
+ .guide-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,16.7em),1fr))}
+ .guide-totals{font-size:.91em}
+}
+@media(max-width:605px){
+ .guide-controls{grid-template-columns:1fr}
+ .guide-types button{padding:.5em}
+ .shelf-entries .shelf-gallery img{width:33%}
+}
+@media(max-width:375px){
+ .guide-lead-actions :is(button,a){width:100%}
+ .guide-types button{font-size:.81em;padding:.4em .28em}
+ .guide-type{padding-bottom:2.2em}
+ .guide-type span{font-size:2.08em}
+}
+
+.guide-type{background:linear-gradient(92deg,#06151bf5 0%,#07161ce8 24%,#0d202ccc 42%,#0f1e2830 76%,transparent);align-items:flex-start;padding:0 1.2em 2.8em;gap:0}
+.guide-type span{font-size:clamp(25px,2.15em,48px);text-shadow:0 1px 10px #08131e;max-width:96%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.guide-type small{font-size:1.06em;color:#fff8e3;text-shadow:0 1px 5px #07151b}
+.guide-card-copy p{font:400 .94em/1.58 var(--font-body,inherit);line-height:1.5;font-size:.95em;margin:-.82em 0 1.4em;color:var(--text-2)}
+.guide-card[data-kind="word"] .guide-crop{min-height:8.95em}

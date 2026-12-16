@@ -1,65 +1,162 @@
-// Listening. Nothing is bundled: every recording is streamed, chapter by chapter, from where its
-// owner publishes it.
-//   BSB   – the Berean Bible's own narrators (openbible.com, CC0)
-//   KJV / ASV / YLT – LibriVox volunteer readings (archive.org, public domain) for the books that have one
-// Translations generated on this machine (data/audio/<TR>/) are offered too, once tools/tts_bible.py
-// has written their index.json — see registerLocalAudio below.
-// Other translations have no free recording that may be played inside another app. For those a
-// narrator reads the BSB while you follow along, and the menu links to the publisher's own free player.
-// Offline, or when the reader prefers it, the best voice on the device reads the text on screen.
-import { BOOKS } from './books.js';
-import { LIBRIVOX } from './audio-lv.js';
+// Select recordings strictly by translation. Every generated file also has to
+// match the exact edition fingerprint before its audio can start.
+import { BOOKS, TRANSLATIONS } from './books.js';
+import { staticHost,publicTimings } from './distribution.js';
+import { kjvReader } from '../content/kjv-readers.js';
+import { yltReader } from '../content/ylt-readers.js';
+import { GUESTS } from '../content/guest-readers.js';
+import { RECORDING_NOTES } from '../content/recording-notes.js';
+
+export const AUDIO_BASE = new URL('../../../data/audio/', import.meta.url);
+const media = path => new URL(path, AUDIO_BASE).href;
+const HUMAN = {
+  BSB: { id:'souer', name:'Bob Souer', note:'Berean Bible' },
+  ASV: { id:'altman', name:'Ron Altman', note:'LibriVox' },
+  KJV: { id:'wagner', name:'Dan Wagner', note:'Audio Scriptures International' },
+  YLT: { id:'librivox', name:'LibriVox readers', note:'Mark Penfold and others' },
+};
+
+export function humanAvailable(tr) { return !!HUMAN[tr] || tr==='ESV'; }
+
+export function bibleTracks(tr,b,c) {
+  if (!TRANSLATIONS.includes(tr) || !BOOKS[b] || !BOOKS[b].v[c-1]) return [];
+  const name=tr+'/'+BOOKS[b].id+'-'+c;
+  const tracks=[];
+  if (HUMAN[tr]) {
+    const root=media('readers/'+name);
+    const speaker=yltReader(BOOKS[b].id,c);
+    const narrator=GUESTS[name]||(tr==='YLT'&&speaker?{...HUMAN.YLT,name:speaker,note:'LibriVox · Readers vary by chapter'}:HUMAN[tr]);
+    const info=RECORDING_NOTES[name];
+    if(staticHost&&tr==='KJV'){
+      tracks.push({tr,kind:'human',id:'kjv-readers',name:kjvReader(BOOKS[b].id,c)||'LibriVox readers',note:'LibriVox · Online',
+        recording:name,catalog:true,meta:'catalog/'+name,remote:true});
+    }else if(staticHost&&!info?.edited) {
+      tracks.push({...narrator,tr,kind:'human',note:narrator.note+' · Online',recording:name,
+        catalog:true,meta:'catalog/'+name,remote:true});
+    }else tracks.push({...narrator,tr,kind:'human',edited:!!info?.edited,mixed:!!info?.mixed,
+      note:info?.note||narrator.note+(GUESTS[name]||tr==='YLT'?'':' · Complete Bible'),
+      src:root+'.mp3',meta:root+'.json',alternative:tr==='BSB'?openbible('souer','BSB','')(b,c):null,
+      recording:name});
+  }
+  if(tr==='BSB'){
+    for (const [id,n,suffix] of [['hays','Barry Hays','_H'],['gilbert','Jordan Gilbert','_G']]) {
+      tracks.push({id,name:n,kind:'human',tr,note:'Berean Bible · Online',
+        src:openbible(id,'BSB',suffix)(b,c),remote:true});
+    }
+  }
+  if(tr==='ESV') {
+    const ref=(BOOKS[b].id==='sng'?'Song of Solomon':BOOKS[b].name).replace(/ /g,'+')+'+'+c;
+    tracks.push({id:'crossway',name:'David Cochran Heath',tr,kind:'embed',
+      note:'ESV.org player · Online',embed:'https://www.esv.org/audio-player/'+ref+'/'});
+  }
+  const root=media('studio/'+name);
+  if(staticHost)tracks.push({tr,id:'cedar',name:'Cedar',kind:'ai',note:'Generated on this device · All chapters · 110 MB setup',
+    onDevice:true,book:BOOKS[b].id,chapter:c});
+  else tracks.push({tr,id:'cedar',name:'Cedar',kind:'ai',note:'Low, measured voice · Complete Bible',
+    src:root+'.m4a',meta:root+'.json'});
+  return tracks;
+}
+
+export function lessonTracks(course,lesson,voices=['olive']) {
+  return voices.map(id=>{
+    const path=(id==='olive'?'lessons':'lessons-'+id)+'/'+course+'-'+lesson;
+    const root=media('studio/'+path);
+    return {tr:'lessons',id,name:id==='olive'?'Olive':'Cedar',kind:'ai',
+      note:id==='olive'?'Warm, conversational teaching voice':'Low, measured teaching voice',
+      ...(staticHost?{remote:true,release:true,meta:new URL(path+'.json',publicTimings).href}:{src:root+'.m4a',meta:root+'.json'})};
+  });
+}
+
+export function preferredTrack(tracks,wanted) {
+  const usable=tracks.filter(t=>navigator.onLine!==false || !(t.remote||t.embed));
+  return usable.find(t=>t.id===wanted) || usable.find(t=>t.kind==='human' || t.kind==='embed') || usable[0] || tracks[0];
+}
+
+export function trackType(t) {
+  if (!t) return '';
+  if(t.mixed)return 'Human + AI';
+  if(t.edited&&t.kind==='human')return 'Human edit';
+  return t.kind==='ai' ? 'AI' : t.kind==='device' ? 'Device' : t.kind==='owned' ? 'My audio' : 'Human';
+}
+
+const metaCache=new Map();
+export function recordingInfo(track) {
+  if (track.catalog)return remoteRecording(track);
+  if (!track.meta) return Promise.resolve(null);
+  const key=track.meta;
+  if (!metaCache.has(key)) {
+    const request = fetch(key).then(r=>r.ok?r.json():null).catch(()=>null).then(data=>{
+      if (!data) metaCache.delete(key);
+      return data;
+    });
+    metaCache.set(key,request);
+    if (metaCache.size>80) metaCache.delete(metaCache.keys().next().value);
+  }
+  return metaCache.get(key);
+}
+
+export function validTiming(info,count,k,voice) {
+  if (!info || info.k!==k || info.voice!==voice || !Number.isFinite(info.d) || info.d<=0 ||
+      !Array.isArray(info.m) || info.m.length!==count) return false;
+  let last=-1;
+  for(const mark of info.m) {
+    if(mark===null) continue;
+    if(!Number.isFinite(mark) || mark<0 || mark<=last || mark>=info.d)return false;
+    last=mark;
+  }
+  return last>=0;
+}
+
+// When the local media pack is absent, seek inside the same LibriVox recording.
+// The catalog contains public URLs, time marks and book identifiers only.
+const catalogs=new Map();
+export async function remoteRecording(track,key) {
+  if (track.edited || !track.recording || navigator.onLine===false) return null;
+  const path=track.id==='kjv-readers'?'kjv-web.json':'recordings.json';
+  if(!catalogs.has(path))catalogs.set(path,fetch(new URL('../content/'+path,import.meta.url))
+    .then(r=>r.ok?r.json():null).catch(()=>null));
+  const catalog=await catalogs.get(path);
+  if(!catalog) {catalogs.delete(path);return null;}
+  const r=catalog.chapters[track.recording];
+  if(!r || key!=null&&r[0]!==key)return null;
+  const [k,i,lo,d,marks,quiet]=r;
+  const [source,reader]=catalog.files[i];
+  return {k,source,reader,quiet,voice:track.id,start:lo/100,d:d/100,m:marks.map(t=>t==null?null:t/100)};
+}
+
+// A handful of intact recordings carry up to five seconds of studio silence
+// before the reader starts. Keep the file, cues, seek bar and bookmarks in the
+// same time base. Skip only silence measured on that verified recording.
+export function chapterSilence(info) {
+  const [lead,tail]=Array.isArray(info?.quiet)?info.quiet:[];
+  const cues=info?.m;
+  if(!cues||![lead,tail].every(n=>Number.isInteger(n)&&n>=0&&n<=1000))return [0,0];
+  const first=cues.find(t=>t!=null),last=cues.findLast(t=>t!=null);
+  if(first==null || last==null)return [0,0];
+  return [lead<65?0:Math.max(0,Math.min(lead/100-.24,first-.35)),
+          tail<135?0:Math.max(0,Math.min(tail/100-.80,info.d-last-1))];
+}
+
+export function cueAt(marks,time) {
+  let index=-1;
+  for(let i=0;i<marks.length;i++){
+    if(marks[i]===null)continue;
+    if(marks[i]>time+.045)break;
+    index=i;
+  }
+  return index;
+}
+
+export function cueIndex(marks,first,direction=1) {
+  for(let i=first;i>=0&&i<marks.length;i+=direction) if(marks[i]!=null)return i;
+  return -1;
+}
+
 
 const HOST = 'https://openbible.com/audio/';
 const CODES = ['Gen', 'Exo', 'Lev', 'Num', 'Deu', 'Jos', 'Jdg', 'Rut', '1Sa', '2Sa', '1Ki', '2Ki', '1Ch', '2Ch', 'Ezr', 'Neh', 'Est', 'Job', 'Psa', 'Pro', 'Ecc', 'Sng', 'Isa', 'Jer', 'Lam', 'Ezk', 'Dan', 'Hos', 'Jol', 'Amo', 'Oba', 'Jon', 'Mic', 'Nam', 'Hab', 'Zep', 'Hag', 'Zec', 'Mal',
   'Mat', 'Mrk', 'Luk', 'Jhn', 'Act', 'Rom', '1Co', '2Co', 'Gal', 'Eph', 'Php', 'Col', '1Th', '2Th', '1Ti', '2Ti', 'Tts', 'Phm', 'Heb', 'Jas', '1Pe', '2Pe', '1Jn', '2Jn', '3Jn', 'Jud', 'Rev'];
 const openbible = (dir, pre, suf) => (b, c) => `${HOST}${dir}/${pre}_${String(b + 1).padStart(2, '0')}_${CODES[b]}_${String(c).padStart(3, '0')}${suf}.mp3`;
-const librivox = (tr) => (b, c) => {
-  const [item, files] = LIBRIVOX[tr][b];
-  const file = Array.isArray(files) ? files[c - 1] : files.replace(/\{(\d)\}/, (_, w) => String(c).padStart(+w, '0'));
-  return `https://archive.org/download/${item}/${file}`;
-};
-/**
- * kind 'human' = a known person reading. kind 'other' = a recording whose maker does not say.
- * has(b)       = the recording covers that book (omitted: all of them).
- */
-export const NARRATORS = [
-  { id: 'souer', name: 'Bob Souer', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('souer', 'BSB', '') },
-  { id: 'hays', name: 'Barry Hays', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('hays', 'BSB', '_H') },
-  { id: 'gilbert', name: 'Jordan Gilbert', tr: 'BSB', kind: 'human', note: 'Recorded reading · public domain', url: openbible('gilbert', 'BSB', '_G') },
-  { id: 'lv-kjv', name: 'LibriVox volunteer', tr: 'KJV', kind: 'human', note: 'A person reading the KJV · public domain · archive.org', has: (b) => !!LIBRIVOX.KJV[b], url: librivox('KJV') },
-  { id: 'kjv', name: 'King James recording', tr: 'KJV', kind: 'other', note: 'From openbible.com, which does not say who or what the voice is', url: openbible('kjv', 'KJV', '') },
-  { id: 'lv-asv', name: 'LibriVox volunteer', tr: 'ASV', kind: 'human', note: 'A person reading the ASV · public domain · archive.org', has: (b) => !!LIBRIVOX.ASV[b], url: librivox('ASV') },
-  { id: 'lv-ylt', name: 'LibriVox volunteer', tr: 'YLT', kind: 'human', note: 'A person reading Young’s Literal · public domain · archive.org', has: (b) => !!LIBRIVOX.YLT[b], url: librivox('YLT') },
-];
-/** Recordings of this translation that cover this book. */
-export const narratorsFor = (trId, b = 0) => NARRATORS.filter((n) => n.tr === trId && (!n.has || n.has(b)));
-
-// ---------------------------------------------------------------- locally generated audio
-// A translation whose audio was generated on this machine keeps its index at data/audio/<TR>/index.json.
-// When that file answers, the generated reading joins the narrator list like any other recording, and
-// its chapters are fetched (and cached by the service worker) one chapter at a time, on demand.
-const LOCAL_REG = {};
-export function registerLocalAudio(trId) {
-  if (!trId || LOCAL_REG[trId]) return;
-  LOCAL_REG[trId] = fetch(`data/audio/${trId}/index.json`, { cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((idx) => {
-      if (!idx || !idx.books) throw new Error('no local audio');
-      const id = `local-${trId}`;
-      if (!NARRATORS.some((n) => n.id === id)) {
-        NARRATORS.push({
-          id, name: `Local voice · ${idx.voice || 'Kokoro'}`, tr: trId, kind: 'local',
-          note: 'Generated on this device with Kokoro-82M · no free human recording of this translation exists',
-          url: (b, c) => `data/audio/${trId}/${BOOKS[b].id}-${c}.m4a`,
-        });
-      }
-    })
-    .catch(() => { delete LOCAL_REG[trId]; });   // not generated yet: try again next time the menu opens
-}
-/** Narrators who can stand in when a translation has no recording of its own: they read the BSB. */
-export const standIns = () => NARRATORS.filter((n) => n.tr === 'BSB');
-export const audioUrl = (n, b, c) => n.url(b, c);
 
 // ---------------------------------------------------------------- the publishers' own free players
 // Copyrighted recordings are not streamed here. These open the right chapter on the owner's site.
@@ -69,16 +166,12 @@ const gateway = (path, by) => ({ site: 'Bible Gateway', by, href: (b, c) => `htt
 const youversion = (id, code, by) => ({ site: 'YouVersion', by, href: (b, c) => `https://www.bible.com/audio-bible/${id}/${BOOKS[b].id.toUpperCase()}.${c}.${code}` });
 const OFFICIAL = {
   NIV: [gateway('mclean/niv', 'Max McLean'), youversion(111, 'NIV', 'Max McLean')],
-  CSB: [gateway('audio/csb', 'Jon Mohr'), youversion(1713, 'CSB', 'Jon Mohr')],
+  CSB: [youversion(1713, 'CSB', 'Jon Mohr')],
   NASB: [gateway('mcconachie/nasb', 'Dale McConachie'), youversion(2692, 'NASB2020', '')],
   NLT: [youversion(116, 'NLT', 'Theon Hill')],
   ESV: [{ site: 'ESV.org', by: 'David Cochran Heath', href: (b, c) => `https://www.esv.org/${BOOKS[b].name.replace(/ /g, '+')}+${c}/` }, gateway('heath/esv', 'David Cochran Heath'), youversion(59, 'ESV', '')],
   KJV: [gateway('mclean/kjv', 'Max McLean')],
-  NRSV: [
-    { site: 'Olive Tree', by: 'Stephen Johnston reads the complete NRSV aloud', note: 'Paid · about $29.99 for the whole Bible (Hendrickson)', href: () => 'https://www.olivetree.com/store/product/45382' },
-    { site: 'Audible', by: 'Michael Beck reads the NRSVue aloud', note: 'Paid · audiobook, free with a trial', href: () => 'https://www.audible.com/search?keywords=B0CJB4NCHY' },
-    { site: 'Logos', by: 'Michael Beck reads the NRSVue New Testament', note: 'Paid · about $24.95', href: () => 'https://www.logos.com/product/261673' },
-  ],
+  NRSV: [{site:'Olive Tree', by:'Stephen Johnston', note:'Complete NRSV recording · Purchase from the publisher',href:()=> 'https://www.olivetree.com/store/product/45382'}],
 };
 /** Where you can hear this translation: [{ site, by, note?, href }] for this chapter. */
 export const officialAudio = (trId, b, c) => (OFFICIAL[trId] || []).map((o) => ({ site: o.site, by: o.by, note: o.note, href: o.href(b, c) }));
@@ -92,10 +185,8 @@ export function verseMarks(verses, duration) {
   const w = verses.map((t) => (t ? t.length + 14 : 0));
   const total = w.reduce((a, x) => a + x, 0) || 1;
   let acc = 0;
-  return w.map((x) => { const t = lead + (acc / total) * (duration - lead - tail); acc += x; return t; });
+  return w.map((x) => { const t = lead + (acc / total) * (duration - lead - tail); acc += x; return x?t:null; });
 }
-export const verseAt = (marks, t) => { let i = 0; while (i + 1 < marks.length && marks[i + 1] <= t) i++; return i + 1; };
-
 // ---------------------------------------------------------------- device voices
 const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|pipe|superstar|trinoids|whisper|wobble|zarvox|eddy|flo\b|grand(ma|pa)|reed|rocko|sandy|shelley|fred|junior|kathy|ralph|espeak/i;
 function score(v) {

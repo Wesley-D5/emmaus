@@ -4,8 +4,8 @@
   "type": "module",
   "description": "Emmaus — a free, offline-capable Bible study app with original-language tools and interactive courses.",
   "scripts": {
-    "serve": "python3 -m http.server 4173",
+    "serve": "node tools/serve.mjs",
     "build:data": "node tools/build-data.mjs",
-    "validate": "node tools/validate-courses.mjs"
+    "validate": "node tools/validate-courses.mjs && node tools/validate-art.mjs && node tools/validate-course-sources.mjs && node tools/validate-context.mjs && node tools/validate-highlights.mjs && node tools/validate-edition-text.mjs && node tools/validate-intros.mjs && node tools/validate-voicing.mjs"
   }
 }

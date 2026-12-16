@@ -1,118 +1,223 @@
-// Reading plans. Most are generated from the canon itself, so they are always complete and balanced.
-import { h, fmt, plural } from '../lib/dom.js';
-import { icon } from '../lib/icons.js';
-import { BOOKS, CHAPTERS, bookIndex, parseRef, chapterCount } from '../lib/ref.js';
-import { planState, startPlan, leavePlan, togglePlanDay, isRead } from '../lib/store.js';
-import { ring, toast } from '../lib/ui.js';
-import { burstFrom, reveal } from '../lib/motion.js';
+// Full chapters belong to a day. A submitted day always has its own play
+// sequence, even when it jumps across a book boundary or returns to a Psalm.
+import {h,plural,clamp} from '../lib/dom.js';
+import {BOOKS,CHAPTERS,formatRef,refHref,parseRef,chapIndex} from '../lib/ref.js';
+import {state,settings,startPlan,leavePlan,togglePlanDay,save,planState} from '../lib/store.js';
+import {openModal,ring,toast} from '../lib/ui.js';
+import {artThumb,painting} from '../lib/painting.js';
+import {storyTitle,storyArt} from '../lib/story-art.js';
+import {reduced,burstFrom} from '../lib/motion.js';
+import {ic} from '../lib/school.js';
+import {planDay,jumpTo} from '../lib/playlist.js';
+import {PLANS,daysOf,planList,activePlans,statusOf,divided,seen} from '../lib/plans.js';
+export {PLANS};
 
-const range = (from, to) => { const a = bookIndex(from), z = bookIndex(to); return CHAPTERS.filter((ch) => ch.b >= a && ch.b <= z); };
-/** Split a run of chapters into `days` readings of roughly equal length (by verse count). */
-function split(chapters, days) {
-  const total = chapters.reduce((a, c) => a + c.n, 0);
-  const out = []; let acc = 0, cur = [];
-  chapters.forEach((ch, i) => {
-    cur.push(ch); acc += ch.n;
-    const left = chapters.length - i - 1, need = days - out.length - 1;
-    if (out.length < days - 1 && (acc >= (total * (out.length + 1)) / days || left <= need)) { out.push(cur); cur = []; }
-  });
-  if (cur.length) out.push(cur);
-  return out;
+const root='#/plans',url=p=>root+'/'+p.id;
+const LINES=28;
+const ref=r=>formatRef({b:r.b,c:r.c,ce:r.c});
+const target=r=>refHref({b:r.b,c:r.c,ce:r.c});
+const minutes=items=>Math.max(1,Math.round(items.reduce((n,v)=>n+(v.n||BOOKS[v.b]?.v[v.c-1]||0),0)/8));
+const artOf=(plan,chapter)=>plan.art||(chapter&&storyArt(chapter.b,chapter.c))||'scrolls';
+const routine=(p,idx,items)=>{
+  const group=planDay(p,idx,items);
+  const pos=planState(p.id);
+  const from=pos&&!pos.done[idx]?Math.max(0,items.findIndex(r=>!seen(pos,r))):0;
+  return {hear:jumpTo(group,from,settings.translation),read:target(items[from])};
+};
+function overview(p){
+  const days=daysOf(p),n=days.length;
+  return plural(n,'day')+' · About '+Math.max(1,Math.round(days.reduce((s,d)=>s+minutes(d),0)/n))+' min a day';
 }
-/** Chapter list from references such as "Gen 1-2" or "John 20". */
-const chaptersOf = (refs) => refs.flatMap((s) => { const r = parseRef(s); const out = []; for (let c = r.c; c <= r.ce; c++) out.push(CHAPTERS.find((x) => x.b === r.b && x.c === c)); return out; });
-
-const STORY = [
-  'Gen 1-2', 'Gen 3', 'Gen 6-7', 'Gen 8-9', 'Gen 11-12', 'Gen 15', 'Gen 22', 'Gen 37', 'Gen 45', 'Exod 3',
-  'Exod 12', 'Exod 14', 'Exod 19-20', 'Exod 32-34', 'Deut 6', 'Josh 1', 'Judg 2', 'Ruth 1-4', '1 Sam 16-17', '2 Sam 7',
-  '1 Kgs 8', '1 Kgs 18', '2 Kgs 25', 'Ps 1-2', 'Ps 22-23', 'Isa 40', 'Isa 52-53', 'Jer 31', 'Ezek 37', 'Dan 7',
-  'Luke 1-2', 'Mark 1', 'Matt 5-7', 'John 1', 'Luke 15', 'Mark 14-15', 'John 20', 'Acts 2', 'Rom 8', 'Rev 21-22',
-];
-
-export const PLANS = [
-  { id: 'story-40', title: 'The Story in 40 Days', color: 'gold', glyph: 'path', text: 'Forty landmark readings from Genesis to Revelation. The quickest way to see how the whole Bible hangs together.', days: () => STORY.map((s) => chaptersOf([s])) },
-  { id: 'gospels-30', title: 'Four Gospels in 30 Days', color: 'lapis', glyph: 'crown', text: 'Matthew, Mark, Luke and John, about three chapters a day.', days: () => split(range('mat', 'jhn'), 30) },
-  { id: 'nt-90', title: 'New Testament in 90 Days', color: 'teal', glyph: 'dove', text: 'All 27 books in three months, around ten minutes a day.', days: () => split(range('mat', 'rev'), 90) },
-  { id: 'psalms-60', title: 'Psalms & Proverbs in 60 Days', color: 'violet', glyph: 'harp', text: 'Israel’s prayer book and its book of wisdom, side by side.', days: () => { const ps = split(range('psa', 'psa'), 60), pr = split(range('pro', 'pro'), 60); return ps.map((d, i) => [...d, ...(pr[i] || [])]); } },
-  { id: 'torah-60', title: 'The Torah in 60 Days', color: 'ember', glyph: 'scroll', text: 'Genesis to Deuteronomy: the foundation everything else stands on.', days: () => split(range('gen', 'deu'), 60) },
-  { id: 'year', title: 'The Whole Bible in a Year', color: 'rose', glyph: 'tree', text: 'Every chapter, in order, in 365 balanced readings of about fifteen minutes.', days: () => split(CHAPTERS, 365) },
-];
-
-/** [{ b, from, to }] — consecutive chapters of one book merged into a range. */
-function ranges(chapters) {
-  const out = [];
-  for (const ch of chapters) {
-    const last = out[out.length - 1];
-    if (last && last.b === ch.b && last.to === ch.c - 1) last.to = ch.c; else out.push({ b: ch.b, from: ch.c, to: ch.c });
+function create(){
+  openModal((modal,close)=>{
+    const first=h('input.ps-input',{'aria-label':'First chapter',value:'John 1',required:true,autocomplete:'off'});
+    const last=h('input.ps-input',{'aria-label':'Last chapter',value:'John 21',required:true,autocomplete:'off'});
+    const name=h('input.ps-input',{placeholder:'Name this plan',maxlength:88,'aria-label':'Plan name',autocomplete:'off'});
+    const letter=h('output');
+    const slider=h('input',{type:'range',min:1,max:21,value:7,'aria-label':'Days'});
+    const total=h('input.rp-count',{type:'number',min:1,max:21,value:7,inputmode:'numeric','aria-label':'Number of days'});
+    const preview=h('div.rp-outline',{'aria-live':'polite'});
+    const start=h('button.btn.btn-accent',{type:'submit'},ic('plus'),'Save plan');
+    let draft=null;
+    function refresh(event){
+      const from=parseRef(first.value),to=parseRef(last.value);
+      const a=from?chapIndex(from.b,from.c):-1,z=to?chapIndex(to.b,to.ce):-1;
+      const fail=reason=>{draft=null;preview.textContent=reason;slider.disabled=start.disabled=true;letter.textContent='';};
+      if(!from||!to||from.v||to.v||from.c!==from.ce||to.c!==to.ce)return fail('Enter a book and chapter in both fields. For a one-chapter book, enter just its name.');
+      if(z<a)return fail('Choose a last chapter at or after your first one.');
+      const max=z-a+1;
+      slider.disabled=start.disabled=false;
+      total.max=slider.max=max;
+      if(event?.target===total){
+        if(!total.value||!Number.isInteger(+total.value)||+total.value<1||+total.value>max)return fail('Choose from 1 to '+max+' days.');
+        slider.value=total.value;
+      }
+      const n=Math.min(max,+slider.value);
+      total.value=slider.value=n;
+      const group=divided(a,z,n);
+      const info=ref(CHAPTERS[a])+(z!==a?' – '+ref(CHAPTERS[z]):'');
+      draft={first:a,last:z,count:n,text:info,art:storyArt(from.b,from.c)};
+      letter.textContent=plural(max,'chapter')+' over '+plural(n,'day');
+      preview.replaceChildren(h('strong','Day 1'),
+        h('span',ref(group[0][0])+(group[0].length>1?' – '+ref(group[0].at(-1)):'')),
+        h('small','About '+minutes(group[0])+' min · Balanced by verse count'));
+    }
+    for(const field of [first,last,total,slider])field.addEventListener('input',refresh);
+    const presets=h('div.ps-filters',['All Scripture','New Testament','Gospels','Psalms'].map((text,i)=>h('button',{type:'button',onclick:()=>{
+      const [a,z,n]=[['Genesis 1','Revelation 22',365],['Matthew 1','Revelation 22',90],['Matthew 1','John 21',30],['Psalm 1','Psalm 150',60]][i];
+      first.value=a;last.value=z;slider.max=1189;slider.value=n;refresh();
+    }},text)));
+    const form=h('form.rp-builder',{onsubmit:e=>{
+      e.preventDefault();
+      if(!draft)return;
+      const id='custom-'+Date.now().toString(36);
+      state.customPlans[id]={...draft,id,title:name.value.trim()||draft.text,t:Date.now()};
+      save();close();location.hash=root+'/'+id;
+    }},presets,h('div.rp-place',h('label','First chapter',first),h('label','Last chapter',last)),
+      h('div.rp-days',letter,total),slider,preview,h('label','Plan name',name),start);
+    modal.append(h('div.modal-head',h('b','Your own pace'),h('span.spacer'),h('button.icon-btn',{'aria-label':'Close',onclick:close},ic('x'))),h('div.modal-body',form));
+    refresh();
+  },{label:'Create a reading plan',focus:false});
+}
+function list(){
+  const active=activePlans(),focus=active[0]||statusOf(PLANS[0]);
+  const {plan:p,st,day,next}=focus;
+  const art=painting(artOf(p,next[0]),{seed:p.id});
+  const title=st?'Continue day '+(day+1):'Explore plan';
+  const start=h('a.btn.school-primary',{href:url(p)},ic(st?'book':'arrow-r'),title);
+  const frame=h('section.ps-feature',art.el,h('div.ps-caption',
+    h('small',st?'In progress · '+focus.pct+'%':overview(p)),h('h1',p.title),h('p',st?p.lessons?.[day]?.[2]||next.map(ref).join(' · '):p.text),
+    h('div.ps-actions',start,h('a.btn.school-secondary',{href:routine(p,day,next).hear},ic('headphones'),'Hear day '+(day+1)))));
+  const grid=h('div.ps-grid'),filters=h('nav.ps-filters',{'aria-label':'Filter plans'});
+  const all=planList().map(statusOf);
+  const tests=[['All',()=>true],['In progress',s=>s.st&&s.next],['Up to 2 weeks',s=>s.days.length<=14],
+    ['15–60 days',s=>s.days.length>14&&s.days.length<=60],['Long reads',s=>s.days.length>60],['Finished',s=>!s.next]];
+  let activeFilter=0;
+  function render(){
+    const cards=all.filter(tests[activeFilter][1]).map(({plan:p,st,n,days,pct,next})=>{
+      const art=artOf(p,days[0]?.[0]);
+      return h('a.ps-tile',{href:url(p)},h('div.ps-image',artThumb(art),h('i.ps-go',ic('arrow-r'))),
+        h('small',overview(p)),h('h3',p.title),h('p',p.text||'A personal reading plan.'),
+        h('div.ps-state',ic(st&&!next?'check':p.personal?'pen':p.generated?'sparkle':'path'),
+          st?next?n+' of '+days.length+' days · '+pct+'%':'Finished':p.generated?'Ask Emmaus':p.group));
+    });
+    grid.replaceChildren(...cards);
+    if(!cards.length)grid.append(h('div.ps-empty',h('h3',activeFilter===1?'Choose a plan to begin':'No plans in this view'),
+      h('p','Each day includes a player for the entire reading.'),h('button.btn.btn-soft',{onclick:()=>filters.firstChild.click()},'Show all plans')));
+    for(const [i,el] of Array.from(filters.children).entries())el.setAttribute('aria-pressed',String(i===activeFilter));
   }
-  return out;
-}
-const label = (r) => (chapterCount(r.b) === 1 ? BOOKS[r.b].name : `${BOOKS[r.b].name} ${r.from}${r.to > r.from ? `–${r.to}` : ''}`);
-
-/** Built-in plans compute their days; AI-built plans store them. */
-const daysOf = (p) => (typeof p.days === 'function' ? p.days() : (p.days || []));
-function list() {
-  const grid = h('div.plan-grid');
-  const paint = () => {
-    const builtin = PLANS.map((p, i) => {
-      const days = daysOf(p); const st = planState(p.id);
-      const done = st ? Object.keys(st.done).length : 0, pct = Math.round((done / days.length) * 100);
-      return h('a.card.card-hover.plan-card', { href: `#/plans/${p.id}`, dataset: { color: p.color }, 'data-reveal': '', style: { '--i': i } },
-        h('div.course-glyph', { html: icon(p.glyph) }), h('h3', p.title), h('p', p.text),
-        h('div.row', h('span', plural(days.length, 'day')), h('span.spacer'), st ? h('span', { style: { color: 'var(--accent)' } }, `${pct}% done`) : h('span', 'Not started')),
-        h('div.bar', { style: { '--p': pct } }, h('i')));
-    });
-    grid.replaceChildren(...builtin);
-    reveal(grid);
-  };
-  paint();
-  return {
-    el: h('div.wrap', h('header.page-head', h('div.kicker', 'Reading plans'), h('h1', 'A little, every day.'),
-      h('p', 'Pick a plan and tick off each day as you go. Chapters you finish in the reader are ticked for you. Nothing is tracked anywhere but this device.')),
-      grid),
-    title: 'Reading plans',
-  };
-}
-
-function detail(p) {
-  const days = daysOf(p);
-  const el = h('div.wrap', { dataset: { color: p.color } });
-  const render = () => {
-    const st = planState(p.id);
-    const done = st ? Object.keys(st.done).length : 0, pct = Math.round((done / days.length) * 100);
-    let today = st ? days.findIndex((_, i) => !st.done[i]) : -1;
-    const rows = days.map((chs, i) => {
-      const isDone = !!st?.done[i];
-      const check = h(`button.check${isDone ? '.on' : ''}`, { 'aria-label': `Day ${i + 1} ${isDone ? 'done' : 'not done'}`, 'aria-pressed': String(isDone), disabled: !st, html: icon('check') });
-      check.onclick = () => {
-        togglePlanDay(p.id, i);
-        if (!isDone) { burstFrom(check, { count: 26, power: 0.6 }); if (Object.keys(planState(p.id).done).length === days.length) toast('Plan complete'); }
-        render();
-      };
-      return h(`div.plan-day${isDone ? '.done' : ''}${i === today ? '.today' : ''}`, { id: `day-${i}` }, check, h('small', `Day ${i + 1}`),
-        h('div.reads', ranges(chs).map((r) => h('a.ref', { href: `#/read/${BOOKS[r.b].id}/${r.from}` }, label(r)))),
-        h('span.muted', { style: { fontSize: '12px' } }, `${fmt(chs.reduce((a, c) => a + c.n, 0))} v.`));
-    });
-    el.replaceChildren(
-      h('nav.crumbs', h('a', { href: '#/plans' }, 'Plans'), h('span', { html: icon('chev-r') }), h('span', p.title)),
-      h('section.card.book-hero', h('div.kicker', { style: { color: 'var(--accent)' } }, plural(days.length, 'day')), h('h1', { style: { fontSize: 'clamp(36px, 6vw, 68px)' } }, p.title), h('p.book-tagline', p.text),
-        h('div.book-actions',
-          st ? (today >= 0 ? h('a.btn.btn-accent', { href: `#/read/${BOOKS[days[today][0].b].id}/${days[today][0].c}`, html: `${icon('book')}<span>Read day ${today + 1}</span>` }) : h('span.chip.chip-accent', 'Finished'))
-            : h('button.btn.btn-accent', { onclick: () => { startPlan(p.id); render(); toast('Plan started'); }, html: `${icon('play')}<span>Start this plan</span>` }),
-          st && today > 3 ? h('button.btn.btn-ghost', { onclick: () => el.querySelector(`#day-${today}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 'Jump to today') : null,
-          st ? h('button.btn.btn-ghost', { onclick: () => { if (confirm('Leave this plan and clear its progress?')) { leavePlan(p.id); render(); } } }, 'Leave plan') : null,
-          h('span.spacer'), st ? ring(pct, `${pct}%`, 52) : null)),
-      st ? null : h('p.muted', { style: { margin: '18px 4px 0' } }, 'Start the plan to tick days off. You can still open any reading below.'),
-      h('div.plan-days', rows));
-  };
-  // chapters finished in the reader tick their day automatically
-  const st0 = planState(p.id);
-  if (st0) days.forEach((chs, i) => { if (!st0.done[i] && chs.every((c) => isRead(c.b, c.c))) togglePlanDay(p.id, i); });
+  tests.forEach(([label],i)=>filters.append(h('button',{onclick:()=>{activeFilter=i;render()}},label)));
   render();
-  return { el, title: p.title };
+  const el=h('div.ps-page.rp-page',h('div.ps-head',h('a.front-more',{href:'#/'},ic('chev-l'),'Home'),
+    h('a.front-more',{href:'#/listen/sets'},'Audio playlists',ic('headphones'))),frame,
+    h('header.ps-heading',h('h2','Reading plans'),h('button.btn.btn-soft.rp-build',{onclick:create},ic('plus'),'Create plan')),filters,grid);
+  return {el,title:'Reading plans',mounted:art.mount,destroy:art.destroy};
 }
 
-export default async function view(ctx) {
-  const p = PLANS.find((x) => x.id === ctx.params[0]);
-  return p ? detail(p) : list();
+
+function detail(p,query){
+  const days=daysOf(p);
+  if(!days.length)return list();
+  const art=painting(artOf(p,days[0][0]),{seed:p.id});
+  const el=h('div.ps-page.rp-page');
+  const caption=h('div.ps-caption');
+  const frame=h('section.ps-feature',art.el,caption);
+  const nav=h('header.ps-heading.rp-nav');
+  const calendar=h('div.rp-grid');
+  const extra=h('div.rp-extra');
+  const foot=h('div.rp-options');
+  const indexes=days.map((_,i)=>i);
+  const requested=clamp((Math.floor(+query.get('day'))||0)-1,-1,days.length-1);
+  let start=Math.max(0,requested<0?statusOf(p).day:requested);
+  let page=Math.floor(start/LINES),left=false,prior=false;
+  function go(index,focus=false){
+    start=clamp(index,0,days.length-1);page=Math.floor(start/LINES);
+    history.replaceState(history.state,'',url(p)+'?day='+(start+1));
+    render();
+    if(focus)requestAnimationFrame(()=>{
+      const el=calendar.querySelector('#day-'+start);
+      el?.focus({preventScroll:true});el?.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'center'});
+    });
+  }
+  function render(){
+    const {st,n,pct,day,next}=statusOf(p);
+    const playing=next?day:0;
+    const {read,hear}=routine(p,playing,days[playing]);
+    const actions=h('div.ps-actions');
+    if(!st){
+      actions.append(h('button.btn.school-primary.rp-join',{onclick:()=>{
+        startPlan(p.id,prior);const loc=statusOf(p).day;
+        go(loc<0?0:loc);toast('Plan started');
+      }},ic('path'),'Start plan'),h('a.btn.school-secondary',{href:hear},ic('headphones'),'Hear day 1'));
+    }else if(next){
+      actions.append(h('a.btn.school-primary',{href:read},ic('book'),'Read day '+(day+1)),
+        h('a.btn.school-secondary',{href:hear},ic('headphones'),'Listen'));
+    }else actions.append(h('span.rp-finished',ic('check'),'Plan finished'),
+      h('a.btn.school-secondary',{href:hear},ic('replay'),'Hear day 1'));
+    caption.replaceChildren(h('small',overview(p)),h('h1',p.title),h('p',p.text||'Your reading plan.'),actions);
+    extra.replaceChildren();
+    if(!st){
+      const previous=h('input',{type:'checkbox',checked:prior,onchange:e=>prior=e.target.checked});
+      extra.append(h('label',previous,'Include chapters already read'),h('span','After you start, finishing all the chapters in a day checks it off.'));
+    }else{
+      extra.append(ring(pct,pct+'%',54),h('div',h('b',n+' of '+days.length+' days'),h('small',next?'Next · '+ref(next[0]):'All readings complete')),
+        next?h('button.btn.btn-soft',{onclick:()=>go(day,true)},'Find day '+(day+1)):h('a.front-more',{href:root},'More plans'));
+    }
+    const pg=h('div.rp-jump');
+    if(days.length>LINES){
+      const select=h('select',{'aria-label':'Jump to day',onchange:e=>go(+e.target.value,true)},
+        indexes.map(i=>h('option',{value:i,selected:i===start},'Day '+(i+1)+' · '+ref(days[i][0]))));
+      pg.append(h('button.ps-icon',{disabled:!page,'aria-label':'Earlier days',onclick:()=>go((page-1)*LINES,true)},ic('chev-l')),
+        select,h('button.ps-icon',{disabled:(page+1)*LINES>=days.length,'aria-label':'Later days',onclick:()=>go((page+1)*LINES,true)},ic('chev-r')));
+    }
+    const begin=page*LINES;
+    nav.replaceChildren(h('h2','Days '+(begin+1)+'–'+Math.min(days.length,begin+LINES)),pg);
+    const group=indexes.slice(begin,begin+LINES);
+    calendar.replaceChildren(...group.map(i=>{
+      const chs=days[i],first=chs[0],guided=p.lessons?.[i],link=guided?.[3];
+      const title=guided?.[1]||storyTitle(first.b,first.c)||ref(first);
+      const done=!!st?.done[i];
+      const check=h('button.rp-check',{'aria-label':(done?'Reopen':'Finish')+' day '+(i+1),'aria-pressed':String(done),onclick:()=>{
+        if(!st)startPlan(p.id,prior);
+        togglePlanDay(p.id,i);
+        render();
+        const here=calendar.querySelector('#day-'+i+' .rp-check');
+        if(!done){burstFrom(here,{count:22,power:.5});if(!statusOf(p).next)toast('Plan complete');}
+        here.focus({preventScroll:true});
+      }},ic('check'));
+      const {hear,read}=routine(p,i,chs);
+      const status=(!done&&st&&i===day?'current ':'')+(done?'done':'');
+      const refs=h('div.rp-refs',chs.map(r=>h('a',{href:target(r),class:st&&seen(st,r)?'seen':''},ref(r))));
+      return h('article.rp-day',{id:'day-'+i,class:status,tabindex:'-1'},
+        h('div.rp-mini',artThumb(storyArt(first.b,first.c)),h('span','Day '+(i+1)),h('small','~'+minutes(chs)+' min'),st?check:null),
+        h('div.rp-prompt',h('h3',title),guided?.[2]?h('p',guided[2]):null,
+          chs.length>8?h('details.rp-expand',h('summary',ref(first)+' – '+ref(chs.at(-1))),refs):refs),
+        h('div.rp-bar',h('a',{href:read},ic('book'),'Read'),
+          h('a.rp-hear',{href:hear,'aria-label':'Listen to day '+(i+1)},ic('headphones'),'Listen'),
+          link?h('a',{href:'#/'+link},ic(link.startsWith('together/')?'people':'cap'),link.startsWith('together/')?'Take a part':'Class'):
+          h('a',{href:target(first)+'?study=1'},ic('target'),'Study')));
+    }));
+    foot.replaceChildren();
+    if(days.length>LINES&&begin+LINES<days.length)foot.append(h('button.btn.btn-soft',{onclick:()=>go(begin+LINES,true)},'More days',ic('chev-r')));
+    if(st)foot.append(h('button.front-more',{onclick:()=>{
+      if(!confirm('Leave this plan and clear its daily progress? Your Bible reading history stays on this device.'))return;
+      leavePlan(p.id);
+      for(const key of Object.keys(state.listeningSets))if(key.startsWith('day-'+p.id+'-'))delete state.listeningSets[key];
+      save();go(0);scrollTo({top:0,behavior:reduced()?'instant':'smooth'});
+    }},'Leave plan'));
+    if(p.personal||p.generated)foot.append(h('button.front-more',{onclick:()=>{
+      if(!confirm('Delete “'+p.title+'” and its progress?'))return;
+      if(p.personal)delete state.customPlans[p.id];
+      if(p.generated)delete state.aiPlans[p.id];
+      leavePlan(p.id);location.replace(root);
+    }},ic('trash'),'Delete plan'));
+  }
+  el.append(h('div.ps-head',h('a.front-more',{href:root},ic('chev-l'),'Reading plans'),
+    h('a.front-more',{href:'#/listen/sets'},ic('headphones'),'Playlists')),frame,extra,nav,calendar,foot);
+  render();
+  return {el,title:p.title,mounted(){art.mount();if(requested>=0)requestAnimationFrame(()=>{if(!left)go(requested,true)})},destroy(){left=true;art.destroy();}};
+}
+export default function plans({params,query}){
+  const p=planList().find(s=>s.id===params[0]);
+  return p?detail(p,query):list();
 }

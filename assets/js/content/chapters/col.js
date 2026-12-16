@@ -1,0 +1,7 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [15,18,"first-light","All things held together","Which pair widens the scope of creation beyond what anyone can see?","Visible and invisible","Rich and poor","Old and young","Circle every repetition of all things. Watch the description move from the creation of everything to what holds everything together."],
+  [6,7,"orchard","Feet, roots and foundations","Which images follow the invitation to walk in Christ?","A rooted plant and a building","A flock and a shepherd","A river and a fishing boat","Walking suggests movement. Roots and construction suggest stability. Hold those pictures together as you read about continuing in faith."],
+  [12,15,"loom","What to wear together","Which quality ties the rest of the wardrobe together?","Love","Cleverness","Authority","Imagine dressing in compassion, kindness and patience. The image becomes a test of how those clothes look when someone has a grievance."],
+  [15,18,"scrolls","A letter exchange","What should happen once the Colossians have heard this letter?","They should exchange readings with Laodicea","They should send it back unopened","They should keep it for their leaders alone","Sketch two arrows between the cities. The instructions let us glimpse a letter moving beyond the first room where it was heard."],
+];

@@ -1,61 +1,79 @@
-// Course overview: what it teaches, and the path of lessons through it.
-import { h } from '../lib/dom.js';
-import { icon } from '../lib/icons.js';
-import { loadCourse, courseMinutes } from '../content/courses/index.js';
-import { mountScene } from '../lib/scenes.js';
-import { splitWords } from '../lib/motion.js';
-import { lessonDone, courseProgress, state } from '../lib/store.js';
-import { ring } from '../lib/ui.js';
+import {courseSources} from '../content/course-sources.js';
+import {careSetting} from '../lib/lesson-care.js';
+import {h} from '../lib/dom.js';
+import {expandArt} from '../lib/art-lens.js';
+import {loadCourse,courseMinutes} from '../content/courses/index.js';
+import {lessonDone,courseProgress,state,settings} from '../lib/store.js';
+import {artOf,artThumb,painting} from '../lib/painting.js';
+import {ic,nextUnit,subject,started,timeLabel,position,lessonHref,pin,onlineFor} from '../lib/school.js';
+import {lessonTracks,recordingInfo,fmtTime} from '../lib/audio.js';
+import {formatRef} from '../lib/ref.js';
 
-export default async function view(ctx) {
-  const course = await loadCourse(ctx.params[0]);
-  if (!course) {
-    return { el: h('div.wrap', h('div.empty', { html: icon('cap') }, h('h3', 'Course not found'), h('p', 'It may still be on its way.'), h('a.btn.btn-soft.btn-sm', { href: '#/learn', style: { marginTop: '14px' } }, 'All courses'))), title: 'Course' };
-  }
-  const p = courseProgress(course);
-  const nextLesson = course.lessons.find((l) => !lessonDone(course.id, l.id)) || course.lessons[0];
-  const started = p.done > 0 || !!p.last;
-  const quiz = state.courses[course.id]?.quiz || {};
-
-  const canvas = h('canvas.co-canvas');
-  const title = splitWords(h('h1', course.title), 100);
-  const hero = h('section.co-hero.card', canvas, h('div.co-veil'),
-    h('div.co-hero-in',
-      h('div.co-glyph', { html: icon(course.glyph) }),
-      h('div.row', { style: { flexWrap: 'wrap', gap: '8px' } }, h('span.chip.chip-accent', course.level), h('span.chip', `${course.lessons.length} lessons`), h('span.chip', `about ${courseMinutes(course)} min`)),
-      title,
-      h('p.co-sub', course.subtitle),
-      h('p.co-desc', course.description),
-      h('div.row', { style: { flexWrap: 'wrap', gap: '14px', marginTop: '6px' } },
-        h('a.btn.btn-accent', { href: `#/learn/${course.id}/${nextLesson.id}`, html: `${icon('play')}<span>${p.pct === 100 ? 'Review the course' : started ? `Continue: ${nextLesson.title}` : 'Start the course'}</span>` }),
-        p.done ? h('div.row', { style: { gap: '10px' } }, ring(p.pct, `${p.pct}%`, 46), h('span.muted', { style: { fontSize: '13.5px' } }, `${p.done} of ${p.total} lessons`)) : null)));
-
-  const fill = p.total ? Math.max(0, Math.min(1, p.done / p.total)) : 0;
-  const path = h('ol.co-path', { style: { '--p': 0 } }, course.lessons.map((l, i) => {
-    const done = lessonDone(course.id, l.id), here = !done && l.id === nextLesson.id;
-    const q = quiz[l.id];
-    return h(`li${done ? '.done' : ''}${here ? '.here' : ''}`, { 'data-reveal': '', style: { '--i': Math.min(i, 8) } },
-      h('span.co-node', done ? { html: icon('check') } : null, done ? null : i + 1),
-      h('a.card.card-hover.co-lesson', { href: `#/learn/${course.id}/${l.id}` },
-        h('div', h('small', `Lesson ${i + 1}${here ? ' · up next' : ''}`), h('h3', l.title), h('p', l.summary),
-          h('div.course-meta', h('span', `${l.minutes} min`), h('span', `${l.blocks.length} parts`), q ? h('span.done', `Quiz ${q[0]}/${q[1]}`) : null)),
-        h('span.cont-go', { html: icon('arrow-r') })));
+export default async function view({params}){
+  const c=await loadCourse(params[0]);
+  if(!c)return {el:h('div.school-empty',ic('cap'),h('h3','Course unavailable'),h('a.btn.btn-soft',{href:'#/learn'},'Browse courses')),title:'Classroom'};
+  const art=painting(artOf(c));
+  const next=nextUnit(c),p=courseProgress(c),begun=started(c);
+  const heading=p.pct===100?'Review course':begun?'Continue course':'Start course';
+  const hero=h('header.school-hero.course',art.el,h('div.school-hero-copy',
+    h('div.school-eyebrow',ic(c.glyph),subject(c),' · ',c.level),
+    h('h1',c.title),h('p',c.subtitle),
+    h('div.school-actions',
+      h('a.btn.school-primary',{href:lessonHref(c,next,'continue')},heading,ic('arrow-r')),
+      h('a.btn.school-secondary',{href:lessonHref(c,next,'listen')},ic('headphones'),position(c,next)?'Resume audio':'Listen'),pin(c,undefined,false)),
+    begun?h('div.school-next',p.pct===100?'All lessons complete':'Up next · '+next.title):null));
+  const gallery=c.lessons.flatMap(l=>l.blocks).find(b=>b.type==='gallery'&&b.art===artOf(c));
+  hero.append(expandArt(artOf(c),{...gallery,title:c.title}));
+  const head=h('nav.school-return',{'aria-label':'Course'},h('a',{href:'#/learn'},ic('chev-l'),'Classroom'),
+    h('span.spacer'),h('a',{href:'#/learn?tab=mine'},ic('bookmark'),'My learning'));
+  const durations=[];
+  const list=h('ol.school-units',c.lessons.map((l,i)=>{
+    const done=lessonDone(c.id,l.id),current=!done&&l.id===next.id;
+    const score=state.courses[c.id]?.quiz?.[l.id],audio=position(c,l),time=h('time');
+    durations.push({l,time});
+    const label=audio?'Resume audio':'Listen';
+    return h('li.school-unit',{class:current?'now':done?'done':''},
+      h('a.school-unit-link',{href:lessonHref(c,l,'continue')},
+        h('div.school-unit-thumb',artThumb(artOf(c,l)),h('span',done?ic('check'):String(i+1).padStart(2,'0'))),
+        h('div.school-unit-copy',h('small','Lesson '+(i+1)+'  ·  '+formatRef(l.keyVerse),
+          done?'  ·  Complete':current&&begun?'  ·  Up next':''),
+          h('h3',l.title),c.care?.[l.id]?h('span.school-care-tag','Content note · '+c.care[l.id]):null,h('p',l.summary),
+          h('div.school-unit-meta',l.minutes+' min study',h('i.sep'),l.blocks.length+' parts',score?h('span','Quiz '+score[0]+' / '+score[1]):null))),
+      h('a.school-unit-sound',{href:lessonHref(c,l,'listen'),'aria-label':label+' · '+l.title},
+        ic('headphones'),h('span',label),time));
   }));
+  const length=h('span');
+  const intro=h('section.school-intro',
+    h('h2','About the course'),h('p',c.description),
+    h('div.school-facts',h('span',ic('clock'),timeLabel(courseMinutes(c))+' of study'),h('span',ic('headphones'),length),
+    h('span',ic('cap'),p.done?p.done+' of '+p.total+' lessons complete':p.total+' interactive lessons')),
+    h('a.front-more',{href:'#/downloads?course='+c.id},ic('download'),'Save lessons offline'),
+    h('h3','What you’ll practice'),h('ul',c.outcomes.map(item=>h('li',ic('check'),item))));
+  const el=h('div.school.course-view',{dataset:{color:c.color}},head,hero,
+    h('div.school-study',
+      h('section.school-unit-list',h('div.school-heading',h('h2','Lessons'),h('p',p.done+' / '+p.total)),careSetting(c),list),
+      h('aside',intro,furtherReading(c.id),onlineFor(c))));
+  length.textContent='Narrated lessons';
+  return {el,title:c.title,mounted(){
+    art.mount();
+    const voice=settings.lessonVoice==='cedar'?'cedar':'olive';
+    Promise.all(durations.map(async ({l,time})=>{
+      const data=await recordingInfo(lessonTracks(c.id,l.id,[voice])[0]);
+      if(data?.d)time.textContent=fmtTime(data.d);
+      return data?.d;
+    })).then(times=>{
+      if(times.every(Boolean))length.textContent=timeLabel(Math.round(times.reduce((n,s)=>n+s,0)/60))+' of audio · '+(voice==='cedar'?'Cedar':'Olive');
+    });
+  },destroy(){art.destroy()}};
+}
 
-  const el = h('div.wrap.course-page', { dataset: { color: course.color } },
-    h('nav.crumbs', h('a', { href: '#/learn' }, 'Learn'), h('span', { html: icon('chev-r') }), h('span', course.title)),
-    hero,
-    h('div.co-cols',
-      h('div', h('h2.co-h', 'The path'), path),
-      h('aside.card.co-side', { 'data-reveal': '' },
-        h('h2', 'By the end, you will be able to'),
-        h('ul.co-outcomes', course.outcomes.map((o) => h('li', h('span', { html: icon('check') }), o))),
-        h('p.muted', { style: { fontSize: '13.5px', margin: '18px 0 0' } }, 'Every lesson sends you into the text itself. Passages open in the reader, and Hebrew and Greek words open in the word study.'))));
-
-  let scene = null;
-  return {
-    el, title: course.title,
-    mounted() { scene = mountScene(canvas, course.lessons[0].scene); requestAnimationFrame(() => { title.classList.add('in'); path.style.setProperty('--p', fill); }); },
-    destroy() { scene?.destroy(); },
-  };
+// Keep external reading separate from the locally available lessons.
+function furtherReading(id){
+  const entry=courseSources[id];
+  if(!entry)return null;
+  return h('details.school-sources',
+    h('summary','Sources and further reading'),
+    h('p','Compare the notes with the passage. The writers sometimes disagree. Links open in a new tab.'),
+    entry.rows.map(([title,items])=>h('section',h('h4',title),
+      items.map(([label,href])=>h('a',{href,target:'_blank',rel:'noopener noreferrer'},label,ic('external'))))));
 }

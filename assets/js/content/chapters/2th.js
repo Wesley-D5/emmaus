@@ -1,0 +1,6 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [3,5,"field","What grows under pressure","What is growing alongside the Thessalonians’ faith?","Their love for one another","Their freedom to travel","Their standing with the authorities","Listen for words of increase in the thanksgiving. The next sentence places that growth in the middle of continuing trouble."],
+  [1,3,"scroll","A message with a borrowed name","What claim could arrive even in a letter supposedly from the writers?","The day of the Lord has already come","The church should move to another city","The collection has already reached Jerusalem","List the channels that might carry an alarming report. Even a familiar name on a letter could leave the readers needing to test what they heard."],
+  [10,13,"harvest","Busy with someone else’s business","Whose behavior prompts the instruction to settle down and earn a living?","People unwilling to work and meddling","People too ill to earn a living","People caring for relatives at home","Pay attention to the word willing and the description of meddling that follows. Then notice the encouragement to the rest of the community to keep doing good."],
+];

@@ -1,0 +1,7 @@
+// Each row belongs to one chapter, in order. First and last verse, art, title, question, answer, two alternatives and a reading note.
+export default [
+  [19,22,"road","Two women at the start of harvest","What season is just beginning when Naomi and Ruth reach Bethlehem?","Barley harvest","Grape harvest","Olive harvest","Naomi describes coming home empty. The narrator quietly puts Ruth beside her and adds a date that promises food."],
+  [8,12,"harvest","A stranger in the field","What has Boaz heard about Ruth before she speaks to him in the field?","Her care for Naomi and the home she left","Her skill at sorting grain","Her request to marry into his family","Ruth asks why a foreigner has caught his attention. His answer tells her that the story of her kindness arrived before she did."],
+  [8,10,"stars","A request at midnight","What does Ruth ask Boaz to spread over her?","The corner of his garment","A covering of barley stalks","A mat from the threshing floor","The word for the corner of the garment can also mean wing. Listen for the echo of Boaz’s earlier prayer that Ruth find shelter under God’s wings."],
+  [13,17,"harvest","A newborn in Naomi’s arms","Who gives the child his name in the closing scene?","The neighboring women","The elders at the gate","The nearer relative","Women who once watched Naomi come home now name the baby on her lap. The final family list carries his story all the way to David."],
+];

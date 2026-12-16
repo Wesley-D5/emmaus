@@ -1,0 +1,18 @@
+Emmaus • On-device reading
+
+Based on Kokoro-82M v1.0 by hexgrad. Apache License 2.0, in kokoro-LICENSE.txt.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+
+Cedar is an Emmaus voice blend. cedar.bin combines the public voice vectors
+am_michael (76%), bm_george (16%) and am_fenrir (8%). cedar.json is the
+model's token lookup. The pinned quantized model is fetched from Hugging Face
+on request and its SHA-256 digest is checked before use.
+
+ONNX Runtime Web v1.31.1, copyright Microsoft Corporation, MIT.
+https://github.com/microsoft/onnxruntime
+See onnxruntime-LICENSE.txt and onnxruntime-NOTICES.txt.
+
+The English pronunciation guide is compiled using Misaki with additions for
+names and contextual readings in Emmaus. Speech is synthesized on the device.
+No text, study history or edition identifier is sent to the model provider.

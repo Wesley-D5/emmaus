@@ -1,6 +1,8 @@
+import { cleanBook } from './edition-text.js';
 // Bible data access: translations, interlinear, lexicon, cross-references, search.
 import { BOOKS, parseRef, expandRef, gv, fromGv, spanRef, TOTAL_VERSES, verseCount } from './ref.js';
 import { settings } from './store.js';
+import {plain,normalizeId,lexChunk} from './spelling.js';
 
 // Every translation below ships with Emmaus, in data/text/<TR>/. Ordered by
 // popularity (most-used English translations first), then by era.
@@ -46,7 +48,14 @@ function json(path) {
 }
 
 // ---------------------------------------------------------------- text
-export const loadBook = (tr, b) => json(`text/${tr}/${BOOKS[b].id}.json`);
+const rawBook = (tr, b) => json(`text/${tr}/${BOOKS[b].id}.json`);
+
+const normalized = new WeakMap();
+export async function loadBook(tr, b) {
+  const chapters = await rawBook(tr, b);
+  if (!normalized.has(chapters)) normalized.set(chapters, cleanBook(tr, BOOKS[b].id, chapters));
+  return normalized.get(chapters);
+}
 
 /** Verses of a chapter as an array of strings (index 0 = verse 1). */
 export async function getChapter(tr, b, c) {
@@ -77,11 +86,12 @@ export const loadOrigBook = (b) => json(`orig/${BOOKS[b].id}.json`);
 const chunkOf = (id) => `lex/${id[0].toLowerCase()}${Math.floor(parseInt(id.slice(1), 10) / 1000)}.json`;
 /** Lexicon entry { id, w, t, m, g, d, n, verses:[gv], x:[[gloss,count]] } or null. */
 export async function getLex(id) {
+  id=normalizeId(id);
   if (!/^[HG]\d+[A-Za-z]?$/.test(id || '')) return null;
   const chunk = await json(chunkOf(id));
   let e = chunk[id];
   let key = id;
-  if (!e) { key = Object.keys(chunk).find((k) => k.replace(/[A-Za-z]$/, '') === id.replace(/[A-Za-z]$/, '') && chunk[k].n) || ''; e = chunk[key]; }
+  if (!e) { key = Object.keys(chunk).filter(k=>k.replace(/[A-Za-z]$/, '')===id.replace(/[A-Za-z]$/, '')&&chunk[k].n).sort((a,b)=>chunk[b].n-chunk[a].n)[0] || ''; e = chunk[key]; }
   if (!e) return null;
   if (!e.verses) {
     let g = 0;
@@ -93,33 +103,56 @@ export async function getLex(id) {
 }
 let lexIndex = null;
 export async function loadLexIndex() { return (lexIndex ||= await json('lex/index.json')); }
-/** Find lexicon words by English gloss, transliteration, lemma or Strong's number. */
-export async function searchLexicon(q, limit = 12) {
-  q = q.trim();
-  if (!q) return [];
-  const idx = await loadLexIndex();
-  const sm = /^([hg])\s*0*(\d{1,5})([a-z])?$/i.exec(q);
-  if (sm) {
-    const stem = sm[1].toUpperCase() + sm[2].padStart(4, '0');
-    return idx.filter((r) => r[0].replace(/[A-Za-z]$/, '') === stem || r[0] === stem).slice(0, limit).map(row);
-  }
-  const lq = q.toLowerCase().replace(/[’']/g, '');
-  const strip = (s) => s.toLowerCase().replace(/[’'ʼʿʾ.\-]/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const sq = strip(lq);
-  const scored = [];
-  for (const r of idx) {
-    const gloss = r[3].toLowerCase();
-    let s = 0;
-    if (r[1] === q) s = 100;
-    else if (strip(r[2]) === sq) s = 90;
-    else if (gloss === lq || gloss === `to ${lq}`) s = 80;
-    else if (new RegExp(`(^|[^a-z])${lq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(gloss)) s = 55;
-    else if (sq.length >= 3 && strip(r[2]).startsWith(sq)) s = 45;
-    if (s) scored.push([s + Math.min(20, Math.log2(r[4] + 1) * 2), r]);
-  }
-  return scored.sort((a, b) => b[0] - a[0]).slice(0, limit).map((x) => row(x[1]));
+export async function formsFor(id) {
+  const chunk=await json('forms/'+lexChunk(id)+'.json');
+  if(!chunk[id])return [];
+  return chunk[id].map(([w,t,m,x,deltas],index)=>{
+    let v=0;
+    return {w,t,m,traditional:!!x,index,verses:deltas.map(d=>v+=d)};
+  });
 }
-const row = (r) => ({ id: r[0], w: r[1], t: r[2], g: r[3], n: r[4] });
+export const lessonWords=()=>{
+  const key='lessons-for-words';
+  if(!cache.has(key))cache.set(key,fetch(new URL('../content/lex-lessons.json',import.meta.url)).then(r=>r.json()).catch(e=>{cache.delete(key);throw e}));
+  return cache.get(key);
+};
+let searchRows;
+export const lexRow=r=>({id:r[0],w:r[1],t:r[2],g:r[3],n:r[4]});
+/** Lemma, sense ID, inflected form, English gloss, transliteration or prefix. */
+export async function searchLexicon(q, limit=12, language='') {
+  q=String(q||'').trim().slice(0,90);
+  if(!q)return [];
+  const idx=await loadLexIndex(),key=normalizeId(q);
+  if(/^[HG]\d{4,5}[A-Z]?$/.test(key)){
+    return idx.filter(r=>(!language||r[0][0]===language)&&(r[0]===key||r[0].replace(/[A-Za-z]$/,'')===key))
+      .sort((a,b)=>b[4]-a[4]).slice(0,limit).map(lexRow);
+  }
+  const sq=plain(q);
+  if(!sq)return [];
+  const lang=/\p{Script=Hebrew}/u.test(q)?'h':/\p{Script=Greek}/u.test(q)?'g':'';
+  const ids=lang?new Set((await json('forms/lookup-'+lang+'.json').catch(()=>({})))[sq]||[]):null;
+  const tokens=q.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const part=' '+tokens+' ';
+  searchRows??=idx.map(r=>[plain(r[1]),plain(r[2]),' '+r[3].toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ']);
+  const scored=[];
+  for(let i=0;i<idx.length;i++){
+    const r=idx[i];
+    if(language&&r[0][0]!==language)continue;
+    const [original,roman,gloss]=searchRows[i];
+    let s=0;
+    if(lang){
+      if(original===sq)s=120;
+      else if(ids.has(r[0]))s=110;
+      else if(original.startsWith(sq))s=48;
+    }else if(roman===sq)s=108;
+    else if(gloss===part||gloss===' to'+part)s=96;
+    else if(gloss.includes(part))s=76;
+    else if(roman.startsWith(sq)&&sq.length>1)s=58;
+    else if(sq.length>2&&gloss.includes(' '+tokens))s=50;
+    if(s)scored.push([s+Math.min(16,Math.log2(r[4]+1)*1.6),r]);
+  }
+  return scored.sort((a,b)=>b[0]-a[0]).slice(0,limit).map(x=>lexRow(x[1]));
+}
 
 // ---------------------------------------------------------------- cross references
 /** [{ ref }] ordered by relevance. */
