@@ -31,7 +31,7 @@ The public Cedar player downloads its model from Hugging Face and checks the fil
 
 With a recent Node.js installation, run `npm run serve` and open [localhost on port 4173](http://localhost:4173/). The preview supports audio seeking. Without the optional media library it selects public recordings. For a different port use `node tools/serve.mjs 4180`.
 
-The app uses HTML, CSS and JavaScript modules. `index.html` starts `assets/js/main.js`. The router loads screens from `assets/js/views/`. Public hosting uses GitHub Pages at the repository root on `main`. The public audio manifest points at the two teaching releases for this project. Update `assets/js/lib/distribution.js` to use your own releases if you maintain a fork.
+The app uses HTML, CSS and JavaScript modules. `tools/index.source.html` is the editable template and `assets/js/main.js` starts the reader. During development, run `node tools/serve.mjs 4180 . --source` on a separate port to see changes directly, with the service worker off. The router loads screens from `assets/js/views/`. Public hosting uses GitHub Pages at the repository root on `main`. The public audio manifest points at the two teaching releases for this project. Update `assets/js/lib/distribution.js` to use your own releases if you maintain a fork.
 
 ## Working on the app
 
@@ -45,7 +45,9 @@ The app uses HTML, CSS and JavaScript modules. `index.html` starts `assets/js/ma
 | Chapter art and gallery notes | `assets/js/content/paintings.js`, `assets/js/content/art-notes.js` |
 | Narration and playback | `tools/narration/`, `assets/js/lib/audio.js`, `assets/js/lib/player.js` |
 
-Run `npm run validate` to check courses, chapters, art, passages and language tools. Rebuild the chapter index with `node tools/build-chapters.mjs` when course references change. For spoken changes, regenerate and verify both sets of teaching tracks and timings before release. `node tools/narration/lessons.mjs --verify` checks narration fingerprints. On the media build host run `node tools/build-precache.mjs` to refresh the inventory, offline packs and service worker version.
+Run `npm run validate` to check courses, chapters, art, passages and language tools. Rebuild the chapter index with `node tools/build-chapters.mjs` when course references change. For spoken changes, regenerate and verify both sets of teaching tracks and timings before release. `node tools/narration/lessons.mjs --verify` checks narration fingerprints. On the media build host run `node tools/build-precache.mjs` to refresh the inventory and offline packs before packaging the site.
+
+For GitHub Pages, install esbuild and sharp (`npm install --no-save --package-lock=false esbuild@0.28.2 sharp@0.35.6`) with Node 22 or later, then run `node tools/build-pages.mjs`. Check in the resulting `index.html`, `precache.json`, `sw.js` and generated assets with the source changes. The build keeps the previous set for open tabs. The two audio releases must contain the teaching assets referenced by `data/editions`. For a separate media host, `node tools/build-online.mjs <empty-directory>` creates the signed-in app shell.
 
 ## Sources and licences
 

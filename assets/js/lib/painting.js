@@ -124,9 +124,20 @@ export const artUrl=(key,small=false)=>new URL('../../art/'+(Object.hasOwn(sets,
 export const artDescription=key=>byImage[key]?.alt||'';
 function showFallback(img,key){
   const e=byImage[key];
-  if(!e)return img;
+  const hide=()=>{
+    const panel=img.closest('.illumination');
+    if(panel){
+      panel.classList.add('art-backup');
+      panel.style.background='radial-gradient(ellipse at 70% 24%,#b5774838,transparent 65%),var(--ink,#122130)';
+    }
+    // Preserve layout and the accessible description if neither size
+    // was saved before going offline. Never show a broken-image badge.
+    img.style.opacity='0';
+  };
   img.addEventListener('error',()=>{
+    if(!e)return hide();
     img.removeAttribute('srcset');
+    img.addEventListener('error',hide,{once:true});
     img.src=artUrl(e.fallback);
     if(img.alt)img.alt='';
     img.closest('.illumination')?.classList.add('art-backup');

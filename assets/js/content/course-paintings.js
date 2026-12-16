@@ -1,6 +1,7 @@
 // A lesson can revisit the painting for one of its central passages.
 // Key by lesson id to keep selections stable if someone reorders a course.
 export const COURSE_PAINTINGS={
+  "sabbath":{"cover":"psa-92","seventh":"gen-2","manna":"exo-16","house":"deu-5","field":"neh-10","gates":"neh-13","delight":"psa-92","hands":"mrk-3","release":"luk-13","today":"heb-4"},
   "galatians":{"cover":"gal-2","letter":"gal-1","roads":"gal-1","seat":"gal-2","faith":"gal-2","stars":"gal-3","child":"gal-4","women":"gen-21","freedom":"gal-5","loads":"gal-6"},
   "philemon":{"cover":"phm-1","room":"phm-1","name":"phm-1","perhaps":"col-4","account":"phm-1","guest":"col-4"},
   "ephesians":{"cover":"eph-2","seal":"eph-1","stone":"eph-2","measure":"eph-3","mouth":"eph-4","song":"eph-5","chains":"eph-6"},

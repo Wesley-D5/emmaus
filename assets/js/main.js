@@ -354,10 +354,39 @@ function once(key) {
 const retryOnce = () => once('emmaus:retry');
 document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
 
+// The first open tab starts loading before the service worker can see it.
+// Give the new worker the first passage and visible paintings from the
+// browser's HTTP cache without downloading a whole book of illustrations.
+if('serviceWorker' in navigator&&!navigator.serviceWorker.controller){
+  navigator.serviceWorker.addEventListener('controllerchange',async()=>{
+    if(!navigator.serviceWorker.controller||!navigator.onLine)return;
+    const base=new URL('./',location.href).href;
+    const urls=new Set();
+    const remember=url=>{
+      if(!url||!url.startsWith(base))return;
+      const path=url.slice(base.length);
+      if(/^(assets\/art\/[a-z0-9/_-]+\.webp|data\/(text|orig|forms|lex|xref)\/[a-z0-9/_-]+\.json)$/i.test(path))urls.add(url);
+    };
+    for(const img of document.images){
+      if(img.complete&&img.naturalWidth)remember(img.currentSrc);
+    }
+    const requests=performance.getEntriesByType('resource').reverse();
+    for(const request of requests)if(request.initiatorType==='fetch')remember(request.name);
+    const queue=[...urls].slice(0,22);
+    const fill=async()=>{
+      while(queue.length){
+        const url=queue.shift();
+        try{const r=await fetch(url,{cache:'force-cache',credentials:'same-origin'});await r.arrayBuffer()}catch{}
+      }
+    };
+    await Promise.all([fill(),fill()]);
+  },{once:true});
+}
+
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   const updating = !!navigator.serviceWorker.controller;           // false on a first visit, where there is nothing old to mix
   // In a private hosted library, offline storage is a user's explicit choice.
-  if(!CONFIG.online||updating)addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  if(!document.documentElement.hasAttribute('data-source')&&(!CONFIG.online||updating))addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) freshen(); });
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type !== 'emmaus-update') return;

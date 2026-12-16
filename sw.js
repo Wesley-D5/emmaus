@@ -1,9 +1,9 @@
 // Emmaus service worker: makes the app load instantly and work with no connection.
-//  - App shell (HTML, CSS, JS, fonts): precached, then served stale-while-revalidate.
+//  - App shell (HTML, CSS, JS, fonts): cached per build. Artwork loads as needed.
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = '4e660c7ca8';                         // rewritten by tools/build-precache.mjs
+const VERSION = 'ea7109917df0a3';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -11,18 +11,55 @@ const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE i
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    try {
-      const list = await (await fetch('precache.json', { cache: 'no-cache' })).json();
-      if(list.version!==VERSION)throw new Error('Build changed');
-      await cache.add(new Request('data/manifest.json',{cache:'reload'})).catch(()=>{});
-      let next=0;
-      await Promise.all(Array.from({length:6},async()=>{
-        while(next<list.files.length){
-          const file=list.files[next++];
-          await cache.add(new Request(file,{cache:'reload'})).catch(()=>{});
-        }
-      }));
-    } catch { /* offline install: the shell fills in as files are requested */ }
+    // Install a consistent reader. Keep the previous worker if the network
+    // cannot provide the essential scripts for this particular edition.
+    const response=await fetch('precache.json',{cache:'no-cache'});
+    if(!response.ok||response.redirected)throw new Error('Cannot load the offline index');
+    const list=await response.json();
+    if(list.version!==VERSION)throw new Error('Build changed');
+    const core=new Set(list.core||['index.html']);
+    const save=async file=>{
+      const r=await fetch(file,{cache:'no-cache'});
+      const type=r.headers.get('content-type')||'';
+      if(!r.ok||r.redirected||type.includes('text/html')&&!['index.html','./'].includes(file))throw Error(file);
+      await cache.put(file,r);
+    };
+    // A single response carries the course transcripts and the short
+    // scripts for the cast. Expose them at their ordinary URLs offline.
+    const unpack=async()=>{
+      if(!list.pack)return;
+      if(!/^assets\/js\/content\/offline-[a-f0-9]{14}\.json$/.test(list.pack))throw Error('Unknown script collection');
+      const r=await fetch(list.pack,{cache:'no-cache'});
+      if(!r.ok||r.redirected)throw Error('Script collection unavailable');
+      const bytes=await r.arrayBuffer();
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const hash=Array.from(digest.slice(0,7),x=>x.toString(16).padStart(2,'0')).join('');
+      if(!list.pack.endsWith('-'+hash+'.json'))throw Error('Script update pending');
+      const {booklets,previews}=JSON.parse(new TextDecoder().decode(bytes));
+      const entries=Object.entries(booklets);
+      if(entries.length!==list.parts)throw Error('Missing scripts');
+      for(const [key,value] of entries){
+        if(!/^assets\/js\/content\/(parts|narration)\/[a-z0-9-]+\.json$/.test(key))throw Error('Unknown script');
+        await cache.put(key,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json;charset=utf-8'}}));
+      }
+      if(Object.keys(previews).length!==list.previews)throw Error('Missing previews');
+      for(const [key,value] of Object.entries(previews)){
+        if(!/^assets\/art\/[a-z0-9-]+\.webp$/.test(key))throw Error('Unknown image');
+        const image=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+        await cache.put(key+'?preview',new Response(image,{headers:{'Content-Type':'image/webp'}}));
+      }
+    };
+    const files=['data/manifest.json',...list.files];
+    let next=0;
+    const worker=async()=>{
+      while(next<files.length){
+        const file=files[next++];
+        try{await save(file)}catch(err){if(core.has(file))throw err}
+      }
+    };
+    // A slow network must never prevent the user from reading a passage
+    // in the open tab. Optional items are also cached on first use.
+    await Promise.all([worker(),worker(),worker(),unpack().catch(()=>{})]);
     await self.skipWaiting();
   })());
 });
@@ -116,13 +153,18 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request, event, key = request) {
   const cache = await caches.open(SHELL);
-  const hit = await cache.match(key, { ignoreSearch: true });
+  const art=/\/assets\/art\/[a-z0-9-]+\.webp$/.test(new URL(request.url).pathname);
+  const hit = await cache.match(key,{ignoreSearch:!art});
   // 'no-cache' asks the server every time (a cheap “not modified” when nothing changed). Without it the browser may
   // hand back its own copy from minutes ago, and an older file would overwrite a newer one saved here.
-  // Fonts are versioned with the application and replaced on install.
-  if(hit&&(self.navigator.onLine===false||request.destination==='font'))return hit;
+  // Compiled assets and transcripts are versioned with the reader.
+  if(hit&&(self.navigator.onLine===false||new URL(request.url).pathname.includes('/assets/')))return hit;
   const fresh = fetch(key, { cache: 'no-cache' }).then((res) => { if (res.ok && !res.redirected && !(res.headers.get('content-type')||'').includes('text/html')) cache.put(key, res.clone()).catch(()=>{}); return res; });
   if (hit) { event.waitUntil(fresh.catch(() => {})); return hit; }
+  if(art) {
+    const preview=cache.match(request.url+'?preview');
+    try{const r=await fresh;return r.ok?r:(await preview)||r}catch(e){const saved=await preview;if(saved)return saved;throw e}
+  }
   return fresh;
 }
 
@@ -138,6 +180,11 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/assets/art/folio/')) {event.respondWith(picture(request,event));return;}
   if (url.pathname.includes('/data/voice/')) {
     event.respondWith((async()=>{
+      // Refresh the small player with the app, keeping the installed voice.
+      if(url.pathname.endsWith('/data/voice/reader.mjs')){
+        const current=await (await caches.open(SHELL)).match(request);
+        if(current)return current;
+      }
       const saved=await caches.open('emmaus-cedar-v1');
       const response=await saved.match(request);
       return response||fetch(request);
@@ -158,6 +205,12 @@ self.addEventListener('fetch', (event) => {
         if(net.ok&&!net.redirected&&net.headers.get('X-Emmaus-Shell')==='1'){
           const cache=await caches.open(SHELL);
           event.waitUntil(cache.put('index.html',net.clone()).catch(()=>{}));
+        }
+        // A cached public reader can still open during a transient outage.
+        // Never replace a sign-in, permission failure, or redirect.
+        if(!net.redirected&&(net.status===429||net.status>=500)){
+          const cached=await (await caches.open(SHELL)).match('index.html');
+          if(cached)return cached;
         }
         return net;
       }catch{

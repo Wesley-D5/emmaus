@@ -354,7 +354,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     listen('loadedmetadata',begin);
     listen('play',()=>{paused=false;parked=false;notify();});
     listen('playing',()=>{voiceMessage='';loading=false;paused=false;notify();});
-    listen('pause',()=>{paused=true;loading=false;remember(true);notify();});
+    listen('pause',()=>{if(track.onDevice&&loading){voiceMessage='Press play to continue';announcement.textContent=voiceMessage}paused=true;loading=false;remember(true);notify();});
     listen('timeupdate',tick);
     listen('seeked',()=>{if(!loading)tick();});
     listen('ratechange',()=>{if(!loading)tick();});
@@ -389,7 +389,15 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
       ai?h('button',{onclick:()=>chooseTrack(ai)},'Use '+ai.name+' instead'):null));
     loading=false;paused=true;notify();
   }
+  // Start this exact media element on the reader's tap. Synthesizing
+  // the opening lines can take longer than Safari keeps the gesture live.
+  // The local 40 ms of silence has no timeline or cue of its own.
+  function openListeningSession(){
+    element.src='data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+    element.play().catch(()=>{});
+  }
   function prepareDeviceReader(version,from,point,silent){
+    if(!silent)openListeningSession();
     const controller=new AbortController();
     const {signal}=controller;
     pendingVoice=controller;
@@ -418,7 +426,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
       needsPack=true;
       voiceMessage='Get Cedar for this device';
       retry.replaceChildren(h('span','Cedar reads all 11 translations on this device. The first download is about 110 MB. Your text stays here.'),
-        h('button',{onclick:render},'Download & play'),
+        h('button',{onclick:()=>{if(!silent)openListeningSession();render()}},'Download & play'),
         h('button',{onclick:()=>stop(false,false)},'Cancel'));
       notify();
     });

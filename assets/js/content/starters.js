@@ -31,6 +31,11 @@ export const startingPoints=[
     ['mark','trees','A man can see, but people look like trees. Compare his experience with the answer Peter gives next.'],
     ['mark','listen','Follow a father who asks for help with his son and with his own uncertainty.']
   ],'mrk'],
+  ['rest','Work & rest','Whose work makes it possible to take a day off?','garden','sabbath',[
+    ['sabbath','manna','Experiment with saving breakfast for tomorrow. What happens when the rules change?'],
+    ['sabbath','house','Find the last person on a long list. Who gets a day off when you do?'],
+    ['sabbath','release','Listen for the same verb in two stories of freedom, one at a stall and one in a synagogue.']
+  ],'lev neh'],
   ['pray','Prayer & hope','What can I pray when words fail?','thirst','prayer',[
     ['psalms','guest','Listen to Psalm 23. At the darkest bend in the valley, a single word changes who is listening.'],
     ['prayer','lips','Read a prayer that looks so unusual a priest mistakes it for drunkenness.'],
@@ -110,7 +115,7 @@ export const startingPoints=[
     ['covenant','what-is-a-covenant','Begin with a promise. Find out why the two halves of a Bible are called testaments.'],
     ['ancient-eyes','echoes','Practice hearing one book inside another.'],
     ['emmaus','scrolls','Listen for what Jesus does with the old stories on the road.']
-  ],'exo lev num deu jos 1ch 2ch ezr neh']
+  ],'exo num deu jos 1ch 2ch ezr']
 ].map(([id,title,question,art,after,steps,books])=>({id,title,question,art,after,steps,books:books.split(' ')}));
 
 export function validTopics(value){

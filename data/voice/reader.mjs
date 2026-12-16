@@ -6,9 +6,13 @@ import {phrases,voiceScript} from './script.mjs';
 function parallelism() {
   const cores=navigator.hardwareConcurrency||2;
   const memory=navigator.deviceMemory||0;
-  const touchMac=navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent);
+  const touchMac=navigator.maxTouchPoints>0&&/Macintosh/.test(navigator.userAgent);
+  const safari=/AppleWebKit\//.test(navigator.userAgent)&&!/Chrom(e|ium)\//.test(navigator.userAgent);
   if(cores<4||memory&&memory<=2)return 1;
-  if(touchMac||/iPhone|iPad|iPod|Android/.test(navigator.userAgent))return cores>=6?2:1;
+  // Each voice instance needs its own model and signal buffers. Keep
+  // the memory footprint low on iOS, including iPad desktop mode.
+  if(touchMac||/iPhone|iPad|iPod/.test(navigator.userAgent))return 1;
+  if(safari||/Android/.test(navigator.userAgent))return cores>=6?2:1;
   if(memory&&memory<=4)return 2;
   return cores>=8?3:2;
 }
@@ -135,7 +139,7 @@ class Reader extends EventTarget {
     this.dead=true;
     this.events.abort();
     this.unlink();
-    for(const w of this.workers)w.terminate();
+    for(const w of this.workers){clearTimeout(w.watch);w.terminate()}
     this.workers=[];this.ready.clear();
     this.resources=null;
   }
@@ -144,10 +148,20 @@ class Reader extends EventTarget {
     this.workers.push(w);
     const fail=()=>{
       if(this.dead||!this.workers.includes(w))return;
-      w.terminate();this.workers=this.workers.filter(x=>x!==w);
+      clearTimeout(w.watch);w.terminate();this.workers=this.workers.filter(x=>x!==w);
       this._errors++;
+      if(!this.workers.length&&this._errors===1){this.capacity=1;this.schedule();return}
       if(!this.workers.length||this._errors>3){this.emit('error');return}
       this.schedule();
+    };
+    // Recover if a browser silently reclaims a busy worker under pressure.
+    w.arm=()=>{
+      clearTimeout(w.watch);
+      w.watch=setTimeout(()=>{
+        if(this.dead||!this.workers.includes(w))return;
+        if(globalThis.document?.hidden||this.paused)w.arm();
+        else fail();
+      },35000);
     };
     w.onerror=e=>{
       // A read error here is recoverable by other workers. When there
@@ -155,12 +169,13 @@ class Reader extends EventTarget {
       e.preventDefault();fail();
     };
     w.onmessage=({data})=>{
-      if(this.dead)return;
+      if(this.dead||!this.workers.includes(w))return;
+      clearTimeout(w.watch);
       if(data.error){fail();return}
       w.busy=null;w.loaded=true;
-      // Multiple simultaneous imports of the same offline module can
-      // race in WebKit. Begin speaking while the next worker loads.
-      if(data.ready&&!this._errors&&this.workers.length<this.capacity)this.addWorker();
+      // Finish at least one inference before loading another copy of
+      // the voice. Serializing startup avoids competing WebKit imports.
+      if(data.wav&&!this._errors&&this.workers.length<this.capacity&&this.workers.every(x=>x.loaded))this.addWorker();
       if(data.wav) {
         this.ready.set(data.n,new Blob([data.wav],{type:'audio/wav'}));
         this.tryNext();
@@ -168,6 +183,7 @@ class Reader extends EventTarget {
       this.schedule();
     };
     const {model,voice,vocab}=this.resources;
+    w.arm();
     w.postMessage({init:true,model,voice,vocab});
   }
   schedule(){
@@ -185,7 +201,7 @@ class Reader extends EventTarget {
       for(let j=this.i;j<=this.last&&j<=this.i+25&&this.jobs[j].start<=end;j++){
         if(this.ready.has(j)||pending.has(j))continue;
         pending.add(j);w.busy=j;
-        w.postMessage(this.jobs[j]);
+        w.arm();w.postMessage(this.jobs[j]);
         break;
       }
     }

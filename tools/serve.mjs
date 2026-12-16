@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { extname, join, sep } from 'node:path';
 
 const base = await realpath(process.argv[3] || fileURLToPath(new URL('../', import.meta.url)));
+const sourceMode=process.argv.includes('--source');
 const port = Number(process.argv[2] || 4173);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid port');
 // A fresh checkout has the edition manifests and no mounted studio audio.
@@ -33,6 +34,12 @@ createServer(async (req,res) => {
     const path = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     if (!/^(assets\/|data\/(?:arcs\.json$|manifest\.json$|(?:text|lex|forms|orig|xref|voice|editions|own|audio\/(?:studio|readers))\/)|(?:index\.html|config\.js|sw\.js|manifest\.webmanifest|precache\.json)$)/.test(path)
         || path.split('/').some(s => !s || s.startsWith('.')) || path.includes('\\') || !types[extname(path)]) return done(404);
+    // Local editing loads the unbundled modules on a separate preview port.
+    if(sourceMode&&path==='index.html'){
+      const source=await readFile(join(base,'tools/index.source.html'),'utf8');
+      res.writeHead(200,{'Content-Type':types['.html'],'Cache-Control':'no-store'});
+      return res.end(req.method==='HEAD'?'':source.replace('<html lang="en"','<html data-source lang="en"'));
+    }
     const file = await realpath(join(base,path));
     if (!file.startsWith(base+sep)) return done(404);
     const info = await stat(file);
