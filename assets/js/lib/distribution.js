@@ -13,3 +13,25 @@ export function recordingAddress(meta){
   if(!meta||!/^[a-z0-9.-]+\/[a-z0-9.-]+\.m4a$/.test(meta.asset)||meta.asset.includes('..'))return null;
   return releaseRoot+meta.asset;
 }
+
+// GitHub serves release assets as application/octet-stream. WebKit needs a
+// declared media type to recognize some M4A headers after the redirect.
+export function setRecording(audio,url,release) {
+  if (!release) { audio.src=url; return; }
+  const source=document.createElement('source');
+  source.type='audio/mp4';
+  source.src=url;
+  source.onerror=()=>{
+    // Errors on <source> do not bubble. A late error for the previous
+    // chapter must never interrupt whatever the user is listening to now.
+    if(source.parentNode===audio)audio.dispatchEvent(new Event('error'));
+  };
+  audio.replaceChildren(source);
+  audio.load();
+}
+export function clearRecording(audio) {
+  if (!audio.hasAttribute('src')&&!audio.firstElementChild) return;
+  audio.replaceChildren();
+  audio.removeAttribute('src');
+  audio.load();
+}

@@ -81,7 +81,7 @@ function geoStudy(b,c,verse,register){
 
 // The two parts share one recording. Stop at the exact answer cue even when
 // there is an existing chapter bookmark. Resume the Bible only on request.
-import {recordingAddress, staticHost} from './distribution.js';
+import {recordingAddress, staticHost, setRecording, clearRecording} from './distribution.js';
 function questionReader(d,before) {
   const btn=h('button.field-say');
   let audio=null,sequence=0,timer=0,playing=false,revealed=false;
@@ -96,7 +96,7 @@ function questionReader(d,before) {
     if(audio){
       audio.pause();
       audio.onerror=null;audio.onended=null;audio.onplaying=null;audio.onpause=null;audio.ontimeupdate=null;
-      audio.removeAttribute('src');audio.load();audio=null;
+      clearRecording(audio);audio=null;
     }
     playing=false;paint();
   }
@@ -124,7 +124,7 @@ function questionReader(d,before) {
       // throttle JavaScript timers. The timer covers players without fragments.
       const from=revealed?point:first;
       const until=revealed?first+info.d:point;
-      audio.src=src+'#t='+from.toFixed(3)+','+Math.max(0,until-.055).toFixed(3);
+      setRecording(audio,src+'#t='+from.toFixed(3)+','+Math.max(0,until-.055).toFixed(3),track.release);
       if(from)audio.currentTime=from;
       audio.defaultPlaybackRate=rate;audio.playbackRate=rate;
       audio.onended=stop;audio.onerror=unavailable;

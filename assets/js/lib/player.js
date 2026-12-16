@@ -6,7 +6,7 @@ import { toast } from './ui.js';
 import { settings, setSetting, POSITION_KEY, readPositions, emit } from './store.js';
 import { makePopover } from './popover.js';
 import { openCedar,cedarReady } from './cedar.js';
-import { staticHost,recordingAddress } from './distribution.js';
+import { staticHost,recordingAddress,setRecording,clearRecording } from './distribution.js';
 import {
   preferredTrack, recordingInfo, remoteRecording, trackType, validTiming, cueAt, chapterSilence,
   cueIndex, fmtTime, deviceVoices, pickVoice, voiceLabel, verseMarks,
@@ -227,7 +227,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
     pendingVoice=null;voiceMessage='';needsPack=false;
     audio=element;
     audio.pause();
-    if(audio.hasAttribute('src')){audio.removeAttribute('src');audio.load();}
+    clearRecording(audio);
     if(usingDevice())window.speechSynthesis?.cancel();
     if(loadedBlob) URL.revokeObjectURL(loadedBlob);
     loadedBlob=null;
@@ -368,7 +368,7 @@ export function narrationPlayer({root,lesson=false,journey=false,onChange=()=>{}
       begin();
       return;
     }
-    audio.src=src;
+    setRecording(audio,src,track.release);
     audio.preservesPitch=true;
     audio.defaultPlaybackRate=rate();
     audio.playbackRate=rate();

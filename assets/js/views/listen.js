@@ -1,4 +1,4 @@
-import {staticHost,recordingAddress} from '../lib/distribution.js';
+import {staticHost,recordingAddress,setRecording,clearRecording} from '../lib/distribution.js';
 import {playlistSample} from './playlists.js';
 import {h,clamp} from '../lib/dom.js';
 import {ic,lessonHref} from '../lib/school.js';
@@ -31,7 +31,7 @@ function playerPreview(frame){
   function stop(){
     serial++;
     clearTimeout(clock);audio.pause();
-    if(audio.hasAttribute('src')){audio.removeAttribute('src');audio.load()}
+    clearRecording(audio);
     if(selected){
       selected.classList.remove('previewing');selected.setAttribute('aria-pressed','false');
       selected.replaceChildren(ic('play'),h('span','Preview'));selected.style.removeProperty('--progress');
@@ -50,7 +50,7 @@ function playerPreview(frame){
   }
   audio.addEventListener('ended',stop);
   audio.addEventListener('playing',progress);
-  audio.addEventListener('error',()=>{if(selected&&audio.hasAttribute('src')){
+  audio.addEventListener('error',()=>{if(selected&&(audio.hasAttribute('src')||audio.firstElementChild)){
     stop();toast('This preview is unavailable. Check the recording on this device.','alert');
   }});
   async function sample(trigger,t,rate,meta){
@@ -82,7 +82,7 @@ function playerPreview(frame){
       limit=Math.max(.5,Math.min(20,meta?.d||20));
       const src=t.onDevice?new URL('../../../data/voice/preview.m4a',import.meta.url).href:t.release?recordingAddress(meta):t.catalog?meta.source:t.src;
       if(!src&&!blob)throw Error('Missing preview');
-      audio.src=blob||(src+(origin?'#t='+origin+','+(origin+limit).toFixed(2):''));
+      setRecording(audio,blob||(src+(origin?'#t='+origin+','+(origin+limit).toFixed(2):'')),t.release);
       if(origin)audio.currentTime=origin;
       audio.defaultPlaybackRate=rate;audio.playbackRate=rate;
       await audio.play();
