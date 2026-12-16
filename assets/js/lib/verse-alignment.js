@@ -4,6 +4,12 @@ import {plain} from './spelling.js';
 // occurrences when both the ordered match and the expected count agree.
 // Numbers always refer to the token's position among uses of that lemma.
 const highlights={
+  'G0782 2 Corinthians 13:12':[
+    [/greet(?= one another)/giu,[[0]],['NRSV','CSB']]
+  ],
+  'G0782 2 Corinthians 13:13':[
+    [/greet(?= you)|send you greetings/giu,[[0]],['NRSV','CSB']]
+  ],
   'H0877 Jeremiah 2:13':[
     [/cracked cisterns/giu,[[0,1]],['NLT']],
     [/cisterns|wells/giu,[[0],[1]]]

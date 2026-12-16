@@ -1,6 +1,7 @@
 // Enter from the reader or a word. Every word, parallel and neighbour carries
 // the exact verse and edition, including duplicate words in the same verse.
 import {h,clamp} from '../lib/dom.js';
+import {studyRef,readingRef,numbering,printedLast} from '../lib/numbering.js';
 import {BOOKS,bookIndex,gv,fromGv,formatRef,refHref,TOTAL_VERSES} from '../lib/ref.js';
 import {availableTranslations,getChapter,getOrig,getXrefs,getVerseText,localId} from '../lib/bible.js';
 import {address,learningHref,readingAt,sharedReading,notesAt,sourceBrowser,animateIn} from '../lib/reading-notes.js';
@@ -95,30 +96,36 @@ async function echoes(r,tr){
 export default async function view({params,query}){
   const b=bookIndex(params[0]);
   if(b<0)return {el:h('div.wrap',h('h2','Book unavailable'),h('a.btn',{href:'#/read'},'Open the Bible')),title:'Passage context'};
-  const c=clamp(+params[1],1,BOOKS[b].v.length),v=clamp(+params[2],1,BOOKS[b].v[c-1]);
-  const r={b,c,v,ce:c,ve:v},g=gv(b,c,v),title=address(r);
   const tr=localId(query.get('version')||query.get('t')||undefined);
+  const c=clamp(+params[1],1,BOOKS[b].v.length),last=printedLast(b,c,tr,BOOKS[b].v[c-1]);
+  const v=clamp(+params[2],1,last);
+  const r={b,c,v,ce:c,ve:v},g=gv(b,c,v),title=address(r);
+  const indexed=studyRef(r,tr),layout=numbering(r,tr);
   const href=refHref(r)+'?t='+tr;
   const root=h('div.ws-page.cx-page.pv-page',{dataset:{color:b<39?'gold':'sky'}});
   const player=versePlayer(root,r);
   const [chapter,words,notes,around,threads]=await Promise.all([
-    getChapter(tr,b,c).catch(()=>[]),getOrig(b,c,v).catch(()=>[]),notesAt(r).catch(()=>[]),scene(r,tr,g),echoes(r,tr)
+    getChapter(tr,b,c).catch(()=>[]),getOrig(b,c,v,tr).catch(()=>[]),notesAt(indexed).catch(()=>[]),scene(r,tr,g),echoes(indexed,tr)
   ]);
   const text=chapter[v-1];
   const art=painting(passageArt(r),{seed:title});
-  const reading=readingAt(r);
+  const reading=readingAt(indexed);
   const compare=sharedReading(r,reading,tr,1);
   const originalWords=original(r,words,tr);
-  const source=sourceBrowser(r,notes);
-  const versions=h('select',{'aria-label':'Verse translation',onchange:()=>location.hash=learningHref(r,versions.value)},
+  const source=sourceBrowser(indexed,notes);
+  const versions=h('select',{'aria-label':'Verse translation',onchange:()=>location.hash=learningHref(readingRef(indexed,versions.value),versions.value)},
     availableTranslations().map(t=>h('option',{value:t.id,selected:t.id===tr},t.id)));
   const line=text?text:chapter.length?'This edition has no separate verse here. Choose another translation to compare.':'Connect to the internet or open a downloaded translation.';
   const controls=h('div.cx-verse-tools.pv-tools',versions,text?player.control(tr,chapter):null,
     text?h('button.pv-copy',{'aria-label':'Copy verse',title:'Copy verse',onclick:()=>copyText(text+'\n— '+title+' ('+tr+')','Verse copied')},ico('copy')):null);
   const jump=h('select',{'aria-label':'Choose verse',onchange:()=>location.hash=learningHref({...r,v:Number(jump.value)},tr)},
-    Array.from({length:BOOKS[b].v[c-1]},(_,i)=>h('option',{value:i+1,selected:i+1===v},'Verse '+(i+1))));
+    Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:i+1===v},'Verse '+(i+1))));
   function move(delta){
-    if(g+delta>=0&&g+delta<TOTAL_VERSES)location.hash=learningHref(fromGv(g+delta),tr);
+    const next=g+(layout&&v===13&&delta===1?2:delta);
+    if(next>=0&&next<TOTAL_VERSES){
+      const q=fromGv(next);
+      location.hash=learningHref(numbering(q,tr)&&q.v===14?readingRef(q,tr):q,tr);
+    }
   }
   const step=(delta,arrow)=>h('button',{'aria-label':delta===1?'Next verse':'Previous verse',disabled:g+delta<0||g+delta>=TOTAL_VERSES,onclick:()=>move(delta)},ico(arrow));
   const top=h('nav.pv-head',{'aria-label':'Verse navigation'},
@@ -126,7 +133,7 @@ export default async function view({params,query}){
     h('div.pv-step',step(-1,'chev-l'),jump,step(1,'chev-r')),
     h('a.lx-go',{href:chapterMap(b,c,linksFor(b,c,v).length?v:null),'aria-label':'Open map'},ico('map'),h('span','Map')));
   const intro=h('header.cx-cover.pv-cover',art.el,h('div.cx-copy',h('div.cx-kicker','Passage study'),
-    h('h1',title),h('blockquote',{class:line.length>195?'long':''},line),controls));
+    h('h1',title),h('blockquote',{class:line.length>195?'long':''},line),controls,layout?h('p.cx-help',layout):null));
   movement(intro,move);
   const frame=chapterScope({r,tr});
   // Put the readings directly under the passage on phones, and give the

@@ -2,7 +2,7 @@
 // separately. Requires Node 22+ and esbuild. Never copies .env, git or raw materials.
 import {join,resolve,relative,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {readFileSync,writeFileSync,mkdirSync,readdirSync,copyFileSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,copyFileSync,existsSync,statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {createRequire} from 'node:module';
@@ -100,12 +100,17 @@ for(const p of staticFiles){
   if(!pages)write(p,readFileSync(join(root,p)));
 }
 const core=['index.html',app,style,classes,quizzes,...(pages?['config.js','data/voice/reader.mjs']:[])];
-const all=[...core,...staticFiles.filter(p=>!p.startsWith('assets/art/')&&!p.endsWith('.txt')&&!scripts.includes(p))];
+// Six shared relief layers keep the maps usable even when the first journey
+// opens offline. Load them last so an interrupted download still leaves the
+// reader, fonts and transcripts available. Full chapter paintings stay opt-in.
+const relief=staticFiles.filter(p=>p.startsWith('assets/art/atlas/')&&p.endsWith('.webp')).sort((a,b)=>sizeFor(a)-sizeFor(b));
+function sizeFor(p){return statSync(join(root,p)).size}
+const all=[...core,...staticFiles.filter(p=>!p.startsWith('assets/art/')&&!p.endsWith('.txt')&&!scripts.includes(p)),...relief];
 // Don't fetch the whole illustration library on install. The service worker
 // can store one painting on first use and each requested offline download.
 const digest=f=>hash(readFileSync(existsSync(join(out,f))?join(out,f):join(root,f)));
 const sw=read('sw.js').replace(/const VERSION = '[^']*';/,"const VERSION = 'release';");
-const version=hash(sw+[...all,pack,...staticFiles.filter(p=>p.startsWith('assets/art/')&&!p.includes('/folio/'))].map(f=>f+digest(f)).join(''));
+const version=hash(sw+[...all,pack,...staticFiles.filter(p=>p.startsWith('assets/art/')&&!p.includes('/folio/')&&!p.includes('/atlas/'))].map(f=>f+digest(f)).join(''));
 const manifest={version,files:all,core,pack,parts:scripts.length,previews:Object.keys(previews).length,public:pages};
 write('precache.json',JSON.stringify(manifest)+'\n');
 write('sw.js',sw.replace("const VERSION = 'release';","const VERSION = '"+version+"';"));

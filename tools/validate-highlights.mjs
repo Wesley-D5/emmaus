@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {deepStrictEqual,equal,ok} from 'node:assert/strict';
 import {STORIES} from '../assets/js/content/word-stories.js';
 import {BOOKS,parseRef} from '../assets/js/lib/ref.js';
+import {alignOriginal,readingRef} from '../assets/js/lib/numbering.js';
 import {cleanBook} from '../assets/js/lib/edition-text.js';
 import {wordMarks,wordingNote,splitVerse} from '../assets/js/lib/verse-alignment.js';
 const editions='ASV BSB CSB ESV KJV NASB NHEB NIV NLT NRSV YLT'.split(' ');
@@ -21,11 +22,11 @@ const missing=[];
 let studied=0,cases=0,clues=0,combined=0;
 for(const [id,stories] of Object.entries(STORIES))for(const story of stories){
   const [ref]=story,r=parseRef(ref),book=BOOKS[r.b].id,c=r.c-1,v=r.v-1;
-  const words=data(book)[c][v].filter(w=>w[3]===id);
+  const words=alignOriginal(data(book),r.b)[c][v].filter(w=>w[3]===id);
   ok(words.length,id+' '+ref);
   studied++;
   for(const tr of editions){
-    const text=data(book,tr)[c][v]||'';
+    const text=data(book,tr)[c][readingRef(r,tr).v-1]||'';
     const {spans}=wordMarks(id,story,tr,text,words);
     const clue=wordingNote(id,ref,tr);
     const label=[id,ref,tr].join(' ');

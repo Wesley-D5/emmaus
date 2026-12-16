@@ -1,9 +1,10 @@
+import {readingRef,numbering} from './numbering.js';
 import {studyUrl} from '../lib/study-url.js';
 // The same occurrence counts drive the book graph, form list and filters.
 // A tag identifies a specific lexical entry. Similar spellings are never
 // silently substituted, even when two senses share the same numeric stem.
 import {h,fmt,plural} from './dom.js';
-import {BOOKS,fromGv,formatRef,refHref,SECTIONS} from './ref.js';
+import {BOOKS,fromGv,formatRef,refHref,SECTIONS,gv} from './ref.js';
 import {getLex,getOrig,getVerseText,availableTranslations,localId} from './bible.js';
 import {parseMorph} from './morph.js';
 import {ico,glyph,dictionary,entryHref} from './word-tools.js';
@@ -64,17 +65,21 @@ function selection(title,list,current,change){
   return h('label.ws-select',h('small',title),select);
 }
 const editions=()=>availableTranslations().map(t=>[t.id,t.id]);
+function inEdition(g,tr){
+  const r=readingRef(fromGv(g),tr);
+  return gv(r.b,r.c,r.v);
+}
 const textNode=(g,tr)=>{
   const node=h('p.ws-verse.skeleton',' ');
-  getVerseText(g,tr).then(t=>{
+  getVerseText(inEdition(g,tr),tr).then(t=>{
     node.textContent=t||'No verse text in '+tr+' at this number.';
   }).catch(()=>{node.textContent='This translation is unavailable offline.'}).finally(()=>node.classList.remove('skeleton'));
   return node;
 };
 function detail(e,row,second,tr){
-  const {g,r}=row;
-  const content=h('div.ws-context',{role:'region','aria-label':'In context · '+formatRef(r)});
-  const title=h('div.lx-line',h('h3',formatRef(r)),h('a.lx-go',{href:refHref(r)+'?t='+tr},'Open chapter',ico('arrow-r')));
+  const {g,r}=row,shown=readingRef(r,tr);
+  const content=h('div.ws-context',{role:'region','aria-label':'In context · '+formatRef(shown)});
+  const title=h('div.lx-line',h('h3',formatRef(shown)),h('a.lx-go',{href:refHref(shown)+'?t='+tr},'Open chapter',ico('arrow-r')));
   const translations=h('div.ws-versions'),original=h('div.ws-run',{dir:r.b<39?'rtl':'ltr'}),info=h('div.ws-inspect',{role:'status'});
   const lang=r.b<39?'H':'G';
   const compare=h('button.btn.btn-soft.btn-sm',{onclick:()=>{
@@ -86,12 +91,14 @@ function detail(e,row,second,tr){
     compare.setAttribute('aria-expanded',String(!visible));compare.textContent=visible?'Compare translations':'Hide translations';
   },'aria-expanded':'false'},'Compare translations');
   translations.hidden=true;
-  content.append(title,h('div.ws-context-label','Select a form for its gloss and grammar'),original,info,
-    h('div.ws-row-tools',h('a.lx-go',{href:refHref(r)+'?t='+tr+'&listen=1&range=1'},ico('play'),'Hear '+tr),
-      h('button.lx-go',{onclick:()=>addToNote([g])},ico('note-add'),'Add to note'),
+  content.append(title);
+  if(numbering(r,tr))content.append(h('p.cx-help',numbering(r,tr)));
+  content.append(h('div.ws-context-label','Select a form for its gloss and grammar'),original,info,
+    h('div.ws-row-tools',h('a.lx-go',{href:refHref(shown)+'?t='+tr+'&listen=1&range=1'},ico('play'),'Hear '+tr),
+      h('button.lx-go',{onclick:()=>addToNote([inEdition(g,tr)])},ico('note-add'),'Add to note'),
       h('button.lx-go',{onclick:async ev=>{
-        const t=await getVerseText(g,tr).catch(()=>null);
-        if(t)copyText(formatRef(r)+' ('+tr+')\n'+t);else toast('No verse text available','alert');
+        const t=await getVerseText(inEdition(g,tr),tr).catch(()=>null);
+        if(t)copyText(formatRef(shown)+' ('+tr+')\n'+t);else toast('No verse text available','alert');
       }},ico('copy'),'Copy'),compare),translations);
   getOrig(r.b,r.c,r.v).then(words=>{
     let active=-1;
@@ -200,7 +207,7 @@ export async function concordance(e,forms,counts,query){
         action.setAttribute('aria-expanded',String(!pane.hidden));
         article.classList.toggle('open',!pane.hidden);
         if(!pane.hidden&&article.getBoundingClientRect().bottom>innerHeight-90)article.scrollIntoView({block:'start',behavior:reduced()?'instant':'smooth'});
-      }},h('span.ws-address',h('b',formatRef({...r,ce:r.c,ve:r.v})),h('small',edition)),line,tags,ico('chev-r'));
+      }},h('span.ws-address',h('b',formatRef(readingRef({...r,ce:r.c,ve:r.v},edition))),h('small',edition)),line,tags,ico('chev-r'));
       first??=action;article.append(action);batch.append(article);
     }
     list.append(batch);

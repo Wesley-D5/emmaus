@@ -2,6 +2,7 @@
 // Run from a checkout with the included text and original-language word index.
 import {readFileSync,existsSync} from 'node:fs';
 import {parseRef,formatRef,expandRef,BOOKS,gv} from '../assets/js/lib/ref.js';
+import {alignOriginal} from '../assets/js/lib/numbering.js';
 import {STORIES} from '../assets/js/content/word-stories.js';
 import {READINGS} from '../assets/js/content/passage-voices.js';
 import {REFERENCES} from '../assets/js/content/study-sources.js';
@@ -43,7 +44,7 @@ for(const [id,list] of Object.entries(STORIES)){
     if(!r)continue;
     const b=BOOKS[r.b].id;
     if(!data.has(b))data.set(b,JSON.parse(readFileSync(file('data/orig/'+b+'.json'),'utf8')));
-    const verse=data.get(b)[r.c-1][r.v-1],words=verse.filter(w=>w[3]===id);
+    const verse=alignOriginal(data.get(b),r.b)[r.c-1][r.v-1],words=verse.filter(w=>w[3]===id);
     if(!words.length)fail(id,ref,'lemma missing',verse.map(w=>w[3]).join(' '));
     if(!sense||!note||seen.has(ref))fail(id,ref,'incomplete or duplicate');
     seen.add(ref);

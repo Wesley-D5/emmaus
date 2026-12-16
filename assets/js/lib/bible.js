@@ -1,3 +1,4 @@
+import {alignOriginal,studyLocations} from './numbering.js';
 import { cleanBook } from './edition-text.js';
 // Bible data access: translations, interlinear, lexicon, cross-references, search.
 import { BOOKS, parseRef, expandRef, gv, fromGv, spanRef, TOTAL_VERSES, verseCount } from './ref.js';
@@ -76,11 +77,11 @@ export async function getVerseText(g, tr = localId()) {
 
 // ---------------------------------------------------------------- interlinear
 /** Words of a verse: [surface, transliteration, gloss, strong, morph, trOnly?] */
-export async function getOrig(b, c, v) {
-  const book = await json(`orig/${BOOKS[b].id}.json`);
+export async function getOrig(b, c, v, tr) {
+  const book = await loadOrigBook(b,tr);
   return book[c - 1]?.[v - 1] || [];
 }
-export const loadOrigBook = (b) => json(`orig/${BOOKS[b].id}.json`);
+export const loadOrigBook = async (b,tr) => alignOriginal(await json(`orig/${BOOKS[b].id}.json`),b,tr);
 
 // ---------------------------------------------------------------- lexicon
 const chunkOf = (id) => `lex/${id[0].toLowerCase()}${Math.floor(parseInt(id.slice(1), 10) / 1000)}.json`;
@@ -95,7 +96,7 @@ export async function getLex(id) {
   if (!e) return null;
   if (!e.verses) {
     let g = 0;
-    e.verses = (e.o || []).map((d) => (g += d));
+    e.verses = studyLocations(key,(e.o || []).map((d) => (g += d)));
   }
   const stem = key.replace(/[A-Za-z]$/, '');
   const siblings = Object.keys(chunk).filter((k) => k !== key && k.replace(/[A-Za-z]$/, '') === stem && chunk[k].n).map((k) => ({ id: k, g: chunk[k].g, n: chunk[k].n }));
@@ -108,7 +109,7 @@ export async function formsFor(id) {
   if(!chunk[id])return [];
   return chunk[id].map(([w,t,m,x,deltas],index)=>{
     let v=0;
-    return {w,t,m,traditional:!!x,index,verses:deltas.map(d=>v+=d)};
+    return {w,t,m,traditional:!!x,index,verses:studyLocations(id,deltas.map(d=>v+=d),m)};
   });
 }
 export const lessonWords=()=>{

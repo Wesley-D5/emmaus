@@ -73,7 +73,7 @@ export function wordGame(d,language){
       if(!assisted&&!reduced())burstFrom(score,{count:21,power:.43});
       feedback.replaceChildren(h('b','Read the pairs together'),
         h('span','Open a word to see it in '+d.ref+'.'),
-        h('div.pair-links',rows.map(r=>h('a',{href:entryHref(r.id,d.ref,d.tr,r.token)},
+        h('div.pair-links',rows.map(r=>h('a',{href:entryHref(r.id,d.studyAddress||d.ref,d.tr,r.token)},
           glyph(r.text,r.id),h('span',r.name+' · '+r.label),ico('arrow-r')))));
       again.focus({preventScroll:true});
     }else{

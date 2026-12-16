@@ -359,5 +359,9 @@ export const STUDY_LINKS={
   "jre19":["The rescue in the court · USCCB","https://bible.usccb.org/bible/jeremiah/38"],
   "jre20":["Three or thirty and the court official · NET translator notes","https://bible.org/sites/bible.org/resources/netbible/jer38_notes.htm"],
   "jre21":["An argument in Egypt · USCCB","https://bible.usccb.org/bible/jeremiah/44"],
-  "jre22":["The last scene · USCCB","https://bible.usccb.org/bible/jeremiah/52"]
+  "jre22":["The last scene · USCCB","https://bible.usccb.org/bible/jeremiah/52"],
+  "cogift":["Working Preacher · The community in Paul’s blessing","https://www.workingpreacher.org/commentaries/revised-common-lectionary/the-holy-trinity/commentary-on-2-corinthians-1311-13-6"],
+  "cogreek":["Cambridge Greek Testament · The closing blessing","https://www.bibliaplus.org/en/commentaries/236/cambridge-greek-testament-for-schools-and-colleges-commentary/2-corinthians/13/14"],
+  "coletter":["USCCB · Where the letter ends","https://bible.usccb.org/bible/2corinthians/13"],
+  "comark":["NET Bible · Numbering and the final Amen","https://classic.net.bible.org/verse.php?book=2co&chapter=13&verse=14"]
 };

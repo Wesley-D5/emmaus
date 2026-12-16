@@ -1,3 +1,4 @@
+import {readingRef,studyRef,studyToken,numbering} from './numbering.js';
 import {wordGame} from './word-game.js';
 import {studyLabel} from './word-pairs.js';
 import {studyUrl} from '../lib/study-url.js';
@@ -58,7 +59,8 @@ export async function wordData(e,counts,query){
   const start=ix.includes(asked)?ix.indexOf(asked):Math.max(0,ix.findIndex(i=>!words[i][5]));
   const word=words[ix[start]];
   const isTraditional=!!word?.[5];
-  return {e,r,g,n,counts,ref:address(r),story,stories,words,ix,start,word,tr,chapter,notes,
+  const shown=readingRef(r,tr);
+  return {e,r:shown,studyAddress:address(r),g,n,counts,ref:address(shown),story,stories,words,ix,start,word,tr,chapter,notes,
     misplaced:query.has('ref')&&(requested==null||requested!==g),isTraditional,
     sense:shortSense(e,word,story),read:readingAt(r),art:wordIllustration(r,story?.[3])};
 }
@@ -154,7 +156,7 @@ export const originalLine=(d,i,select)=>{
     const hit=ix.indexOf(index);
     const content=[glyph(surface(w[0]),e.id),h('em',w[1]),h('small',studyLabel(w[2])||'·'),w[5]?h('sup','TR'):null];
     seq.append(hit>=0?h('button',{dir:'ltr',onclick:()=>select(hit),'aria-pressed':String(hit===i),dataset:{same:'1'}},content):
-      w[3]?h('a',{dir:'ltr',href:entryHref(w[3],address(r),tr,index)},content):h('span',{dir:'ltr'},content));
+      w[3]?h('a',{dir:'ltr',href:entryHref(w[3],d.studyAddress||address(studyRef(r,tr,index)),tr,d.studyAddress?index:studyToken(r,tr,index))},content):h('span',{dir:'ltr'},content));
   });
   return seq;
 };
@@ -255,7 +257,7 @@ export function wordEncounter(d,language,query,root,goAll){
     if(!Number.isInteger(i)||i<0||i>=ix.length)return;
     if(current===i)return;
     current=i;
-    query.set('ref',ref);query.set('token',ix[current]);
+    query.set('ref',d.studyAddress);query.set('token',ix[current]);
     studyUrl(entryHref(e.id)+'?'+query);
     update();
   }
@@ -267,7 +269,7 @@ export function wordEncounter(d,language,query,root,goAll){
     const bibles=h('select',{'aria-label':'Verse translation',onchange:()=>{
       const args=new URLSearchParams(query);
       args.set('version',bibles.value);
-      args.set('ref',ref);
+      args.set('ref',d.studyAddress);
       location.hash=entryHref(e.id)+'?'+args;
     }},availableTranslations().map(t=>h('option',{value:t.id,selected:t.id===tr},t.id)));
     const tools=h('div.cx-verse-tools',bibles,main?player.control(tr,chapter):null);
@@ -295,6 +297,8 @@ export function wordEncounter(d,language,query,root,goAll){
         glyph(surface(row[0]),e.id),h('span','“'+shortSense(e,row,story)+'”'),ico('chev-d')));
     }
     const hint=encounter(d,current);
+    const layout=numbering(r,tr);
+    if(layout)answer.append(h('p.cx-translation-clue',layout));
     if(clue)answer.append(h('p.cx-translation-clue',h('b',tr+' · '),clue));
     if(hint)answer.append(hint);
     const original=h('details.cx-around',{open:originalOpen,ontoggle:()=>{if(original.isConnected)originalOpen=original.open}},
@@ -318,7 +322,7 @@ export function wordEncounter(d,language,query,root,goAll){
     animateIn(answer);
   }
   update();
-  const shared=sharedReading(r,read,d.tr,1);
+  const shared=sharedReading(fromGv(d.g),read,d.tr,1);
   const frame=chapterScope(d);
   if(shared){
     right.append(shared);

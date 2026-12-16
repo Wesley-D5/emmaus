@@ -37,6 +37,10 @@ for(const mode of ['stream','no stream','unsupported codec']){
   await pending;
   assert(complete);
   for(const key of manifest.files)assert(saved.has(key),key);
+  for(const layer of ['world','east','levant','hills','judah','lake']){
+    const key='assets/art/atlas/'+layer+'.webp';
+    assert(saved.get(key)?.equals(read(key)),'Map layer missing offline '+layer);
+  }
   for(const key of pack.scripts){
     assert(saved.has(key),key);
     assert.deepEqual(JSON.parse(saved.get(key)),JSON.parse(read(key)),key);

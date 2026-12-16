@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {BOOKS,gv} from '../assets/js/lib/ref.js';
 import {surface,plain,lexChunk} from '../assets/js/lib/spelling.js';
-import {loadAllCourses} from '../assets/js/content/courses/index.js';
+import {indexLessonWords} from './build-lesson-words.mjs';
 const base=new URL('../data/',import.meta.url);
 const read=path=>JSON.parse(fs.readFileSync(new URL(path+'.json',base),'utf8'));
 const write=(path,obj)=>fs.writeFileSync(new URL(path+'.json',base),JSON.stringify(obj)+'\n');
@@ -53,18 +53,5 @@ for(const [id,data] of [...rows.entries()].sort(([a],[b])=>a.localeCompare(b))){
 assert.equal(read('lex/index').length,rows.size);
 for(const [name,{items}] of files)write('forms/'+name,items);
 for(const type of ['H','G'])write('forms/lookup-'+type.toLowerCase(),byScript[type]);
-const lessons={};
-for(const c of await loadAllCourses()){
-  for(const l of c.lessons){
-    const ids=new Set(l.blocks.map(x=>x.strong).filter(Boolean));
-    for(const m of JSON.stringify(l.blocks).matchAll(/\{\{([HG]\d+[A-Za-z]?)/g))ids.add(m[1]);
-    for(const id of ids){
-      const games=l.blocks.findIndex(x=>x.type==='trace'&&x.strong===id);
-      const block=games>=0?games:l.blocks.findIndex(x=>x.strong===id);
-      const hit={course:c.id,name:c.title,id:l.id,title:l.title,art:l.art||c.art,block:Math.max(0,block),play:games>=0};
-      (lessons[id]??=[]).push(hit);
-    }
-  }
-}
-fs.writeFileSync(new URL('../assets/js/content/lex-lessons.json',import.meta.url),JSON.stringify(lessons)+'\n');
+const lessons=await indexLessonWords();
 console.log({total,traditional,forms,entries:rows.size,lessons:Object.keys(lessons).length});

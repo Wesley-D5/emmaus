@@ -1,3 +1,4 @@
+import {studyRef,studyToken,numbering,compareLines,printedLast} from '../lib/numbering.js';
 import {entryHref} from '../lib/word-tools.js';
 import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
 import {readingAt,learningHref} from '../lib/reading-notes.js';
@@ -120,7 +121,7 @@ export default async function reader(ctx) {
     try {
       const pText = getChapter(settings.translation, b, c);
       const sText = settings.parallel ? getChapter(settings.parallel, b, c).catch((e) => ({ error: e })) : null;
-      const oText = interlinear ? loadOrigBook(b) : null;
+      const oText = interlinear ? loadOrigBook(b,settings.translation) : null;
       const result = await Promise.all([pText, sText, oText, ownTrack(requestedTr,b,c)]);
       if (token !== loadToken || requestedTr !== settings.translation) return;
       [verses, second, origBook, personal] = result;
@@ -246,7 +247,10 @@ export default async function reader(ctx) {
       h('div.ch-paint'),text,expandArt(storyArt(b,c),{title:title(),caption:sub,seed:bk.id+c}),h('div.ch-controls',player.strip,quick));
     const body = h(`div.verses${settings.parallel && !interlinear ? '.parallel' : ''}${interlinear ? '.interlinear' : ''}`, { 'data-layout': settings.layout, class: settings.verseNumbers ? '' : 'no-nums' });
     body.setAttribute('aria-label',title()+' · '+version);
-    const n = Math.max(verses.length, second ? second.length : 0);
+    const aligned=compareLines(b,c,settings.translation,settings.parallel,second);
+    const n = printedLast(b,c,settings.translation,Math.max(verses.length, second ? second.length : 0));
+    const layoutNote=numbering({b,c,v:12},settings.translation)||numbering({b,c,v:12},settings.parallel);
+    if(layoutNote)body.append(h('p.study-hint.numbering-note',layoutNote+(second?' The parallel text follows the first column’s rows.':'')));
     for (let v = 1; v <= n; v++) {
       const text = verses[v - 1] || '';
       const style = { '--i': Math.min(v - 1, 44) };
@@ -259,7 +263,7 @@ export default async function reader(ctx) {
           h('p.il-text.vt', text)));
       } else if (settings.parallel && second) {
         body.append(h('div.v.vrow', { 'data-v': v, class: verseClasses(v), style },
-          h('sup.vn', String(v)), h('div.vcell', h('span.vt', text)), h('div.vcell.alt', h('span.vt', second[v - 1] || ''))));
+          h('sup.vn', String(v)), h('div.vcell', h('span.vt', text)), h('div.vcell.alt', h('span.vt', aligned[v - 1] || ''))));
       } else {
         if (!text && verses.length > 1) continue;
         body.append(h('span.v', { 'data-v': v, class: verseClasses(v), style }, h('sup.vn', String(v)), h('span.vt', text), ' '));
@@ -465,7 +469,7 @@ export default async function reader(ctx) {
   }
 
   async function wordsTab(ref) {
-    const words = await getOrig(b, c, ref.v);
+    const words = await getOrig(b, c, ref.v,settings.translation);
     const greek = b >= 39;
     if (!words.length) return h('div.study-empty', h('p', 'No original-language data for this verse.'));
     const detail = h('div.word-detail');
@@ -487,7 +491,7 @@ export default async function reader(ctx) {
           lex?.n ? [h('dt', 'Used'), h('dd', `${plural(lex.n, 'time')} in ${plural(lex.verses.length, 'verse')}`)] : null),
         plain ? h('p.wd-def', plain.length > 300 ? `${plain.slice(0, 298)}…` : plain) : null,
         w[5] ? h('p.wd-note', 'This word appears in the traditional (Textus Receptus) text behind the KJV, not in the earliest manuscripts.') : null,
-        w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(ref),settings.translation,i), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
+        w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(studyRef(ref,settings.translation,i)),settings.translation,studyToken(ref,settings.translation,i)), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
       animate(detail.firstChild, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
     };
     words.forEach((w, i) => row.append(h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-in': '', onclick: () => show(i) }, h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', w[2] || '·'))));
@@ -499,8 +503,9 @@ export default async function reader(ctx) {
 
   async function compareTab(ref) {
     const list = availableTranslations();
-    const texts = await Promise.all(list.map((t) => getChapter(t.id, b, c).then((ch) => ch[ref.v - 1] || '').catch(() => '')));
+    const texts = await Promise.all(list.map((t) => getChapter(t.id, b, c).then((ch) => compareLines(b,c,settings.translation,t.id,ch)[ref.v - 1] || '').catch(() => '')));
     const wrap = h('div.compare');
+    if(numbering(ref,'CSB'))wrap.append(h('p.study-hint','The CSB and NRSV join the greetings in verse 12. These sentences are lined up with the selected translation.'));
     list.forEach((t, i) => { if (texts[i]) wrap.append(h('div.cmp', { 'data-in': '' }, h('div.cmp-head', h('b', t.id), h('span', t.name)), h('p.serif', texts[i]))); });
     return wrap;
   }
@@ -583,7 +588,7 @@ export default async function reader(ctx) {
     interlinear = on;
     if (on && settings.parallel) setSetting('parallel', '');
     updateBar();
-    if (on) { chapterEl.classList.add('busy'); origBook = await loadOrigBook(b).catch(() => null); chapterEl.classList.remove('busy'); if (!origBook) { interlinear = false; toast('Original-language data is not available offline yet', 'alert'); } }
+    if (on) { chapterEl.classList.add('busy'); origBook = await loadOrigBook(b,settings.translation).catch(() => null); chapterEl.classList.remove('busy'); if (!origBook) { interlinear = false; toast('Original-language data is not available offline yet', 'alert'); } }
     reload();
   }
 
