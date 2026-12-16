@@ -14,6 +14,12 @@ Emmaus is a free Bible reader and school. Open a passage, ask a question about a
 - **Read comfortably.** Use the reading settings to adjust typography, spacing, layout and motion. The reader can collapse its controls as you move down the page and restore them on the way back up.
 - **Come back tomorrow.** Keep notes, highlights, memory cards and reading plans on your device. The library has introductions to all 66 books. Search by phrase, prefix, word or Strong’s number.
 
+## Living paintings
+
+Open [Night skies](https://wesley-d5.github.io/emmaus/#/gallery/gen/15?collection=night) and choose **View collection**. Watch for a shooting star, or try **Breeze** on a landscape. Swipe or use the arrow keys to move between paintings. In the enlarged view, press 1, 2 or 3 to explore a detail, 0 to see the whole scene, or use **Original** to compare the still painting.
+
+The 1,189 chapters, 83 additional paintings and their previews use small scene files downloaded as needed. Each scene describes how light, water, fabric and plants respond to the weather. The 56 night scenes have individual paths for shooting stars. Six terrain maps use a separate lighting effect beneath the place names. The app respects reduced motion. Devices without WebGL 2 use simpler lighting and particles. Save paintings in Downloads to take the scenes offline.
+
 ## Listening
 
 Choose a narrator in the player. The app distinguishes recorded readers, AI voices, a device’s built-in speech, publisher players and personal imports. A publisher’s player or website may require internet access or a separate account. Printed editions can differ from a reader’s recording.
@@ -43,6 +49,7 @@ The app uses HTML, CSS and JavaScript modules. `tools/index.source.html` is the 
 | Starting interests and course references | `assets/js/content/starters.js`, `assets/js/content/course-sources.js` |
 | Word and passage discussions | `assets/js/content/word-stories.js`, `assets/js/content/passage-voices.js` |
 | Chapter art and gallery notes | `assets/js/content/paintings.js`, `assets/js/content/art-notes.js` |
+| Motion, detail views and gallery collections | `assets/js/lib/living/`, `assets/js/lib/art-motion.js`, `assets/js/lib/gallery-sets.js`, `tools/validate-motion.mjs` |
 | Narration and playback | `tools/narration/`, `assets/js/lib/audio.js`, `assets/js/lib/player.js` |
 
 Run `npm run validate` to check courses, chapters, art, passages and language tools. Rebuild the chapter index with `node tools/build-chapters.mjs` when course references change. For spoken changes, regenerate and verify both sets of teaching tracks and timings before release. `node tools/narration/lessons.mjs --verify` checks narration fingerprints. On the media build host run `node tools/build-precache.mjs` to refresh the inventory and offline packs before packaging the site.

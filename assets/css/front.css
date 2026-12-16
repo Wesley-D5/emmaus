@@ -75,7 +75,7 @@
   min-height:clamp(330px,24vw,840px);color:#fff6e6;position:relative;isolation:isolate;overflow:hidden;border:none;background:#0d2332;
   align-items:flex-start;justify-content:flex-end;
 }
-.front-journey::before,.front-journey img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2; }
+.front-journey::before,.front-journey emmaus-print { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2; }
 .front-journey::before { z-index:-1;content:'';background:linear-gradient(0deg,#061727f7,#091827bd 37%,#0b18232b 76%,#07152218),linear-gradient(90deg,#071625a6,transparent 75%);border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff1a; }
 .front-journey .front-cap { color:#ffdc93; }
 .front-body h3 { font-size:clamp(28px,2.34vw,72px);font-weight:510;line-height:1.14;letter-spacing:-.03em;margin:.48em 0 0; }

@@ -93,7 +93,11 @@ for(const p of files('assets/art').filter(s=>/^assets\/art\/[a-z0-9-]+\.webp$/.t
 // Keep the offline copy of lesson scripts small. The list of paths also
 // supports installed browsers that cannot decode a gzip stream.
 const transcripts=gzipSync(JSON.stringify(booklets),{level:9}).toString('base64');
-const pack=hashed('assets/js/content/offline','json',JSON.stringify({scripts,transcripts,previews})+'\n');
+// Bundle the 83 small motion descriptions with their previews. Opening a
+// course on a phone should never need a second request per card.
+const motion=Object.fromEntries(files('assets/art/motion').filter(p=>p.includes('/base-')).sort().map(p=>[p,read(p)]));
+if(Object.keys(motion).length!==Object.keys(previews).length)throw Error('Incomplete preview motion');
+const pack=hashed('assets/js/content/offline','json',JSON.stringify({scripts,transcripts,previews,motion})+'\n');
 const staticFiles=['manifest.webmanifest',...files('assets/icons'),...files('assets/fonts'),...files('assets/art'),...contents];
 for(const p of staticFiles){
   if(!/\.(json|webmanifest|webp|png|svg|woff2|txt)$/.test(p))throw Error('Check asset '+p);

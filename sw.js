@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = '34b95858c01faa';                         // rewritten by tools/build-precache.mjs
+const VERSION = 'faf7886d264dd8';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -35,7 +35,7 @@ self.addEventListener('install', (event) => {
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
       const hash=Array.from(digest.slice(0,7),x=>x.toString(16).padStart(2,'0')).join('');
       if(!list.pack.endsWith('-'+hash+'.json'))throw Error('Script update pending');
-      const {scripts,transcripts,previews}=JSON.parse(new TextDecoder().decode(bytes));
+      const {scripts,transcripts,previews,motion={}}=JSON.parse(new TextDecoder().decode(bytes));
       if(scripts.length!==list.parts||new Set(scripts).size!==list.parts)throw Error('Missing scripts');
       for(const key of scripts){
         if(!/^assets\/js\/content\/(parts|narration)\/[a-z0-9-]+\.json$/.test(key))throw Error('Unknown script');
@@ -62,6 +62,10 @@ self.addEventListener('install', (event) => {
         if(!/^assets\/art\/[a-z0-9-]+\.webp$/.test(key))throw Error('Unknown image');
         const image=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
         await cache.put(key+'?preview',new Response(image,{headers:{'Content-Type':'image/webp'}}));
+      }
+      for(const [key,value] of Object.entries(motion)){
+        if(!/^assets\/art\/motion\/base-[a-z0-9-]+-[0-9a-f]{15}\.json$/.test(key))throw Error('Unknown painting motion');
+        await cache.put(key,new Response(value,{headers:{'Content-Type':'application/json'}}));
       }
     };
     const files=['data/manifest.json',...list.files];
@@ -140,35 +144,49 @@ async function recording(request){
 // this device opens, or an explicit selection in Downloads.
 async function picture(request,event) {
   const cache=await caches.open(DATA);
-  const existing=await cache.match(request);
-  if(existing)return existing;
   const url=new URL(request.url);
+  const retry=url.searchParams.has('recover');
+  if(retry)url.searchParams.delete('recover');
+  const key=retry?url.href:request;
+  const existing=await cache.match(key);
+  if(existing&&!retry)return existing;
+  const story=!url.pathname.includes('/folio/');
+  const preview=async()=>{url.search='?preview';return (await caches.open(SHELL)).match(url.href)};
   try{
     const res=await fetch(request);
     if(res.ok&&!res.redirected&&(res.headers.get('content-type')||'').includes('image/webp')){
-      event.waitUntil(cache.put(request,res.clone()).catch(()=>{}));
+      event.waitUntil(cache.put(key,res.clone()).catch(()=>{}));
       return res;
     }
-    return res;
+    if(existing)return existing;
+    return story&&!res.redirected&&res.status>=500?(await preview()||res):res;
   }catch{
+    if(existing)return existing;
+    if(story)return await preview()||Response.error();
     const alt=url.pathname.includes('/folio/small/')?
-      request.url.replace('/folio/small/','/folio/'):request.url.replace('/folio/','/folio/small/');
+      url.href.replace('/folio/small/','/folio/'):url.href.replace('/folio/','/folio/small/');
     return await cache.match(alt)||Response.error();
   }
 }
 
-async function cacheFirst(request) {
+async function cacheFirst(request,event) {
   const cache = await caches.open(DATA);
-  const hit = await cache.match(request);
+  const retry=request.cache==='reload'&&new URL(request.url).pathname.includes('/assets/art/motion/');
+  const hit = retry?null:await cache.match(request);
   // The first edition used the same chapter paths. Upgrade old notes once
   // when online, retaining an existing offline copy if the request fails.
   const guide=new URL(request.url).pathname.includes('/data/lex/guides/');
+  if(!retry&&!hit&&new URL(request.url).pathname.includes('/assets/art/motion/base-')){
+    const entry=await (await caches.open(SHELL)).match(request);
+    if(entry)return entry;
+  }
   if(hit&&(!guide||await hit.clone().json().then(r=>r?.at?.(-1)?.[2]==='gz2').catch(()=>false)))return hit;
   try{
     const res=await fetch(request,guide?{cache:'no-cache'}:undefined);
     if(res.ok&&!res.redirected&&(res.headers.get('content-type')||'').includes('json')){
       const saving=cache.put(request,res.clone()).catch(()=>{});
       if(guide)await saving;
+      else event.waitUntil(saving);
       return res;
     }
     return hit||res;
@@ -201,7 +219,10 @@ self.addEventListener('fetch', (event) => {
   if (/\/(?:signin-with-chatgpt|signout-with-chatgpt|callback|me|_next|_app|api|__openai|library-index)(?:\/|$)/.test(url.pathname)) return;
   if (url.pathname.includes('/__pin')) return;                      // a private copy's PIN pages always go to the server
   if (url.pathname.includes('/data/own/') || url.pathname.includes('/.netlify/')) return;
-  if (url.pathname.includes('/assets/art/folio/')) {event.respondWith(picture(request,event));return;}
+  if (url.pathname.includes('/assets/art/folio/')||(/\/assets\/art\/[a-z0-9-]+\.webp$/.test(url.pathname)&&url.searchParams.has('v'))) {
+    event.respondWith(picture(request,event));return;
+  }
+  if (url.pathname.includes('/assets/art/motion/')) {event.respondWith(cacheFirst(request,event));return;}
   if (url.pathname.includes('/data/voice/')) {
     event.respondWith((async()=>{
       // Refresh the small player with the app, keeping the installed voice.
@@ -217,7 +238,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.includes('/data/audio/')) { event.respondWith(recording(request)); return; }
   if (url.pathname.endsWith('/data/manifest.json')) { event.respondWith(staleWhileRevalidate(request,event));return; }
-  if (url.pathname.includes('/data/')) { event.respondWith(cacheFirst(request)); return; }
+  if (url.pathname.includes('/data/')) { event.respondWith(cacheFirst(request,event)); return; }
   if (request.mode === 'navigate') {
     const path = new URL('./',self.registration.scope).pathname;
     if (url.pathname!==path&&url.pathname!==path+'index.html')return;

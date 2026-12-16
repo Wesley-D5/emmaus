@@ -38,8 +38,8 @@
 .ps-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(280px,19em)),1fr));gap:calc(1.8*var(--ps-gap)) var(--ps-gap)}
 .ps-tile {min-width:0;color:var(--text);display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
 .ps-image {overflow:hidden;position:relative;width:100%;aspect-ratio:2.03;border-radius:1.1em}
-.ps-image img {height:100%;width:100%;object-fit:cover;transition:transform .8s var(--ease-out)}
-.ps-tile:hover img {transform:scale(1.06)}
+.ps-image emmaus-print {height:100%;width:100%;object-fit:cover;transition:transform .8s var(--ease-out)}
+.ps-tile:hover emmaus-print {transform:scale(1.06)}
 .ps-go {position:absolute;right:.9em;bottom:.85em;background:#0e172dc4;border:1px solid #e1e8ff54;color:white;display:grid;place-items:center;width:2.35em;height:2.35em;border-radius:50%}
 .ps-go svg {width:1.3em;height:1.3em}
 .ps-tile>small {margin:1.23em 0 .56em;color:var(--gold)}
@@ -84,7 +84,7 @@
 .ps-sample>a:first-child {padding-bottom:1em;border-bottom:1px solid var(--line-2);color:var(--text)}
 .ps-sample a.front-more {justify-content:space-between;display:flex;margin-top:.76em}
 .ps-sample a div {min-width:0;flex:1;overflow-wrap:anywhere}
-.ps-sample img {width:4.5em;height:5.25em;border-radius:.88em;object-fit:cover}
+.ps-sample emmaus-print {width:4.5em;height:5.25em;border-radius:.88em;object-fit:cover}
 .ps-sample strong {font:540 1.25em/1.15 var(--font-display);display:block;margin:.18em 0}
 .ps-sample small {color:var(--gold);font-size:.68em}
 .ps-sample span {font-size:.82em;color:var(--muted)}
@@ -220,7 +220,7 @@
 .rp-day:focus-visible {outline:2px solid var(--gold)}
 .rp-mini {gap:.65em;font-weight:630;color:var(--text-2)}
 .rp-mini small {margin-right:auto;font-size:.85em;color:var(--muted);font-weight:450}
-.rp-mini img {border-radius:.83em;width:3.55em;height:3.05em;object-fit:cover}
+.rp-mini emmaus-print {border-radius:.83em;width:3.55em;height:3.05em;object-fit:cover}
 .rp-check {width:max(42px,2.6em);height:max(42px,2.6em);border-radius:50%;display:grid;place-items:center;color:var(--faint);background:var(--surface-2);border:1px solid var(--line-2)}
 .rp-check[aria-pressed=true] {background:var(--gold);color:var(--gold-ink)}
 .rp-check:hover {border-color:var(--gold)}

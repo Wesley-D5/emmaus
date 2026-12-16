@@ -16,6 +16,7 @@ const pack=JSON.parse(read(manifest.pack));
 assert.equal(pack.scripts.length,manifest.parts);
 assert.equal(Object.keys(pack.previews).length,manifest.previews);
 assert.equal(new Set(pack.scripts).size,pack.scripts.length);
+assert.equal(Object.keys(pack.motion).length,manifest.previews);
 for(const mode of ['stream','no stream','unsupported codec']){
   const saved=new Map(),requests=[],events={};
   let complete=false;
@@ -50,6 +51,10 @@ for(const mode of ['stream','no stream','unsupported codec']){
     const image=saved.get(key+'?preview');
     assert(image&&image.length>100&&image.toString('ascii',8,12)==='WEBP',key);
     assert(image.equals(Buffer.from(data,'base64')),key);
+  }
+  for(const key of Object.keys(pack.motion)){
+    assert(saved.get(key)?.equals(read(key)),key);
+    assert(!requests.includes(key),'Motion should use the offline archive');
   }
   console.log('Offline install passed with',mode,'·',manifest.parts,'scripts ·',manifest.previews,'previews ·',requests.length,'requests');
 }

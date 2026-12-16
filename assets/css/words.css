@@ -88,7 +88,7 @@
 .lx-shelf[aria-pressed=true] i {color:var(--accent)}
 .lx-shelf span {margin-right:auto;font-weight:560;line-height:1.35;font-size:clamp(14px,.94vw,21px)}
 .lx-shelf small {display:block;margin-top:4px;font-size:12px;font-weight:470}
-.lx-shelf img {width:clamp(58px,5vw,124px);height:clamp(55px,4vw,88px);object-fit:cover;flex:none;border-radius:10px}
+.lx-shelf emmaus-print {width:clamp(58px,5vw,124px);height:clamp(55px,4vw,88px);object-fit:cover;flex:none;border-radius:10px}
 .lx-shelf svg {color:var(--muted)}
 .lx-set-heading {margin:0 0 13px;gap:5px}
 .lx-set-heading h2 {font-size:clamp(24px,1.7vw,37px)}
@@ -208,7 +208,7 @@
   .lx-curated {margin-top:18px}
   .lx-pick-top {gap:9px}
   .lx-shelf {flex-basis:167px;min-height:60px;gap:9px;padding:5px;border-radius:14px}
-  .lx-shelf img {width:49px;height:50px}
+  .lx-shelf emmaus-print {width:49px;height:50px}
   .lx-shelf span {line-height:1.22}
   .lx-shelf small {margin-top:3px}
   .lx-shelf>i {display:none}
@@ -341,7 +341,7 @@
 .ws-co svg,.ws-reset svg {width:17px;height:17px}
 .ws-lessons {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr));gap:12px}
 .ws-lessons a {padding:10px;border-radius:14px;background:var(--surface-2)}
-.ws-lessons img {flex:none;width:clamp(76px,6vw,130px);height:clamp(91px,6vw,120px);border-radius:12px;object-fit:cover}
+.ws-lessons emmaus-print {flex:none;width:clamp(76px,6vw,130px);height:clamp(91px,6vw,120px);border-radius:12px;object-fit:cover}
 .ws-lessons b {font:540 clamp(19px,1.24vw,30px)/1.2 var(--font-display);display:block;margin-bottom:5px}
 .ws-lessons a>i {margin-left:auto}
 .ws-lessons span {font-size:13px;color:var(--accent);font-weight:560;gap:5px}

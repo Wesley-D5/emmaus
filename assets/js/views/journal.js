@@ -125,10 +125,11 @@ export default async function journal({params,query}){
   }
   for(const r of rows){
     const l=r.lesson,key=artOf(course,l),img=artThumb(key),href=lessonHref(course,l);
-    img.alt=artDescription(key);
-    img.loading='eager';
+    const print=img.querySelector('img');
+    print.alt=artDescription(key);
+    print.loading='eager';
     const artwork=h('button.j-art',{type:'button','aria-label':'See the painting for '+l.title,onclick:()=>{
-      stop();openArt(key,{title:l.title,alt:img.alt,seed:l.id});
+      stop();openArt(key,{title:l.title,alt:print.alt,seed:l.id});
     }},img,ic('expand'));
     const top=h('div.j-line',h('span.j-eyebrow','Lesson '+number(r.i)),h('a',{href:refHref(l.keyVerse)},ic('book'),formatRef(l.keyVerse)));
     r.play=action('headphones','Hear question',()=>hear(r));

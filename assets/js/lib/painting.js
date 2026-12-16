@@ -1,6 +1,9 @@
-// Static original panoramas with a separate, inexpensive, procedural layer.
-// All particle coordinates live in the painting's 2.4:1 space. The picture
-// itself never moves. No audio or frame is requested while the view is hidden.
+// Full paintings, small prints and the illustrated reader share one set
+// of scene coordinates. Keep the original image in place for print, still
+// mode, offline fallbacks and browsers without WebGL 2.
+import {storyFiles} from '../content/story-files.js';
+import {storyPrints} from '../content/story-prints.js';
+import {Living} from './living/engine.js';
 import {byImage,byChapter,previewKey,illustrated} from './folio.js';
 import {COURSE_PAINTINGS} from '../content/course-paintings.js';
 import {h,clamp} from './dom.js';
@@ -126,9 +129,10 @@ export function artUrl(key,small=false){
   // The installed reader keeps an illustrated index. Use its 520px prints
   // for small cards without downloading every full panorama on a long list.
   if(small&&!byImage[key]&&globalThis.navigator?.serviceWorker?.controller)url.search='?preview';
+  else if(storyFiles[key])url.search='?v='+storyFiles[key][0];
   return url.href;
 }
-export const artDescription=key=>byImage[key]?.alt||'';
+export const artDescription=key=>byImage[key]?.alt||storyPrints[key]?.[1]||'';
 function showFallback(img,key){
   const e=byImage[key];
   const hide=()=>{
@@ -141,18 +145,48 @@ function showFallback(img,key){
     // was saved before going offline. Never show a broken-image badge.
     img.style.opacity='0';
   };
-  img.addEventListener('error',()=>{
+  // A phone can switch networks while a panorama is downloading. Retry
+  // once, then look for its matching small edition before substituting
+  // different artwork or disabling the gallery's full-screen button.
+  let retried=false;
+  function failed(event){
+    const src=img.src;
+    if(!retried&&navigator.onLine!==false){
+      retried=true;
+      event.stopImmediatePropagation();
+      setTimeout(()=>{
+        // Safari may reuse a failed image response even after reconnecting.
+        if(img.src!==src||img.naturalWidth)return;
+        const next=new URL(src);next.searchParams.set('recover','1');
+        img.src=next.href;
+      },285);
+      return;
+    }
+    const logical=new URL(src);
+    logical.searchParams.delete('recover');
+    if(e&&logical.href===artUrl(key)){
+      event.stopImmediatePropagation();
+      img.src=artUrl(key,true);
+      return;
+    }
+    img.removeEventListener('error',failed);
     if(!e)return hide();
+    img.dataset.substitute='true';
     img.removeAttribute('srcset');
     img.addEventListener('error',hide,{once:true});
     img.src=artUrl(e.fallback);
     if(img.alt)img.alt='';
     img.closest('.illumination')?.classList.add('art-backup');
-  },{once:true});
+  }
+  img.addEventListener('error',failed);
   return img;
 }
 export const artPosition=key=>(sets[key]?.center[0]||.7)*100+'% '+(sets[key]?.center[1]||.5)*100+'%';
-export const artThumb=(key,cls='')=>showFallback(h('img',{class:cls,src:artUrl(key,true),alt:'',decoding:'async',loading:'lazy',style:{objectPosition:artPosition(key)}}),key);
+export function artThumb(key,cls=''){
+  if(!Object.hasOwn(sets,key))key='road';
+  const image=showFallback(h('img',{src:artUrl(key,true),alt:'',decoding:'async',loading:'lazy'}),key);
+  return h('emmaus-print',{class:cls,dataset:{art:key},style:{objectPosition:artPosition(key)}},image);
+}
 const TAU=Math.PI*2;
 const mod=(x,m)=>((x%m)+m)%m;
 const wave=x=>.5-.5*Math.cos(x*TAU);
@@ -177,6 +211,11 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
   const {motif,sun,water,center}=state;
   const constellation=motif==='sheaves'||key==='dragon';
+  // Preserve the exact constellation counts and the original story details
+  // that follow a specific painted path. Do not double the weather layer.
+  const story={speech,stairs,sowing:sow,morning:flock,vortex:whirlwind,ravine};
+  const accent=!byImage[key]&&story[motif];
+  const living=new Living(el,pic,key,false,()=>run());
   const field=particles(key+seed,135);
   const limit=matchMedia('(pointer:coarse)').matches?24:30;
   function size(){
@@ -204,7 +243,10 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       ? {left:'0',top:'0',width:'100%',height:'100%',objectFit:'contain',objectPosition:'50% 50%'}
       : {left:ox+'px',top:oy+'px',width:Math.ceil(pw)+'px',height:fit?'100%':Math.ceil(ph)+'px'});
     dpr=Math.min(devicePixelRatio||1,1.8,Math.sqrt(1800000/(w*height)));
-    sky.width=Math.round(w*dpr);sky.height=Math.round(height*dpr);
+    living.resize();
+    if(constellation||accent||living.state==='fallback'){
+      sky.width=Math.round(w*dpr);sky.height=Math.round(height*dpr);
+    }
     if(visible||constellation)run();
   }
   function glow(x,y,size,color,opacity){
@@ -735,6 +777,13 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,sky.width,sky.height);
       ctx.setTransform(dpr,0,0,dpr,ox*dpr,oy*dpr);
       ctx.globalCompositeOperation='source-over';
+      if(living.state==='playing'){
+        if(constellation)brightStars();
+        if(accent)accent();
+        ctx.globalAlpha=1;
+        raf=requestAnimationFrame(frame);
+        return;
+      }
       if(sun){
         const pulse=motif==='lamp'?.53+.077*Math.sin(t*9.4)+.038*Math.sin(t*14.8):.22+.09*Math.sin(t*.74);
         glow(sun[0]*pw,sun[1]*ph,ph*(motif==='lamp'?.18:.36),'#ffe997',pulse);
@@ -771,21 +820,28 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   function run() {
     if(raf)cancelAnimationFrame(raf);
     raf=0;
-    if(!visible||closed||document.hidden||reduced()||!animate){
+    if(living.state==='paused'&&!closed&&!reduced())return;
+    const painted=living.state==='playing'&&(constellation||accent);
+    const basic=living.state==='fallback';
+    if(!visible||closed||document.hidden||reduced()||!animate||(!painted&&!basic)){
       if(constellation&&!closed&&w&&height){
         ctx ||= sky.getContext('2d',{alpha:true});
         if(ctx){ctx.resetTransform();ctx.clearRect(0,0,sky.width,sky.height);ctx.setTransform(dpr,0,0,dpr,ox*dpr,oy*dpr);brightStars(true);}
       }else if(ctx){ctx.resetTransform();ctx.clearRect(0,0,sky.width,sky.height);}
       return;
     }
+    if(sky.width!==Math.round(w*dpr)||sky.height!==Math.round(height*dpr)){
+      sky.width=Math.round(w*dpr);sky.height=Math.round(height*dpr);
+    }
     last=performance.now();raf=requestAnimationFrame(frame);
   }
-  return {el,
+  return {el,living,
     mount(){
       if(closed||ro)return;
       pic.addEventListener('load',size);
       ro=new ResizeObserver(size);ro.observe(el);
       if(animate){
+        living.mount();
         io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;run();});
         io.observe(el);mq.addEventListener('change',run);
         unsub=subscribe('settings',k=>{if(k==='reduceMotion')run();});
@@ -794,7 +850,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       size();
     },
     destroy(){
-      closed=true;run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
+      closed=true;living.destroy();run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
       mq.removeEventListener('change',run);document.removeEventListener('visibilitychange',run);
       sky.width=sky.height=0;
     },

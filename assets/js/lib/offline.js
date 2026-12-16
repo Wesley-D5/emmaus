@@ -123,10 +123,10 @@ export async function download({title,files=[],paths=[],index={},concurrency=2,v
       const url=new URL(file,DATA_BASE).href;
       const stored=await data.match(url);
       if(stored&&(!file.startsWith('lex/guides/')||await stored.json().then(packedNotes).catch(()=>false)))return;
-      if(file.startsWith('../assets/art/folio/')){
+      if(file.startsWith('../assets/art/')){
         const bytes=await getBytes(url,signal);
         if(bytes.byteLength!==n||!revision||!(await digest(bytes)).startsWith(revision))throw new Error('A painting failed verification. Save again to retry.');
-        if(!signal.aborted)await data.put(url,new Response(bytes,{headers:{'Content-Type':'image/webp','Content-Length':String(n)}}));
+        if(!signal.aborted)await data.put(url,new Response(bytes,{headers:{'Content-Type':file.endsWith('.json')?'application/json':'image/webp','Content-Length':String(n)}}));
         return;
       }
       const r=await fetch(url,{signal,cache:'no-cache',headers:{'X-Emmaus-Download':'1'}});

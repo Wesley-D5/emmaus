@@ -1,0 +1,176 @@
+// Lower-power path for webviews without WebGL 2. Relight the painting with
+// a small, masked canvas. Use the same pressure field, safe sky corridors
+// and timing as the 3D renderer. The full-resolution art remains untouched.
+import {W,H,mw,mh,panels,materialMap,clamp,ease} from './surfaces.js';
+import {stream,Weather} from './weather.js';
+import {NightSky} from './meteors.js';
+
+function layer(){
+  const c=document.createElement('canvas');
+  c.width=mw;c.height=mh;
+  return c.getContext('2d');
+}
+
+function train(ctx,track,now){
+  const {points:[x,y,a,b],start,glow,seconds,power,scale,warmth}=track;
+  const t=(now-start)/seconds;
+  if(t<0||t>1+glow*5/seconds)return;
+  const at=(Math.sqrt(.916*.916+.336*t)-.916)/.168;
+  const tail=Math.max(0,at-3.5*glow/seconds);
+  const u=Math.min(1,at);
+  if(tail>=u)return;
+  const X=x+(a-x)*u,Y=y+(b-y)*u;
+  const left=x+(a-x)*tail,top=y+(b-y)*tail;
+  const g=ctx.createLinearGradient(left,top,X,Y);
+  g.addColorStop(0,'#719dff00');
+  g.addColorStop(.74,warmth>.5?'#ffe1a49c':'#cfe4ff9c');
+  g.addColorStop(1,'#fffbee');
+  const alpha=clamp(ease(0,.15,t)*ease(1.34,.8,t)*power);
+  ctx.lineCap='round';ctx.strokeStyle=g;
+  ctx.beginPath();ctx.moveTo(left,top);ctx.lineTo(X,Y);
+  ctx.lineWidth=12*scale;ctx.globalAlpha=alpha*.2;ctx.stroke();
+  ctx.lineWidth=4.1*scale;ctx.globalAlpha=alpha;ctx.stroke();
+  ctx.fillStyle='#ffebcb';
+  ctx.globalAlpha=alpha*.33;ctx.beginPath();ctx.arc(X,Y,12,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=alpha;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X,Y,4,0,Math.PI*2);ctx.fill();
+}
+
+export class CanvasPainter {
+  constructor(ctx,img,info,ids,preview){
+    this.ctx=ctx;this.img=img;this.info=info;
+    this.paint=layer();this.shield=null;
+    this.weather=new Weather(info.id,panels(info),info);
+    this.preview=preview;
+    const rnd=stream(info.seed);
+    let sky=info.routes?.length?new NightSky((Math.random()*4294967296)>>>0,info.routes):null;
+    this.air={
+      snapshot:()=>sky,
+      resume:old=>{if(sky&&old)sky=old},
+      watch:point=>sky?.watch(this.weather.time,point),
+      aim:point=>sky?.aim(point)
+    };
+    this.points=[];this.fibers=[];this.water=[];this.rain=[];
+    const [light]=info.light;
+    if(ids){
+      const g=this.shield=layer(),mask=g.createImageData(mw,mh);
+      // Slightly inset the luminous wash around faces and hands. Keep
+      // the edges of the source painting at native resolution.
+      for(let i=0;i<ids.length;i++){
+        if(ids[i]===1||ids[i+1]===1||ids[i-1]===1||ids[i+mw]===1||ids[i-mw]===1)continue;
+        mask.data[4*i+3]=255;
+        const x=(i%mw+.5)*W/mw,y=((i/mw|0)+.5)*H/mh;
+        if((ids[i]===3||ids[i]===4)&&rnd()<.012)this.water.push([x,y,rnd(),ids[i]===4]);
+        if(ids[i]>=8&&rnd()<.0038)this.fibers.push([x,y,ids[i]-8,rnd()]);
+      }
+      g.putImageData(mask,0,0);
+    }
+    if(light==='r'||info.env.includes('R')){
+      const [k,x,y,w,h]=info.events.find(e=>e[0]==='R')||['R',971,405,971,405];
+      for(let i=0;i<(preview?62:145);i++)this.rain.push([x+(rnd()*2-1)*w,y-h,h*2,rnd(),rnd()]);
+    }
+    for(let i=0;i<(preview?14:36);i++)this.points.push([rnd()*W,H*rnd(),rnd(),rnd()]);
+  }
+  static async make(ctx,img,info,preview){
+    // Older embedded browsers may have plain canvas but no zlib streams.
+    const ids=await materialMap(info).catch(()=>null);
+    return new CanvasPainter(ctx,img,info,ids,preview);
+  }
+  draw(dt){
+    const {ctx:g,paint:c,weather,info,img}=this;
+    const {width,height}=g.canvas;
+    weather.advance(dt);
+    const {time:t,pressure,gust,modes}=weather;
+    const [light,u,v]=info.light;
+    const sky=this.air.snapshot();
+    const night=!!sky||light==='b';
+    const wind=Math.sign(weather.speed);
+    const air=pressure+.42*gust;
+    const osc=(rate,phase=0)=>Math.sin(t*rate+phase);
+    const glow=(x,y,size,color,strength)=>{
+      const bg=c.createRadialGradient(x,y,0,x,y,size);
+      bg.addColorStop(0,color);bg.addColorStop(1,'rgba(255,206,128,0)');
+      c.globalAlpha=clamp(strength);c.fillStyle=bg;
+      c.fillRect(x-size,y-size,2*size,2*size);
+    };
+    c.setTransform(mw/W,0,0,mh/H,0,0);c.globalCompositeOperation='source-over';
+    c.clearRect(0,0,W,H);
+    const pulse=.52+.26*osc(.51,weather.offset)+.14*osc(1.09)+.2*gust;
+    glow(u,v,Math.max(487,278-v),night?'#b5ceff':'#fff0b8',.048+pulse*.061);
+    if('sadmi'.includes(light)){
+      c.fillStyle='#ffedb0';
+      for(let i=0;i<4;i++){
+        const a=u+(971-u)*.57+194*(i-2)+9*osc(.3,i);
+        c.beginPath();c.moveTo(u,v);c.lineTo(a,H);c.lineTo(a+64+20*osc(.38,i),H);
+        c.globalAlpha=.006+.018*pulse;c.fill();
+      }
+    }
+    c.fillStyle=night?'#adc8ff':'#ffdfa0';
+    for(const [x,y,j,seed]of this.fibers){
+      const mode=modes[j];
+      if(!mode)continue;
+      const [bend,twist,flutter]=mode.force;
+      const k=.48*osc(.36+seed,seed*27)+.32*bend+.17*flutter;
+      c.globalAlpha=clamp(.069+.063*k+.021*gust);
+      c.beginPath();c.ellipse(x+wind*bend*7,y+twist*3,12+3*k,3.5+2*seed,seed*3+twist*.13,0,6.284);c.fill();
+    }
+    c.fillStyle='#fffde0';
+    for(const [x,y,a,fall]of this.water){
+      const phase=(t*(fall?1.6:.36)+a)%1;
+      const k=Math.sin(phase*3.14159);
+      c.globalAlpha=k*k*(.064+.18*a+.068*gust);
+      const dx=wind*5*osc(1.37+1.4*a,y);
+      if(fall)c.fillRect(x+dx,y+phase*39-20,3,22*k);
+      else c.fillRect(x+dx,y+1.6*osc(3.1,a),5+24*k,2.2);
+    }
+    c.fillStyle=night?'#abc6ff':'#fff6cf';
+    for(const [x,y,a,b]of this.points){
+      const age=(t/(15+a*16)+b)%1;
+      const k=Math.sin(Math.PI*age);
+      c.globalAlpha=clamp(k*(night?.26:.49)*(.7+.3*osc(1+a,x)));
+      c.fillRect(x+wind*((age-.5)*320+18*osc(.58,y)+air*17),y-age*154+17*osc(.83,b),2+3*b,2+2*b);
+    }
+    for(const [x,y,range,phase,speed]of this.rain){
+      const z=(phase+t*(.82+speed*.47))%1;
+      c.globalAlpha=.38*Math.sin(Math.PI*z);c.lineWidth=2.9;c.strokeStyle='#ccdfff';
+      const a=x-z*130;
+      c.beginPath();c.moveTo(a,y+range*z);c.lineTo(a-7,y+range*z+23);c.stroke();
+    }
+    for(const [k,x,y,h]of info.events){
+      if('fFhl'.includes(k)){
+        const f=.74+.2*osc(7.97,x)+.14*osc(4.29,y)+.11*air;
+        glow(x,y-h*.38,h*2.15,'#ff9c36',.22*f);
+        glow(x+wind*air*h*.029,y-h*.45,h*.56,'#ffd051',.44*f);
+        c.globalAlpha=clamp(f*.76);c.fillStyle='#fff4b9';
+        c.beginPath();c.ellipse(x,y-.32*h,h*.072,h*.27,.11*osc(6,x)+air*.13,0,6.284);c.fill();
+      }else if('vV'.includes(k)){
+        for(let i=0;i<5;i++){
+          const a=(t*.18+i*.2)%1;
+          glow(x+wind*44*a+12*osc(1.1,i),y-h*a,h*(.19+.23*a),'#fff1d9',.096*Math.sin(a*3.14));
+        }
+      }else if(k==='g')glow(x,y,34,'#fff7d5',.15+.14*osc(2.11,x));
+      else if(k==='p'){
+        const f=t*.46%1;
+        c.globalAlpha=.25*Math.sin(f*3.14);
+        c.lineWidth=3;c.strokeStyle='#ddf5ff';c.beginPath();c.ellipse(x,y,78*f,14*f,0,0,6.284);c.stroke();
+      }
+    }
+    if(sky){
+      c.fillStyle='#fffdec';
+      for(const [x,y,power]of info.stars){
+        const s=3+power*.019;
+        c.globalAlpha=clamp(.32+.25*osc(1.1+y*.006,x)+.14*osc(3.68,y));
+        c.fillRect(x-s*.5,y-s*.5,s,s);
+      }
+      for(const trail of sky.at(t))train(c,trail,t);
+    }
+    if(this.shield){
+      c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';
+      c.globalAlpha=1;c.drawImage(this.shield.canvas,0,0);
+    }
+    g.globalCompositeOperation='source-over';g.drawImage(img,0,0,width,height);
+    g.globalCompositeOperation='lighter';g.drawImage(c.canvas,0,0,width,height);
+  }
+  dispose(){
+    for(const c of [this.paint,this.shield])if(c)c.canvas.width=c.canvas.height=1;
+  }
+}

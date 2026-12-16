@@ -55,7 +55,7 @@
 .pt-trail { flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0; }
 .pt-trail:hover,.pt-book:hover,.pt-result:hover { transform:translateY(-3px);box-shadow:0 0 0 1px var(--line-2) inset,var(--shadow); }
 .pt-plate { position:relative;overflow:hidden;isolation:isolate;aspect-ratio:2.45/1;background:var(--surface-2); }
-.pt-plate img { display:block;width:100%;height:100%;object-fit:cover; }
+.pt-plate emmaus-print { display:block;width:100%;height:100%;object-fit:cover; }
 .pt-badge { position:absolute;top:1.08em;left:1.08em;height:2.37em;padding:0 .9em;border-radius:99px;background:#091326cd;color:#fff4df;border:1px solid #fff5d335;font:550 .81em var(--font-ui);display:flex;align-items:center;gap:.48em; }
 .pt-badge i { color:#ffd888; }
 .pt-info { flex:1;display:flex;flex-direction:column;padding:1.28em; }
@@ -72,7 +72,7 @@
 .pt-book-grid { gap:.8em; }
 .pt-book { display:flex;align-items:center;gap:1em;padding:.9em; }
 .pt-book>span { flex:1; }
-.pt-book img,.pt-result img { width:4.4em;height:4.4em;object-fit:cover;border-radius:.8em; }
+.pt-book emmaus-print,.pt-result emmaus-print { width:4.4em;height:4.4em;object-fit:cover;border-radius:.8em; }
 .pt-book .pt-meter { height:4px;margin-top:.7em; }
 
 /* Single round. The story illustration and response share a horizon. */
@@ -129,7 +129,7 @@
 .pt-review .pt-heading { margin:.26em 0 .95em; }
 .pt-result { display:flex;align-items:center;gap:1em;padding:.85em 1em;border-radius:1em;margin:.57em 0; }
 .pt-result>i:first-child { color:var(--gold); }
-.pt-result img { width:5em;height:3.7em; }
+.pt-result emmaus-print { width:5em;height:3.7em; }
 .pt-result b { display:block;font:520 1.25em/1.24 var(--font-display);margin-top:.18em; }
 .pt-result:hover { color:var(--gold); }
 .pt-result small { margin:0; }
@@ -215,7 +215,7 @@
   .pt-work .pt-question-actions { font-size:14.5px; }
   .pt-work .pt-next { padding-inline:.92em; }
   .pt-review .pt-result { gap:.75em;padding:.8em; }
-  .pt-review .pt-result img { width:4.32em; }
+  .pt-review .pt-result emmaus-print { width:4.32em; }
   .pt-result b { font-size:1.09em; }
   .pt-work .pt-ref-top { flex-wrap:wrap;gap:.2em; }
 }
@@ -275,7 +275,7 @@
   .pt-trail-grid { gap:.84em;grid-template-columns:minmax(0,1fr); }
   .pt-trail { flex-direction:row;min-height:9.65em; }
   .pt-plate { flex:none;width:clamp(100px,30vw,177px);aspect-ratio:auto; }
-  .pt-plate img { position:absolute;inset:0; }
+  .pt-plate emmaus-print { position:absolute;inset:0; }
   .pt-badge { bottom:.75em;left:50%;top:auto;transform:translateX(-50%);font-size:11.5px;white-space:nowrap;line-height:1;padding:0 .67em; }
   .pt-badge i { display:none; }
   .pt-info { min-width:0;padding:1em 1.07em; }

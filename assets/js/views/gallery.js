@@ -6,6 +6,8 @@ import {icon} from '../lib/icons.js';
 import {BOOKS} from '../lib/ref.js';
 import {byChapter} from '../lib/folio.js';
 import {artThumb,painting} from '../lib/painting.js';
+import {themes as galleryThemes,themedArt} from '../lib/gallery-sets.js';
+import {motionControls} from '../lib/living/controls.js';
 import {viewingArt,openArt} from '../lib/art-lens.js';
 import {storyTitle} from '../lib/story-art.js';
 import {chapterMap,linksFor} from '../lib/geography.js';
@@ -22,12 +24,14 @@ const books=BOOKS.map((book,b)=>{
   return {b,book,list};
 }).filter(row=>row.list.length);
 const all=books.flatMap(row=>row.list);
+const collections=[['book','This book'],...galleryThemes];
+const collectionName=ctx=>collections.find(r=>r[0]===ctx.query?.get('collection'))?.[0]||'book';
 const choose=ctx=>all.find(s=>s.book.id===ctx.params[0]&&s.c===+ctx.params[1])||
   books.find(b=>b.book.id===ctx.params[0])?.list[0]||all[0];
 
 import {challenge} from '../lib/chapter-study.js';
 import {discover} from '../lib/discovery.js';
-import {refHref,formatRef} from '../lib/ref.js';
+import {refHref,formatRef,parseRef} from '../lib/ref.js';
 
 // Keep the drawing, the witness of the passage and comparisons with
 // surviving objects distinct. Fetch the reader's edition only on request.
@@ -71,6 +75,7 @@ function paintingNote(item,signal,play){
 export default function view(ctx){
   if(!all.length)return {el:h('a.btn',{href:'#/library'},'Back to the library'),title:'Chapter gallery'};
   let current,art,quiz,busy,started=false,closed=false,limit=0,lastBook;
+  let collection=collectionName(ctx);
   const select=h('select',{'aria-label':'Book of paintings',onchange:e=>location.hash=e.target.value},
     books.map(x=>h('option',{value:x.list[0].href},x.book.name)));
   const more=h('a.plate-download',{},glyph('download'),h('span','Save offline'));
@@ -80,22 +85,31 @@ export default function view(ctx){
     location.hash=next.href;
   },'aria-label':'Surprise me with a chapter',title:'Surprise me with a chapter'},glyph('sparkle'),h('span','Surprise me'));
   const title=h('h1.plate-title');
+  const viewAll=h('button.plate-browse',{type:'button'},glyph('expand'),h('span','View collection'));
   const heading=h('header.plate-bar',h('a.plate-home',{href:'#/library'},glyph('chev-l'),'Library'),
     h('h2','Chapter gallery'),h('div.plate-tools',h('label.plate-pick',select,glyph('chev-d')),any,more));
   const info=h('div.plate-info',{'aria-live':'polite','aria-atomic':'true'});
   const stage=h('button.plate-stage',{'aria-label':'View illustration at full size',type:'button',onclick:e=>{
     if(performance.now()<limit){e.preventDefault();return}
-    const {book,key,c,art,label}=current;
-    openArt(art.key,{title:label,alt:art.alt,caption:art.alt,seed:key,opener:stage});
+    viewShelf(current,stage,art.living.paused);
   }});
   const bar=h('div.plate-arrows');
   const strip=h('nav.plate-strip',{'aria-label':'Chapters in this book'});
   const grid=h('div.plate-grid');
   const question=h('div.plate-question.field-study');
-  const preview=h('div.plate-preview',stage,h('div.plate-band',info,bar),strip);
+  const enlarge=h('button.plate-enlarge',{type:'button',onclick:()=>stage.click()},glyph('expand'),'Look closer');
+  const frame=h('div.plate-frame',stage,enlarge);
+  const preview=h('div.plate-preview',frame,h('div.plate-band',info,bar),strip);
   const side=h('aside.plate-side',question);
   const lead=h('div.plate-lead',preview,side);
-  const chapterList=h('section.plate-collection',title,grid);
+  const themes=h('div.plate-themes',{role:'group','aria-label':'Browse paintings by theme'},
+    collections.map(([id,name])=>h('button',{type:'button',dataset:{collection:id},onclick:()=>{
+      if(id===collection)return;
+      collection=id;
+      history.replaceState(history.state,'',address(current.href));
+      populate(current);downloadLink(current.book);
+    }},name)));
+  const chapterList=h('section.plate-collection',h('div.plate-shelf-head',h('div.plate-label',title,viewAll),themes),grid);
   const el=h('div.plates',heading,lead,chapterList);
   const tour=artTour(el,{
     initialVoice:ctx.query?.get('voice'),resuming:ctx.query?.get('listen')==='resume',
@@ -104,7 +118,7 @@ export default function view(ctx){
     show(b,c){
       if(closed||!BOOKS[b]?.v[c-1])return;
       const params=[BOOKS[b].id,String(c)];
-      history.replaceState(history.state,'','#/gallery/'+params.join('/'));
+      history.replaceState(history.state,'',address('#/gallery/'+params.join('/')));
       render({params},true);
       document.title=current.label+' · Chapter gallery · Emmaus';
     }
@@ -132,23 +146,75 @@ export default function view(ctx){
   bar.append(previous,count,next);
 
   function downloadLink(book){
-    more.href='#/downloads?kind=art&book='+book.id+'&voice='+tour.voice;
-    more.title='Save paintings from '+book.name;more.setAttribute('aria-label',more.title);
+    const theme=galleryThemes.find(row=>row[0]===collection);
+    more.href='#/downloads?kind=art&'+(theme?'collection='+theme[0]:'book='+book.id+'&voice='+tour.voice);
+    more.title='Save paintings from '+(theme?.[1]||book.name);
+    more.setAttribute('aria-label',more.title);
   }
-  function chooseBook(item){
+  function address(href){
+    return href+(collection==='book'?'':'?collection='+collection);
+  }
+  // Keep the reader and narrated tour at their current chapter while a
+  // visitor walks through the paintings. The same shelf may mix chapters
+  // and illustrations used by lessons.
+  function viewShelf(item,opener,paused=false){
+    let name=collections.find(r=>r[0]===collection)?.[1];
+    let list=collection==='book'?[]:themedArt(collection,all);
+    let index=list.indexOf(item);
+    if(index<0){
+      name=item.book.name;
+      list=books.find(x=>x.b===item.b).list;
+      index=list.indexOf(item);
+    }
+    function display(direction,paused){
+      const scene=list[index];
+      const {story,art,reference}=scene;
+      const ref=story?parseRef(reference):null;
+      const read=story?(ref?{href:refHref(ref),text:reference}:null):
+        {href:'#/read/'+scene.book.id+'/'+scene.c,text:'Read '+scene.label};
+      const alt=story?scene.alt:art.alt;
+      openArt(art.key,{title:story?scene.title:scene.label,caption:alt,alt,reading:read,
+        seed:scene.key||art.key,opener,paused,
+        sequence:list.length>1?{name,index,total:list.length,direction,turn(delta,frozen){
+          index=(index+delta+list.length)%list.length;
+          display(delta,frozen);
+        }}:null});
+    }
+    if(index>=0)display(0,paused);
+  }
+  function storyCard(item){
+    const {art,title,reference}=item;
+    const button=h('button.plate-card',{type:'button',onclick:()=>viewShelf(item,button)},
+      h('div.plate-print',artThumb(art.key)),h('small',reference),h('b',title));
+    return button;
+  }
+  function populate(item){
+    const {b,book}=item;
+    const [,name]=collections.find(([id])=>id===collection);
+    const list=collection==='book'?books.find(row=>row.b===b).list:themedArt(collection,all);
+    viewAll.hidden=collection==='book';
+    viewAll.setAttribute('aria-label','View '+name+' full screen');
+    viewAll.onclick=()=>{if(list.length)viewShelf(list[0],viewAll)};
+    for(const btn of themes.children)btn.setAttribute('aria-pressed',String(btn.dataset.collection===collection));
+    title.replaceChildren(document.createTextNode(collection==='book'?book.name:name),h('small',list.length===1?'1 painting':list.length+' paintings'));
+    grid.replaceChildren(...list.map(row=>{
+      if(row.story)return storyCard(row);
+      const {b,c,key,art,href,label}=row;
+      const card=h('a.plate-card',{href:address(href),dataset:{story:key}},
+        h('div.plate-print',artThumb(art.key),isRead(b,c)?h('span.plate-read',{'aria-label':'Read'},glyph('check')):null),
+        h('small',label),h('b',storyTitle(b,c)));
+      if(item.key===key)card.setAttribute('aria-current','page');
+      return card;
+    }));
+  }
+  function chooseBook(item,force=false){
     const {book,b}=item;
-    if(lastBook===book)return;
+    if(lastBook===book&&!force)return;
     lastBook=book;
     const {list}=books.find(x=>x.b===b);
     select.value=list[0].href;
     downloadLink(book);
-    title.replaceChildren(document.createTextNode(book.name),h('small',list.length===1?'1 painting':list.length+' paintings'));
-    grid.replaceChildren(...list.map(({c,key,art,href,label})=>{
-      const card=h('a.plate-card',{href,dataset:{story:key}},
-        h('div.plate-print',artThumb(art.key),isRead(b,c)?h('span.plate-read',{'aria-label':'Read'},glyph('check')):null),
-        h('small',label),h('b',storyTitle(b,c)));
-      return card;
-    }));
+    if(collection==='book'||force||!grid.children.length)populate(item);
     strip.replaceChildren(...list.map(({c,key,href,label})=>h('a',{href,title:label,dataset:{story:key},'aria-label':label},String(c))));
   }
   function align(){
@@ -159,7 +225,10 @@ export default function view(ctx){
   }
   function render(ctx,fromPlayer=false){
     const item=choose(ctx);
-    if(current===item)return;
+    const requested=fromPlayer?collection:collectionName(ctx);
+    const changed=requested!==collection;
+    collection=requested;
+    if(current===item){if(changed)chooseBook(item,true);return}
     const {b,c,book,art:p,key,label}=item;
     const bookSwitched=current&&item.b!==current.b;
     const focusCard=document.activeElement?.closest('.plate-card');
@@ -176,9 +245,11 @@ export default function view(ctx){
     art=painting(p.key,{seed:key,fullHeight:true,alt:p.alt});
     const badge=h('span.plate-note','Chapter painting unavailable offline');
     const ad=art.el.querySelector('img');
-    ad.addEventListener('error',()=>{if(current===item){stage.classList.add('plate-missing');stage.disabled=true}},{once:true});
-    stage.classList.remove('plate-missing');stage.disabled=false;
+    ad.addEventListener('error',()=>{if(current===item){stage.classList.add('plate-missing');stage.disabled=enlarge.disabled=true}},{once:true});
+    stage.classList.remove('plate-missing');stage.disabled=enlarge.disabled=false;
     stage.replaceChildren(art.el,h('span.plate-loupe',glyph('expand')),badge);
+    frame.querySelector('.living-controls')?.remove();
+    frame.append(motionControls(art));
     stage.title='Enlarge '+label;stage.setAttribute('aria-label','Enlarge '+label+'. '+p.alt);
     if(started)art.mount();
     info.replaceChildren(h('span',label),h('h2',sub));
@@ -199,7 +270,7 @@ export default function view(ctx){
       quiz=challenge(d,{pause:tour.stop,go:r=>location.hash=refHref(r),listen:r=>location.hash=refHref(r)+'?listen=1&range=1'});
       question.replaceChildren(quiz.el);
     });
-    chooseBook(item);
+    chooseBook(item,changed);
     for(const e of el.querySelectorAll('[data-story][aria-current]'))e.removeAttribute('aria-current');
     for(const e of el.querySelectorAll('[data-story="'+key+'"]'))e.setAttribute('aria-current','page');
     if(started){

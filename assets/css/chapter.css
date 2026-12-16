@@ -105,7 +105,7 @@
 .field-link,.field-class,.field-external,.field-tips { display:flex;align-items:center;gap:.78em;line-height:1.35; }
 .field-class { padding:.6em 0; }
 .field-class:first-of-type { padding-top:0; }
-.field-class img { width:24%;border-radius:.62em;aspect-ratio:1.12;object-fit:cover; }
+.field-class emmaus-print { width:24%;border-radius:.62em;aspect-ratio:1.12;object-fit:cover; }
 .field-study :is(.field-link,.field-class,.field-external) span { display:grid;text-align:left;flex:1; }
 .field-class small,.field-link small { color:var(--muted);font-size:.864em;display:flex;align-items:center;gap:.37em; }
 .field-class small svg {width:1em;height:1em;}

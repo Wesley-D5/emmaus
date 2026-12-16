@@ -129,7 +129,7 @@
 .download-pick {display:grid;gap:5px;min-width:0;color:var(--muted);font-size:14px;}
 .download-pick select {width:100%;color:var(--text);}
 .download-art {min-width:0;display:flex;align-items:center;gap:16px;line-height:1.45;border-top:1px solid var(--line);padding-top:20px;}
-.download-art img {width:clamp(82px,10vw,170px);height:auto;aspect-ratio:1.38;object-fit:cover;border-radius:14px;flex:none;}
+.download-art emmaus-print {width:clamp(82px,10vw,170px);height:auto;aspect-ratio:1.38;object-fit:cover;border-radius:14px;flex:none;}
 .download-art h3 {font-size:clamp(20px,1.55vw,25px);}
 .download-art p {color:var(--text-2);font-size:14px;margin:5px 0 0;}
 .download-do {display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:18px 0 0;}
@@ -159,7 +159,7 @@
 }
 @media(max-width:420px) {
   .download-art {gap:10px;}
-  .download-art img {width:76px;aspect-ratio:.77;}
+  .download-art emmaus-print {width:76px;aspect-ratio:.77;}
   .download-do .btn {padding-inline:14px;min-width:0;font-size:14px;}
   .download-do .front-more {font-size:14px;}
 }

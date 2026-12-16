@@ -8,7 +8,8 @@ import {ensemble} from '../content/ensemble.js';
 import {JOURNEYS} from '../content/atlas/journeys.js';
 import {routeMap} from '../lib/geography.js';
 import {galleryAlbums} from '../lib/gallery-script.js';
-import {chapterFiles,illustrated,byImage} from '../lib/folio.js';
+import {illustrated,byChapter} from '../lib/folio.js';
+import {paintingFiles,themes,themedArt} from '../lib/gallery-sets.js';
 import {storyArt} from '../lib/story-art.js';
 import {ic,lessonHref} from '../lib/school.js';
 import {artOf,artThumb} from '../lib/painting.js';
@@ -19,6 +20,7 @@ import {toast} from '../lib/ui.js';
 import {collection,download,subscribeDownload,currentDownload,cancelDownload,storageInfo,
   inventory,removeTracks,sizeLabel,local,supported} from '../lib/offline.js';
 
+const chapterFiles=ref=>byChapter[ref]?paintingFiles(byChapter[ref].key):[];
 const bytes=files=>files.reduce((a,item)=>a+item[1],0);
 const select=(label,options,value,change)=>h('label.download-pick',h('span',label),
   h('span.field',h('select',{'aria-label':label,onchange:e=>change(e.target.value)},
@@ -45,6 +47,7 @@ export default async function view({query}){
   let kind=kinds.find(([k])=>k===query.get('kind'))?.[0]||(query.has('course')?'learn':'bible');
   let c=0,voice=settings.lessonVoice==='cedar'?'cedar':'olive',human=settings.narratorBy?.[tr]!=='cedar',route='all',study='core';
   const requestVoice=query.get('voice');
+  let theme=themes.find(([key])=>key===query.get('collection'))?.[0]||'';
   let galleryVoice=kind==='art'&&query.has('book')?(['cedar','olive'].includes(requestVoice)?requestVoice:voice):'none';
   let scene=ensemble.find(s=>s.id===query.get('scene'))?.id||'all';
   let saved=new Set(),release=null,sequence=0,ended=false,shown=null,busy=false;
@@ -93,23 +96,37 @@ export default async function view({query}){
     }else if(kind==='art'){
       const books=BOOKS.flatMap((book,i)=>illustrated.some(p=>p.ref.startsWith(book.id+'-'))?[[i,book.name]]:[]);
       const available=books.some(([id])=>id===b)?b:-1;
-      fields.append(select('Illustrations',[[-1,'All illustrated books'],...books],available,id=>{b=+id;c=0;draw()}));
-      const selected=illustrated.filter(p=>available<0||p.ref.startsWith(BOOKS[available].id+'-'));
-      files=selected.flatMap(p=>chapterFiles(p.ref));
-      title=available<0?'All chapter paintings':BOOKS[available].name;
-      note=number(selected.length,'painting')+' · Full size and preview';
-      fields.append(select('Art tour',[['none','Paintings only'],['olive','Olive · AI'],['cedar','Cedar · AI']],galleryVoice,value=>{galleryVoice=value;draw()}));
-      if(galleryVoice!=='none'){
-        const ids=new Set(selected.map(p=>p.ref.split('-')[0]));
-        const albums=BOOKS.filter(book=>ids.has(book.id)).flatMap(galleryAlbums);
-        paths=albums.map(a=>teachingDir(galleryVoice)+'gallery-'+a.ch);
-        galleryLabels=albums.map(a=>a.label.replace('Chapter gallery · ',''));
-        const tr=localId();
-        files.push(...allText.filter(([f])=>ids.has(f.split('/').at(-1).split('.')[0])&&f.startsWith('text/'+tr+'/')));
-        note+=' · '+(galleryVoice==='olive'?'Olive':'Cedar')+' art tour';
+      fields.append(select('Illustrations',[[-1,'All illustrated books'],...themes,...books],theme||available,id=>{
+        theme=themes.find(row=>row[0]===id)?.[0]||'';
+        if(!theme)b=+id;
+        c=0;draw();
+      }));
+      if(theme){
+        const selected=themedArt(theme);
+        art=selected[0].art.key;
+        files=selected.flatMap(p=>paintingFiles(p.art.key));
+        title=themes.find(row=>row[0]===theme)[1];
+        note=number(selected.length,'painting')+' · Original art and motion';
+        const ref=selected.find(p=>p.art.ref)?.art.ref;
+        href='#/gallery'+(ref?'/'+ref.replace('-','/'):'')+'?collection='+theme;
+      }else{
+        const selected=illustrated.filter(p=>available<0||p.ref.startsWith(BOOKS[available].id+'-'));
+        files=selected.flatMap(p=>chapterFiles(p.ref));
+        title=available<0?'All chapter paintings':BOOKS[available].name;
+        note=number(selected.length,'painting')+' · Full size, preview and motion';
+        fields.append(select('Art tour',[['none','Paintings only'],['olive','Olive · AI'],['cedar','Cedar · AI']],galleryVoice,value=>{galleryVoice=value;draw()}));
+        if(galleryVoice!=='none'){
+          const ids=new Set(selected.map(p=>p.ref.split('-')[0]));
+          const albums=BOOKS.filter(book=>ids.has(book.id)).flatMap(galleryAlbums);
+          paths=albums.map(a=>teachingDir(galleryVoice)+'gallery-'+a.ch);
+          galleryLabels=albums.map(a=>a.label.replace('Chapter gallery · ',''));
+          const tr=localId();
+          files.push(...allText.filter(([f])=>ids.has(f.split('/').at(-1).split('.')[0])&&f.startsWith('text/'+tr+'/')));
+          note+=' · '+(galleryVoice==='olive'?'Olive':'Cedar')+' art tour';
+        }
+        art=selected[0]?.key||'road';href=selected.length?'#/gallery/'+selected[0].ref.replace('-','/'):'#/gallery';
+        if(galleryVoice!=='none')href+='?voice='+galleryVoice;
       }
-      art=selected[0]?.key||'road';href=selected.length?'#/gallery/'+selected[0].ref.replace('-','/'):'#/gallery';
-      if(galleryVoice!=='none')href+='?voice='+galleryVoice;
     }else if(kind==='ensemble'){
       fields.append(select('Scene',[['all','Every scene'],...ensemble.map(s=>[s.id,s.title])],scene,id=>{scene=id;draw()}));
       const stories=scene==='all'?ensemble:ensemble.filter(s=>s.id===scene);
@@ -119,9 +136,9 @@ export default async function view({query}){
       paths=stories.map(s=>'studio/ensemble/play-'+s.id);
       const ids=new Set(stories.map(s=>BOOKS[s.b].id));
       files=allText.filter(([f])=>f.startsWith('text/BSB/')&&ids.has(f.split('/')[2].split('.')[0]));
-      const stills=new Set(stories.map(s=>byImage[castArt(s)]?.ref).filter(Boolean));
-      files.push(...[...stills].flatMap(chapterFiles));
-      if(stills.size)note+=' · '+number(stills.size,'chapter painting');
+      const stills=new Set(stories.map(castArt).filter(Boolean));
+      files.push(...[...stills].flatMap(paintingFiles));
+      if(stills.size)note+=' · '+number(stills.size,'painting');
       href=scene==='all'?'#/together':'#/together/'+scene;
     }else if(kind==='study'){
       fields.append(select('Study material',[['core','Tools and BSB'],['translations','All included Bible texts'],['everything','Texts and tools']],study,id=>{study=id;draw()}));
@@ -155,10 +172,10 @@ export default async function view({query}){
         // exact image with the course, even if the lesson uses another cover.
         const pictures=new Set([art,...ensemble.filter(s=>scenes.has(s.id)).map(castArt),...course.lessons.flatMap(l=>[
           artOf(course,l),...l.blocks.filter(b=>b.type==='gallery').map(b=>b.art)
-        ])].map(key=>byImage[key]?.ref).filter(Boolean));
+        ])].filter(Boolean));
         if(pictures.size){
-          files.push(...[...pictures].flatMap(ref=>chapterFiles(ref)));
-          note+=' · '+number(pictures.size,'chapter painting');
+          files.push(...[...pictures].flatMap(paintingFiles));
+          note+=' · '+number(pictures.size,'painting');
         }
       }else if(kind==='atlas'){
         fields.append(select('Journey',[['all','Every journey'],...JOURNEYS.map(j=>[j.id,j.title])],route,id=>{route=id;draw()}));
@@ -167,20 +184,19 @@ export default async function view({query}){
         note=number(journeys.length,'journey')+' · '+number(journeys.reduce((n,j)=>n+j.stops.length,0),'stop');
         art=route==='all'?'harbor':journeyArt(journeys[0]);paths=journeys.map(j=>root+'atlas-'+j.id);
         href=route==='all'?'#/atlas':routeMap(route);
-        const edition=localId(),books=new Set(),pictures=new Set();
+        const edition=localId(),books=new Set(),pictures=new Set([art]);
         for(const j of journeys){
-          const cover=byImage[journeyArt(j)];
-          if(cover)pictures.add(cover.ref);
+          pictures.add(journeyArt(j));
           for(const [,passage] of j.stops){
             const art=stopArt(passage);
-            if(art)pictures.add(art.ref);
+            if(art)pictures.add(art.key);
             books.add(BOOKS[parseRef(passage).b].id);
           }
         }
         files=allText.filter(([file])=>books.has(file.split('/')[2].split('.')[0])&&
           (file.startsWith('text/'+edition+'/')||file.startsWith('text/BSB/')));
-        files.push(...[...pictures].flatMap(chapterFiles));
-        if(pictures.size)note+=' · '+number(pictures.size,'chapter painting');
+        files.push(...[...pictures].flatMap(paintingFiles));
+        if(pictures.size)note+=' · '+number(pictures.size,'painting');
       }else{
         const chapters=bookFields();
         title=BOOKS[b].name+(c?' '+c:'')+' · Questions';note=number(chapters.length,'chapter')+' · Close reading and explanations';
@@ -235,8 +251,7 @@ export default async function view({query}){
     result.replaceChildren(
       h('div.download-art',artThumb(art),h('div',h('h3',title),h('p',note))),
       h('div.download-do',action,h('a.front-more',{href},'Open',ic('arrow-r'))),
-      fileDownloads,
-      ...[absent?h('p.download-tip',number(absent,'recording')+(absent===1?' is':' are')+' unavailable in this copy.'):
+      ...[fileDownloads,absent?h('p.download-tip',number(absent,'recording')+(absent===1?' is':' are')+' unavailable in this copy.'):
         found?h('p.download-tip',fully?'Already saved on this device.':found+' of '+paths.length+' tracks already saved.'):null,
         !staticHost&&tr==='KJV'&&kind==='bible'&&human?h('a.front-more',{href:'#/about?kjv=1'},'ASI recording notice',ic('arrow-r')):null].filter(Boolean));
   }

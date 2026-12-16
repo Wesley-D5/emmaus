@@ -1,6 +1,6 @@
 .shelf-entries{margin:16px 0 28px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .shelf-entries .shelf-gallery{margin:0;min-width:0}
-.shelf-entries .shelf-gallery img{width:30%;aspect-ratio:1.36}
+.shelf-entries .shelf-gallery emmaus-print{width:30%;aspect-ratio:1.36}
 .lx-guide-link{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 0;font-size:15px;color:var(--gold)}
 .lx-guide-link i{display:inline-flex}
 .lx-guide-link svg{width:18px;height:18px}
@@ -60,7 +60,7 @@
   overflow:hidden;background:var(--surface);position:relative;transition:border-color .16s;scroll-margin-top:calc(var(--nav-h) + 14px)
 }
 .guide-crop{position:relative;aspect-ratio:2.4;overflow:hidden;background:#101c23;color:#fff7e6}
-.guide-crop img,.guide-type{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.guide-crop emmaus-print,.guide-type{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 .guide-crop>span{position:absolute;bottom:.89em;left:1em;gap:.49em;border-radius:20px;font-size:.78em;padding:.42em .9em;
   background:#111b20e8;font-weight:550;border:1px solid #eedcbd3d;letter-spacing:.007em}
 .guide-type{
@@ -90,7 +90,7 @@
  .guide-note{width:64%}
  .guide-lead h1{font-size:2.38em}
  .shelf-entries{grid-template-columns:1fr;gap:11px}
- .shelf-entries .shelf-gallery img{aspect-ratio:2.4;width:26%}
+ .shelf-entries .shelf-gallery emmaus-print{aspect-ratio:2.4;width:26%}
 }
 @media(max-width:760px){
  .guide-index{width:92vw;padding-top:0}
@@ -114,7 +114,7 @@
 @media(max-width:605px){
  .guide-controls{grid-template-columns:1fr}
  .guide-types button{padding:.5em}
- .shelf-entries .shelf-gallery img{width:33%}
+ .shelf-entries .shelf-gallery emmaus-print{width:33%}
 }
 @media(max-width:375px){
  .guide-lead-actions :is(button,a){width:100%}

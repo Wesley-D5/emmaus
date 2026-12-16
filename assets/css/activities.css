@@ -244,7 +244,7 @@
 /* The entire cast is available inside the course download. */
 .act-cast { margin:1.36em 0; }
 .act-cast-title,.act-roles a,.act-finished { display:flex;gap:.85em;align-items:center; }
-.act-cast-title img { width:clamp(58px,22%,148px);aspect-ratio:1.6;object-fit:cover;border-radius:11px; }
+.act-cast-title emmaus-print { width:clamp(58px,22%,148px);aspect-ratio:1.6;object-fit:cover;border-radius:11px; }
 .act-cast-title b { font:600 clamp(20px,calc(var(--read-size) * 1.02),34px)/1.24 var(--text-face); }
 .act-cast small { display:block;font:490 .86em/1.35 var(--font-ui);color:var(--text-2);margin-top:.24em; }
 .act-roles { margin:1.3em 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13.3em,100%),1fr));gap:.56em; }

@@ -2,6 +2,7 @@
 // the 33°N standard parallel latitude is stretched to preserve local shape.
 import { h, clamp } from './dom.js';
 import { reduced } from './motion.js';
+import { mapLight } from './living/relief.js';
 import { icon } from './icons.js';
 import { located, sites, nameOf } from './geography.js';
 import { RIVERS } from '../content/atlas/rivers.js';
@@ -45,7 +46,11 @@ function segment(steps,i) {
 }
 export function createRelief(root,{mini=false,onPick,interactive=true,inline=false}={}) {
   const canvas=h('canvas.relief-canvas',interactive?{tabindex:0,role:'group','aria-label':'Bible places. Drag or use arrow keys to move. Plus and minus zoom. Press Home to fit. The place and journey lists provide text navigation.'}:{'aria-hidden':'true'});
-  const ctx=canvas.getContext('2d',{alpha:false});
+  const base=h('canvas.relief-base',{'aria-hidden':'true'});
+  const light=h('canvas.relief-light',{'aria-hidden':'true'});
+  const terrainContext=base.getContext('2d',{alpha:false});
+  const ctx=canvas.getContext('2d');
+  const weather=mapLight(root,base,light,mini);
   const scaleLabel=h('span.relief-scale',{'aria-hidden':'true'});
   const compass=h('div.relief-north',{'aria-hidden':'true',html:'<b>N</b><svg viewBox="0 0 32 34"><path fill="#fff9e5" d="M16 1 3 31l13-6 13 6Z"/><path fill="#17303a" d="M16 4v19l10 5Z"/></svg>'});
   const btn=(ic,label,action)=>h('button',{type:'button','aria-label':label,title:label,onclick:action,html:icon(ic)});
@@ -53,7 +58,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   const credit=h('span.relief-credit','OpenBible.info · Natural Earth · NOAA');
   const legend=h('span.relief-legend',{'aria-hidden':'true'},h('i'),'Proposed or debated');
   root.classList.add('relief');
-  root.append(canvas);
+  root.append(base,light,canvas);
   if (interactive) root.append(buttons,scaleLabel,compass,credit,legend);
   else root.classList.add('relief-preview');
 
@@ -132,7 +137,8 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     const [w0,n]=unproject(0,0),[e,s]=unproject(w,hgt);
     return {w:w0,s,e,n};
   }
-  function terrain(area) {
+  function terrain(area,ctx) {
+    let plates='';
     ctx.fillStyle=pinSet?'#202d35':'#163b51';ctx.fillRect(0,0,w,hgt);
     if(pinSet&&(area.w< -13||area.e>73||area.n>50||area.s<6)){
       ctx.beginPath();
@@ -154,6 +160,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
         }
       }
       if (!img.complete || !img.naturalWidth) continue;
+      plates+=id+' ';
       const l=Math.max(a,area.w),r=Math.min(b,area.e),top=Math.min(n,area.n),bot=Math.max(s,area.s);
       // Fade only the borders of higher resolution insets. A hard square
       // seam in the terrain can otherwise look like a road or a wall.
@@ -185,6 +192,8 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     if (!showTerrain) {
       ctx.fillStyle='rgba(238,237,215,.5)';ctx.fillRect(0,0,w,hgt);
     }
+    if(base.dataset.terrain!==plates.trim())base.dataset.terrain=plates.trim();
+    weather.changed([lon,lat,k,inset,plates].join('/'),!!animation||pointer.size>0,showTerrain&&!!plates);
     ctx.lineJoin=ctx.lineCap='round';
     const rank=k>180?12:k>80?7:k>40?4:2;
     for (const r of STREAMS) {
@@ -369,7 +378,9 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
       if (p<1)schedule();else animation=null;
     }
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    terrain(currentArea());linework();paintPlaces();
+    ctx.clearRect(0,0,w+1,hgt+1);
+    terrainContext.setTransform(ratio,0,0,ratio,0,0);
+    terrain(currentArea(),terrainContext);linework();paintPlaces();
   }
   function resize() {
     if (disposed) return;
@@ -378,7 +389,8 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     w=Math.round(r.width);hgt=Math.round(r.height);
     if (!w||!hgt) return;
     ratio=Math.min(window.devicePixelRatio||1,mini?2:2.3,Math.sqrt(6800000/(w*hgt)));
-    canvas.width=Math.round(w*ratio);canvas.height=Math.round(hgt*ratio);
+    canvas.width=base.width=Math.round(w*ratio);canvas.height=base.height=Math.round(hgt*ratio);
+    weather.resize(w,hgt);
     if (!was||!manual||pinSet) {
       if (focus) fit(focus.pts,{...focus,animate:false});
       else reset(false);
@@ -502,7 +514,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     get visible(){return hits.map(h=>h.p);},
     get camera(){return {lon,lat,k};},
     destroy(){
-      disposed=true;ro.disconnect();cancelAnimationFrame(frame);
+      disposed=true;ro.disconnect();weather.destroy();cancelAnimationFrame(frame);
       for (const img of images.values()) img.removeEventListener('load',schedule);
       root.replaceChildren();pointer.clear();images.clear();
     },

@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Every visible painting must have an independently verifiable scene. The
+// smaller edition shares its geometry with the panorama. Six atlas layers
+// instead derive highlights from the currently projected map.
+import {strict as assert} from 'node:assert';
+import {createHash} from 'node:crypto';
+import {readdirSync,readFileSync} from 'node:fs';
+import {inflateSync} from 'node:zlib';
+import {motionFiles} from '../assets/js/content/motion.js';
+import {storyFiles} from '../assets/js/content/story-files.js';
+import {illustrated} from '../assets/js/lib/folio.js';
+import {paintingId,rigFiles} from '../assets/js/lib/art-motion.js';
+import {storyShelf,themes,themedArt,paintingFiles} from '../assets/js/lib/gallery-sets.js';
+import {detailsFor} from '../assets/js/lib/living/details.js';
+import {NightSky} from '../assets/js/lib/living/meteors.js';
+import {W,H,mw,mh} from '../assets/js/lib/living/surfaces.js';
+
+const url=p=>new URL(p,import.meta.url);
+const sha=b=>createHash('sha256').update(b).digest('hex').slice(0,15);
+const verified=new Set();
+const digest=([path,size,hash])=>{
+  const u=url(path),file=decodeURIComponent(u.pathname);
+  const bytes=readFileSync(u);
+  assert.equal(bytes.length,size,path+' length');
+  assert.equal(sha(bytes),hash,path+' digest');
+  assert(!verified.has(file),'Duplicate file '+file);
+  verified.add(file);
+  return bytes;
+};
+const data=([path,...meta])=>JSON.parse(digest([path,...meta]));
+const all=[...illustrated,...storyShelf.map(item=>item.art)];
+assert.deepEqual(storyShelf.map(s=>s.art.key).sort(),Object.keys(storyFiles).sort());
+assert.deepEqual(all.map(s=>paintingId(s.key)).sort(),Object.keys(motionFiles).sort());
+const totals={chapters:illustrated.length,previews:0,stories:storyShelf.length,maps:0,
+  files:0,details:0,stars:0,paths:0,simulated:0,parts:0,bytes:0};
+const validPoint=([x,y])=>x>=0&&x<=W&&y>=0&&y<=H;
+function checkStars(scene,mask,view){
+  const {routes,id,seed}=scene;
+  totals.stars++;
+  assert.equal(routes.length,48,id+' sky coverage');
+  assert.equal(new Set(routes.map(f=>f.join())).size,routes.length,id+' duplicate corridor');
+  const valid=new Set();
+  for(const [x,y,a,b]of routes){
+    assert(validPoint([x,y])&&validPoint([a,b])&&b>y,id+' sky bounds');
+    // Walk the entire path at sub-cell resolution, including its endpoints.
+    const n=Math.ceil(Math.hypot(x-a,y-b)/1.8);
+    for(let i=0;i<=n;i++){
+      const u=i/n,j=Math.floor((x+(a-x)*u)*mw/W),k=Math.floor((y+(b-y)*u)*mh/H);
+      assert.equal(mask[j+k*mw],2,id+' trajectory outside sky');
+    }
+    totals.paths++;
+  }
+  const sky=new NightSky(seed,routes);
+  let previous=-1;
+  while(sky.next<3600){
+    const t=sky.next;
+    const tracks=sky.at(t);
+    const wait=sky.next-t;
+    assert(wait>=12.79&&wait<=33.51&&Math.abs(wait-previous)>4.29,id+' timing');
+    previous=wait;
+    for(const e of tracks){
+      const [x,y,a,b]=e.points;
+      assert(b>y&&e.seconds>.25&&e.seconds<1.4,id+' invalid flight');
+      const path=e.points.map(q=>q.toFixed(3)).join();
+      assert(!valid.has(path),id+' identical flight');
+      valid.add(path);
+    }
+    assert(tracks.length>0&&tracks.length<=2,id+' tracks not retired');
+  }
+  totals.simulated+=sky.count;
+  assert(sky.count>=109&&sky.count===valid.size,id+' schedule');
+  const [,x,y]=view;
+  const zoom=new NightSky(seed,routes);
+  zoom.watch(0,[x,y]);
+  for(let i=0;i<60;i++){
+    for(const e of zoom.at(zoom.next)){
+      const [a,b,c,d]=e.points;
+      assert(Math.abs(x-(a+c)/2)<W/1.91/2&&Math.abs(y-(b+d)/2)<H/1.91/2,id+' close-up misses a star');
+    }
+  }
+}
+for(const art of all){
+  const id=paintingId(art.key),[main,extra]=rigFiles(id);
+  const expected=art.hash||storyFiles[art.key][0];
+  const prints=paintingFiles(art.key).filter(([f])=>f.includes('.webp'));
+  assert.equal(prints.length,art.hash?2:1,id+' artwork');
+  for(const file of prints)digest(file);
+  totals.previews+=prints.length-1;
+  const scene=data(main),note=id+' scene';
+  assert.equal(scene.id,id,note);
+  assert.equal(scene.hash,expected,note);
+  assert.equal(scene.v,1,note);
+  const flags=motionFiles[id][2];
+  assert(flags.length&&/^[nfwyral]+$/.test(flags),note);
+  assert(scene.wind.every(Number.isFinite)&&scene.wind[0]!==0&&scene.light.slice(1).every(Number.isFinite),note);
+  assert.equal(flags.includes('n'),!!scene.routes?.length,note);
+  assert.equal(flags.includes('a'),!!scene.parts.length,note);
+  const mask=inflateSync(Buffer.from(scene.mask,'base64'));
+  assert.equal(mask.length,mw*mh,note);
+  const used=new Uint32Array(256);
+  for(const i of mask)used[i]++;
+  for(let i=6;i<256;i++)if(used[i])assert(i>=8&&i<8+scene.parts.length,note+' unknown material '+i);
+  assert(scene.parts.length<=64,note);
+  for(const [index,part]of scene.parts.entries()){
+    assert(used[index+8],note+' empty group');
+    const [kind,x,y,w,h,a,b,c,d,amp]=part;
+    assert(kind>=0&&kind<=5&&part.slice(0,11).every(Number.isFinite),note+' invalid part');
+    assert(validPoint([x,y])&&validPoint([x+w,y+h])&&w>0&&h>0&&amp>0&&Math.hypot(a-c,b-d)>0,note+' joint');
+  }
+  assert(scene.events.every(e=>e.length===5&&e.slice(1).every(Number.isFinite)),note+' emitters');
+  const views=detailsFor(scene);
+  assert.equal(views.length,3,note+' details');
+  assert.equal(new Set(views.map(v=>v[0])).size,3,note+' duplicate detail');
+  for(const [label,x,y,z,frame]of views){
+    assert(label?.trim()&&label.length<=19&&validPoint([x,y])&&z>1&&z<=5,note+' framing');
+    if(frame)assert(frame.length===3&&frame.every(v=>v>0&&v<100)&&frame[2]<=62,note+' thumbnail');
+  }
+  const sky=views.find(v=>v[0]==='Shooting stars');
+  assert.equal(!!sky,flags.includes('n'),note+' sky control');
+  if(sky)checkStars(scene,mask,sky);
+  if(extra){
+    const s=data(extra);
+    assert.equal(s.id,id,note);assert.equal(s.hash,expected,note);
+    const raw=inflateSync(Buffer.from(s.detail,'base64'));
+    const meta=JSON.parse(raw.subarray(4,4+raw.readUInt32LE()).toString());
+    assert(meta.id===id&&meta.width===W&&meta.height===H,note+' cloth geometry');
+  }
+  totals.bytes+=main[1]+(extra?.[1]||0);
+  totals.files+=extra?2:1;totals.parts+=scene.parts.length;
+  totals.details+=views.length;
+}
+for(const [theme]of themes)assert(themedArt(theme).length,theme+' empty gallery');
+const atlas=readFileSync(url('../assets/js/lib/atlas-map.js'),'utf8');
+for(const name of readdirSync(url('../assets/art/atlas/')).filter(f=>f.endsWith('.webp'))){
+  assert(atlas.includes("['"+name.slice(0,-5)+"',"),'Unused terrain '+name);
+  verified.add(decodeURIComponent(url('../assets/art/atlas/'+name).pathname));
+  totals.maps++;
+}
+assert.equal(totals.maps,6);
+const files=readdirSync(url('../assets/art/'),{recursive:true});
+for(const file of files.filter(f=>f.endsWith('.webp')||f.startsWith('motion/')&&f.endsWith('.json'))){
+  assert(verified.has(decodeURIComponent(url('../assets/art/'+file).pathname)),'Unknown artwork or scene '+file);
+}
+console.log('Validated living artwork',totals);

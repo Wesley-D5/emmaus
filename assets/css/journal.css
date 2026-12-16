@@ -42,7 +42,7 @@
 .j-card:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
 .j-writing{display:flex;flex:1;flex-direction:column;padding:0 var(--j-pad) .8em}
 .j-art {position:relative;width:100%;aspect-ratio:2.4;overflow:hidden;border-radius:var(--school-round) var(--school-round) 0 0;background:#14192a;isolation:isolate}
-.j-art img{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.j-art emmaus-print{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
 .j-art i{position:absolute;right:.65em;bottom:.65em;display:grid;place-items:center;border-radius:100%;padding:.58em;background:#0e1423be;color:#fff;transition:background .18s ease}
 .j-art:hover i{background:#0e1423}
 .j-header{padding:.5em var(--j-pad) 0}
