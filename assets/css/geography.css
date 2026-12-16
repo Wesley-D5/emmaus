@@ -261,3 +261,166 @@
   .geo-view:not(.geo-expanded) .geo-stamp { top:10px; }
   .geo-caption { display:none; }
 }
+
+/* Map practice. Keep targets in screen space with the relief at every zoom. */
+.geo-tabs a { gap:4px; }
+.geo-item.mg-play { padding:13px 14px; margin-block:14px; border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--gold) 24%,transparent); background:color-mix(in srgb,var(--gold) 7%,transparent); }
+.mg-play>svg:first-child { width:23px; height:23px; }
+.geo-item.mg-play:hover { background:color-mix(in srgb,var(--gold) 14%,transparent); }
+.relief-pins { position:absolute; inset:0; pointer-events:none; z-index:1; }
+.relief-pins .mg-pin { position:absolute; top:0; left:0; display:grid; place-items:center; pointer-events:auto;
+  width:clamp(44px,3.5vw,60px); height:clamp(44px,3.5vw,60px); padding:0; border-radius:50%;
+  font:720 clamp(18px,1.36vw,25px)/1 var(--font-ui); touch-action:manipulation; opacity:1; }
+.relief-pins button[hidden] { display:none!important; }
+.mg-pin b { display:grid; width:94%; height:94%; place-items:center; border-radius:50%; border:2px solid #fff7da;
+  background:#152f39; color:#fff6d6; box-shadow:0 0 0 3px #152f3999,0 4px 13px #0a1d2d70; }
+.mg-pin:enabled:is(:hover,:focus-visible) b,.mg-pin[data-result=given] b { background:#ffe49f; color:#172f36; border-color:#1e353d; }
+.mg-pin[data-result=miss] b { color:#fff6dc; background:#8c4432; }
+.mg-pin[data-result=hit] b { background:#0a5a43; color:#fffbdc; }
+.mg-pin[data-result=hit]::after { content:''; position:absolute; inset:-6px; border:2px solid #fffbdf; border-radius:50%; }
+@media(prefers-reduced-motion:no-preference){
+  .mg-pin[data-result=hit]::after { animation:mg-found .73s ease-out; }
+  .mg-scene { animation:mg-open .3s ease-out; }
+  .mg-pin:enabled:hover b { transform:scale(1.07); }
+  .mg-pin b { transition:background .22s,transform .22s; }
+}
+@keyframes mg-found { from { transform:scale(.76); } 60% { transform:scale(1.5); } to { transform:scale(1); } }
+@keyframes mg-open { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+.mg-meter { display:flex; gap:5px; margin:0 0 21px; }
+.mg-meter i { flex:1; height:4px; background:var(--line-2); border-radius:20px; }
+.mg-meter .here { background:var(--gold); }
+.mg-meter .done { background:var(--gold); opacity:.52; }
+.mg-question h2,.mg-complete h2 { outline:none; overflow-wrap:anywhere; }
+.mg-question small { display:block; margin-top:6px; font-size:13px; line-height:1.35; color:var(--muted); }
+.mg-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; align-items:stretch; margin:20px 0 10px; }
+.mg-choice { display:flex; align-items:center; justify-content:center; flex-direction:column; min-height:75px; padding:9px 4px;
+  border-radius:15px; border:1px solid var(--line-2); background:var(--bg-1); gap:5px; opacity:1; }
+.mg-choice b { font:650 22px/1 var(--font-ui); }
+.mg-choice small { font-size:12px; line-height:1.2; overflow-wrap:anywhere; color:var(--muted); }
+.mg-choice:enabled:is(:hover,:focus-visible),.mg-choice[data-result=given],.mg-choice[data-result=hit] {
+  background:color-mix(in srgb,var(--gold) 11%,var(--bg-1)); border-color:var(--gold); color:var(--gold); }
+.mg-choice[data-result=miss] b { color:var(--muted); text-decoration:line-through; }
+.mg-info { min-height:40px; display:flex; align-items:center; gap:7px; color:var(--text-2); font-size:14px; line-height:1.5; }
+.mg-info svg,.mg-chip svg { width:17px; height:17px; flex:none; }
+.mg-info svg,.mg-info.mg-right { color:var(--gold); }
+.mg-buttons { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:13px; }
+.mg-actions { margin:9px 0 15px; }
+.mg-chip,.mg-buttons select { color:var(--text); background:var(--surface-2); border:1px solid var(--line-2);
+  font:600 14px/1.3 var(--font-ui); padding:9px 13px; border-radius:14px; min-height:44px; }
+.mg-chip { flex:1 auto; display:flex; align-items:center; justify-content:center; gap:7px; }
+.mg-chip:hover,.mg-chip:focus-visible { border-color:var(--gold); }
+.mg-chip.mg-next,.mg-review,.mg-chip[aria-pressed=true] { background:var(--gold); color:var(--bg-1); border-color:transparent; }
+.mg-chip.mg-next { flex-direction:row-reverse; }
+.mg-chip:is(.mg-next,.mg-review):hover { filter:brightness(1.08); }
+.mg-scene .geo-heading { margin-top:0; }
+.mg-reveal strong { display:grid; flex:none; place-items:center; width:33px; height:33px; border-radius:50%; background:var(--surface-2); }
+.mg-answer .geo-kicker { margin-top:20px; }
+.mg-ribbon { display:none; }
+.geo-expanded .mg-ribbon:not(:empty) { position:absolute; inset:0 0 auto; min-height:72px; display:flex; align-items:center; justify-content:center;
+  flex-wrap:wrap; gap:9px 26px; padding:10px 70px 10px 16px; background:var(--surface); color:var(--text); }
+.geo-expanded .mg-ribbon span { flex:1; min-width:min(124px,100%); max-width:648px; }
+.mg-ribbon b,.mg-ribbon small { display:block; overflow-wrap:anywhere; }
+.mg-ribbon small { font-size:13px; margin-top:4px; color:var(--muted); line-height:1.35; }
+.mg-ribbon .mg-chip { flex:none; }
+.geo-expanded .geo-surface:has(.mg-ribbon:not(:empty)) { display:flex; flex-direction:column-reverse; }
+.geo-expanded .geo-surface .mg-ribbon:not(:empty) { position:static; flex:none; }
+.geo-expanded .geo-map.quiz-in-view { position:relative; flex:1; }
+@media(min-width:1800px){
+  .mg-chip,.mg-buttons select,.mg-info,.mg-choices small,.mg-question small { font-size:clamp(15px,.93vw,18px); }
+  .mg-choice { min-height:94px; }
+  .mg-chip,.mg-buttons select { min-height:54px; }
+}
+@media(max-width:1180px) and (min-width:781px), (max-width:417px){
+  .geo-tabs a { gap:3px; font-size:12px; }
+  .geo-tabs { padding-inline:3px; }
+  .geo-tabs a svg { width:14px; }
+}
+@media(max-width:780px),(max-height:560px){
+  .geo-scroll:has(.mg-question) .geo-between { margin:0 0 6px; }
+  .mg-meter { margin-bottom:12px; }
+  .mg-question .geo-kicker { margin-bottom:5px; }
+  .mg-choice { min-height:61px; gap:3px; }
+  .mg-choice b { font-size:18px; }
+  .mg-choices { margin:12px 0 6px; }
+  .mg-info { min-height:34px; font-size:13px; }
+  .mg-actions { margin-top:5px; }
+  .mg-chip { font-size:13px; padding:8px 10px; }
+}
+@media(max-width:370px),(max-height:500px) and (orientation:landscape){
+  .geo-tabs a svg { display:none; }
+  .mg-choice small { font-size:11px; }
+  .mg-choices { gap:5px; }
+  .mg-buttons select { padding:8px; }
+}
+@media(max-height:500px) and (orientation:landscape){
+  .geo-tabs a { font-size:clamp(10px,1.46vw,12px); }
+  .mg-meter { margin-bottom:9px; }
+  .geo-scroll:has(.mg-question) { padding-block:3px 12px; }
+  .mg-question .geo-kicker { display:none; }
+  .mg-question small { font-size:11px; margin-top:3px; }
+  .mg-choices { margin-block:6px 3px; }
+  .mg-actions { margin-top:3px; }
+  .mg-choice { min-height:46px; padding-block:5px; }
+  .mg-buttons { gap:5px; }
+  .mg-chip { padding:5px; min-height:40px; }
+}
+
+/* On a phone, show the question above the map and keep the controls close.
+   Grouping uses the same live region and buttons as the side-by-side view. */
+@media(max-width:780px) and (min-height:501px), (max-aspect-ratio:4/5) {
+  .geo-view.mg-playing:not(.geo-expanded) { scroll-margin-block-start:calc(var(--nav-h) + 11px); }
+  .geo-view.mg-playing .geo-head { display:none; }
+  .mg-playing .geo-main { display:flex; flex-direction:column; gap:0; }
+  .mg-playing .geo-pane,.mg-playing .geo-scroll { display:contents; }
+  .mg-playing .geo-tabs { order:12; margin-top:10px; border-block:1px solid var(--line-2); }
+  .mg-playing .geo-scroll .geo-between { order:-4; margin:0 1px 4px; }
+  .mg-playing .geo-scroll .geo-between .geo-back { height:36px; }
+  .mg-playing .mg-meter { order:-3; margin-bottom:9px; }
+  .mg-playing .mg-question { order:-2; margin-bottom:12px; }
+  .mg-question .geo-kicker { display:none; }
+  .mg-playing .mg-question h2 { font-size:clamp(23px,6.75vw,33px); }
+  .mg-question small { margin-top:4px; font-size:12px; }
+  .geo-view.mg-playing:not(.geo-expanded) .geo-surface { height:clamp(174px,min(39svh,100svh - 456px),520px); }
+  .mg-playing .mg-choices { margin:11px 0 4px; }
+  .mg-playing .mg-info { min-height:29px; padding:3px 0; }
+  .mg-playing .mg-choice { min-height:56px; padding-block:7px; }
+  .mg-playing .mg-actions { margin-bottom:11px; }
+}
+@media(max-width:780px) and (max-height:630px) and (min-height:501px){
+  .mg-playing .geo-scroll:has(.mg-question) .geo-between { margin-bottom:2px; }
+  .mg-playing .mg-question { margin-bottom:7px; }
+  .mg-playing .mg-meter { margin-bottom:7px; height:3px; }
+  .mg-playing .mg-choices { margin:7px 0 0; }
+  .mg-playing .mg-choice { min-height:48px; padding-block:5px; }
+  .mg-playing .mg-actions { margin-top:1px; }
+  .mg-playing .mg-info { min-height:26px; }
+  .mg-playing .mg-question small { margin-top:2px; font-size:11px; }
+  .mg-playing .mg-question h2 { font-size:21px; }
+  .mg-playing .relief-tools { bottom:30px; display:flex; flex-direction:column; gap:0; }
+  .mg-playing .relief-tools button,.mg-playing .geo-full { width:34px; height:34px; }
+  .mg-playing .relief-tools button[title='Fit places'] { display:none; }
+}
+@media(max-height:500px) and (orientation:landscape){
+  .geo-view.mg-playing .geo-head { display:none; }
+  .geo-view.mg-playing { height:calc(100dvh - var(--nav-h) - 32px - var(--tab-b)); }
+  .mg-playing .geo-tabs { display:none; }
+  .mg-playing .geo-scroll .geo-between { margin:0 0 4px; }
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:860px){
+  .geo-view { height:calc(100dvh - var(--nav-h) - 82px - var(--tab-b)); }
+  .geo-view.mg-playing { height:calc(100dvh - var(--nav-h) - 82px - var(--tab-b)); }
+}
+
+@media(max-height:500px) {
+  .relief-pins .mg-pin { width:44px; height:44px; font-size:18px; }
+}
+
+.mg-scene .mg-print { display:block; position:relative; width:calc(100% + 32px); margin:-16px -16px 16px; }
+.mg-print img { display:block; width:100%; aspect-ratio:2.4; object-fit:contain; border-radius:17px 17px 0 0; background:#10141c; }
+.mg-print svg { position:absolute; width:33px; height:33px; left:10px; top:10px; padding:8px; border-radius:50%; color:#fff7dc; background:#10222ebf; }
+.mg-print:hover svg { background:#143444; }
+.mg-print:focus-visible { outline-offset:-3px; }
+.mg-answer .mg-locations .geo-kicker { margin:20px 0 4px; }
+.geo-scroll .mg-route-note { margin:10px 0; display:flex; gap:8px; font-size:13px; color:var(--text-2); }
+.mg-route-note svg { flex:none; color:var(--gold); width:17px; height:17px; margin-top:2px; }

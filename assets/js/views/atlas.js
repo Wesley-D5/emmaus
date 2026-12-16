@@ -8,6 +8,7 @@ import {settings,setSetting,lastRead} from '../lib/store.js';
 import {narrationPlayer} from '../lib/player.js';
 import {lessonTracks} from '../lib/audio.js';
 import {journeyScript} from '../lib/journey-script.js';
+import {mapGame,playLink,mapGameHref} from '../lib/map-game.js';
 import {createRelief} from '../lib/atlas-map.js';
 import {PLACES,JOURNEYS,sites,journeys,searchPlaces,siteSource,siteName,siteSubtitle,nameOf,
   atlasChapter,chapterMap,chapterJourneys,linksFor,bookPlaces,routeMap,placeMap,nearestPlaces,statusLabel} from '../lib/geography.js';
@@ -49,7 +50,7 @@ const pathInLinks=r=>'#/explore'+(r?'/'+BOOKS[r.b].id+'/'+r.c:'');
 const share=()=>button('share','Copy atlas link',()=>copyText(location.href,'Atlas link copied'));
 
 export default function view(ctx) {
-  let atlas=null,serial=0,chosen=null,step=0,route=null,reading=null,autostart=false;
+  let quiz=null,atlas=null,serial=0,chosen=null,step=0,route=null,reading=null,autostart=false;
   let guide=null,filter='all',labels=true,routeSteps=null,stepBody=null;
   let listStart=0,browseMode='',pageTitle='Bible atlas';
   const map=h('div.geo-map');
@@ -91,7 +92,8 @@ export default function view(ctx) {
     tabs.replaceChildren(
       tab('path','Journeys','#/atlas',browseMode==='journeys'),
       tab('pin','Places','#/atlas?places=all',browseMode==='places'),
-      tab('book','Chapter',chapterMap(read.b,read.c),browseMode==='chapter'));
+      tab('book','Chapter',chapterMap(read.b,read.c),browseMode==='chapter'),
+      tab('target','Play',mapGameHref(),browseMode==='play'));
   }
   function layers(){
     openModal((modal,close)=>{
@@ -172,7 +174,7 @@ export default function view(ctx) {
     caption.hidden=false;
     caption.replaceChildren(h('a',{href:routeMap(feature.id)},iconEl('path'),h('span',h('small','Featured journey'),h('b',feature.title)),iconEl('arrow-r')));
     panel.append(head('Guided journeys','Travel the story','Choose a journey. Listen as the map follows the reading, or explore each stop at your own pace.'),
-      ...JOURNEYS.map(j=>journeyCard(j)),moreLinks());
+      playLink(),...JOURNEYS.map(j=>journeyCard(j)),moreLinks());
   }
   function allPlaces() {
     pageTitle='All places';
@@ -323,7 +325,7 @@ export default function view(ctx) {
     stepBody=h('article.geo-scene',{tabindex:-1,'aria-live':'polite'});
     const next=JOURNEYS[(JOURNEYS.indexOf(j)+1)%JOURNEYS.length];
     panel.append(navRow('All journeys','#/atlas',button('target','Fit all stops',()=>atlas.home())),
-      h('div.geo-intro',label(j.book),h('h2',j.title),h('p',j.question)),playSlot,stepBody,label('Itinerary'),routeSteps,
+      h('div.geo-intro',label(j.book),h('h2',j.title),h('p',j.question)),playSlot,stepBody,playLink(j),label('Itinerary'),routeSteps,
       h('p.geo-muted',j.note||'Lines connect stops in reading order. The actual path between them is unknown.'),
       label('Another journey'),journeyCard(next));
     showStop(step,false,step!==0);
@@ -349,21 +351,27 @@ export default function view(ctx) {
   function update({query,params}) {
     if(params?.[0]&&!query.has('journey'))query.set('journey',params[0]);
     ++serial;
+    quiz?.destroy();quiz=null;
     if (player.state.active)player.stop();
     closeResults();
     el.classList.remove('geo-touring');
     panel.replaceChildren();panel.scrollTop=0;search.value='';caption.hidden=true;badge.hidden=true;
     chosen=null;route=null;reading=null;guide=null;stepBody=null;routeSteps=null;
     const selected=sites.get(query.get('place')),r=atlasChapter(query),j=journeys.get(query.get('journey'));
-    browseMode=r?'chapter':selected||query.has('places')?'places':'journeys';
+    browseMode=query.has('game')?'play':r?'chapter':selected||query.has('places')?'places':'journeys';
     redrawTabs();
-    if(j&&query.has('listen')){
+    if(browseMode!=='play'&&j&&query.has('listen')){
       autostart=query.get('listen');
       const clean=new URLSearchParams(query);
       clean.delete('listen');
       studyUrl('#/atlas?'+clean);
     }
-    if (j)journey(j,Math.max(0,(parseInt(query.get('step'),10)||1)-1),serial);
+    if(browseMode==='play'){
+      const trip=journeys.get(query.get('game'));
+      pageTitle='Find the place'+(trip?' · '+trip.title:'');
+      autostart=false;
+      quiz=mapGame({trip,atlas,el,surface,panel,toggleFull,mode:filter});
+    }else if (j)journey(j,Math.max(0,(parseInt(query.get('step'),10)||1)-1),serial);
     else if (selected){chosen=selected;place(selected);}
     else if (r){chapter(r);}
     else if (browseMode==='places')allPlaces();
@@ -378,10 +386,11 @@ export default function view(ctx) {
     key(e){
       if(viewingArt())return;
       if(e.key==='Escape'&&el.classList.contains('geo-expanded')){toggleFull(false);return;}
+      if(quiz){quiz.key(e);return;}
       if (e.target.closest?.('input,select,button,a,canvas,summary')||!route)return;
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();showStop(step+(e.key==='ArrowRight'?1:-1),true);}
       if(e.key===' '&&guide){e.preventDefault();player.toggle();}
     },
-    destroy(){++serial;atlas?.destroy();player.destroy();document.body.classList.remove('viewing-map');},
+    destroy(){++serial;quiz?.destroy();atlas?.destroy();player.destroy();document.body.classList.remove('viewing-map');},
   };
 }

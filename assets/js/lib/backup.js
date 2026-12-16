@@ -1,5 +1,6 @@
 // A backup may be older than the copy on the device. Build a complete merged
 // value before updating persistent storage. Keep both sides of a writing conflict.
+import {validMapRound} from './map-progress.js';
 import {BOOKS,TOTAL_VERSES,fromGv,formatRef} from './ref.js';
 
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -161,6 +162,12 @@ export function combineBackup(raw,current,positions,refKey){
     ensure(safeId(key)&&record(row)&&stamp(row.t)&&Number.isInteger(row.at)&&row.at>=0&&record(row.done));
     const here=out.listeningSets[key];
     out.listeningSets[key]={...((here?.t||0)>row.t?here:row),done:{...row.done,...here?.done}};
+  }
+  for(const [key,round] of Object.entries(input.mapRounds||{})){
+    ensure(safeId(key)&&validMapRound(round));
+    const old=out.mapRounds?.[key];
+    out.mapRounds||={};
+    out.mapRounds[key]={...((old?.t||0)>round.t?old:round),best:Math.max(old?.best??-1,round.best)};
   }
   const practice=input.practice||{};
   for(const [key,round] of Object.entries(practice.rounds||{})){

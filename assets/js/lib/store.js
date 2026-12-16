@@ -35,6 +35,7 @@ const DEFAULTS = {
   notes: {},                  // gv -> { text, t }
   bookmarks: {},              // gv -> t
   practice: {rounds:{}, review:{}, best:{}},
+  mapRounds:{},               // journey id -> saved map practice and best first-try score
   discoveries: {},          // book.chapter -> time of a completed close reading
   read: {},                   // "b.c" -> t
   history: [],                // [{ b, c, t }]

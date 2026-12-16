@@ -6,6 +6,6 @@
   "scripts": {
     "serve": "node tools/serve.mjs",
     "build:data": "node tools/build-data.mjs",
-    "validate": "node tools/validate-courses.mjs && node tools/validate-art.mjs && node tools/validate-course-sources.mjs && node tools/validate-context.mjs && node tools/validate-highlights.mjs && node tools/validate-commentary.mjs && node tools/validate-pairs.mjs && node tools/validate-edition-text.mjs && node tools/validate-intros.mjs && node tools/validate-voicing.mjs"
+    "validate": "node tools/validate-courses.mjs && node tools/validate-art.mjs && node tools/validate-course-sources.mjs && node tools/validate-context.mjs && node tools/validate-highlights.mjs && node tools/validate-commentary.mjs && node tools/validate-pairs.mjs && node tools/validate-map-game.mjs && node tools/validate-edition-text.mjs && node tools/validate-intros.mjs && node tools/validate-voicing.mjs"
   }
 }

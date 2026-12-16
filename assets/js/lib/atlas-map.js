@@ -6,7 +6,9 @@ import { icon } from './icons.js';
 import { located, sites, nameOf } from './geography.js';
 import { RIVERS } from '../content/atlas/rivers.js';
 
-const Y=1/Math.cos(33*Math.PI/180), RAD=Math.PI/180;
+import {pinCamera,yScale as Y} from './map-projection.js';
+
+const RAD=Math.PI/180;
 const LAYERS=[
   ['world', -13,6,73,50,40],
   ['east', 12,21,54,44,80],
@@ -58,17 +60,23 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   let w=0,hgt=0,ratio=1,lon=35.4,lat=32,k=140,frame=0,animation=null;
   let selected=null,hover=null,marked=[],stops=[],step=0,features=[],focus=null,disposed=false;
   let filter='all',showLabels=true,showTerrain=true,revealLeg=1,inset=0;
-  let manual=false,wind=null;
+  let manual=false,wind=null,pinSet=null,fitPins=null;
+  const pinLayer=h('div.relief-pins');
+  if(interactive)root.append(pinLayer);
   const images=new Map(),hits=[],pointer=new Map();
   const cancel=()=>{ animation=null; revealLeg=1; };
   const x=val=>w/2+(val-lon)*k;
   const y=val=>(hgt-inset)/2+(lat-val)*k*Y;
   const unproject=(px,py)=>[lon+(px-w/2)/k,lat-(py-(hgt-inset)/2)/(k*Y)];
-  const level=()=> Math.min(85,Math.max(w/86,hgt/44/Y));
+  const level=()=> Math.min(fitPins?.k??85,85,Math.max(w/86,hgt/44/Y));
   const maxK = 4300;
   function bounds(lon,lat,k) {
     k=clamp(k,level(),maxK);
     const rx=Math.min(43,w/(2*k)),ry=Math.min(22,(hgt-inset)/(2*k*Y));
+    if(fitPins){
+      return {lon:clamp(lon,Math.min(-13+rx,fitPins.lon),Math.max(73-rx,fitPins.lon)),
+        lat:clamp(lat,Math.min(6+ry,fitPins.lat),Math.max(50-ry,fitPins.lat)),k};
+    }
     return {lon:clamp(lon,-13+rx,73-rx),lat:clamp(lat,6+ry,50-ry),k};
   }
   function apply(camera) {
@@ -91,6 +99,12 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   function fit(points,{animate=true,limit,leg=false}={}) {
     points=points.filter(Boolean);
     if (!points.length) points=[[26,38.2],[44,29.4]];
+    if(pinSet){
+      fitPins=pinCamera(points,w,hgt);
+      manual=false;
+      move(fitPins,animate,false,545);
+      return;
+    }
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
     const [a,b,s,n]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];
     const padX=Math.min(w*.21,mini?46:clamp(w*.105,48,140));
@@ -119,7 +133,12 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     return {w:w0,s,e,n};
   }
   function terrain(area) {
-    ctx.fillStyle='#163b51';ctx.fillRect(0,0,w,hgt);
+    ctx.fillStyle=pinSet?'#202d35':'#163b51';ctx.fillRect(0,0,w,hgt);
+    if(pinSet&&(area.w< -13||area.e>73||area.n>50||area.s<6)){
+      ctx.beginPath();
+      for(let u=0;u<w+hgt;u+=18){ctx.moveTo(u,0);ctx.lineTo(u-hgt,hgt);}
+      ctx.strokeStyle='#fff7d512';ctx.lineWidth=1;ctx.stroke();
+    }
     ctx.imageSmoothingEnabled=true;
     ctx.imageSmoothingQuality=animation||pointer.size?'low':'high';
     for (const [id,a,s,b,n,ppd] of LAYERS) {
@@ -136,7 +155,32 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
       }
       if (!img.complete || !img.naturalWidth) continue;
       const l=Math.max(a,area.w),r=Math.min(b,area.e),top=Math.min(n,area.n),bot=Math.max(s,area.s);
-      ctx.drawImage(img,(l-a)*ppd,(n-top)*ppd,(r-l)*ppd,(top-bot)*ppd,x(l),y(top),(r-l)*k,(top-bot)*k*Y);
+      // Fade only the borders of higher resolution insets. A hard square
+      // seam in the terrain can otherwise look like a road or a wall.
+      const blend=id==='world'?0:Math.min(.052*(b-a),.052*(n-s),64/k);
+      const edge=blend&&(l<a+blend||r>b-blend||top>n-blend||bot<s+blend);
+      if(!edge){
+        ctx.drawImage(img,(l-a)*ppd,(n-top)*ppd,(r-l)*ppd,(top-bot)*ppd,x(l),y(top),(r-l)*k,(top-bot)*k*Y);
+        continue;
+      }
+      const paint=(left,right,south,north)=>{
+        const lo=Math.max(l,left),hi=Math.min(r,right),low=Math.max(bot,south),high=Math.min(top,north);
+        if(hi<=lo||high<=low)return;
+        const x0=Math.round(x(lo)*ratio)/ratio,x1=Math.round(x(hi)*ratio)/ratio;
+        const y0=Math.round(y(high)*ratio)/ratio,y1=Math.round(y(low)*ratio)/ratio;
+        if(x0<x1&&y0<y1)ctx.drawImage(img,(lo-a)*ppd,(n-high)*ppd,(hi-lo)*ppd,(high-low)*ppd,x0,y0,x1-x0,y1-y0);
+      };
+      paint(a+blend,b-blend,s+blend,n-blend);
+      const bands=animation||pointer.size?5:12;
+      for(let i=0;i<bands;i++){
+        const cut=blend*i/bands,inner=blend*(i+1)/bands;
+        ctx.globalAlpha=(i+.5)/bands;
+        paint(a+cut,b-cut,n-inner,n-cut);
+        paint(a+cut,b-cut,s+cut,s+inner);
+        paint(a+cut,a+inner,s+inner,n-inner);
+        paint(b-inner,b-cut,s+inner,n-inner);
+      }
+      ctx.globalAlpha=1;
     }
     if (!showTerrain) {
       ctx.fillStyle='rgba(238,237,215,.5)';ctx.fillRect(0,0,w,hgt);
@@ -201,11 +245,22 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     hits.length=0;
     const occupied=[];
     if (interactive) occupied.push([w-66,0,w,hgt>430?119:55],[w-67,hgt-182,w,hgt],[0,hgt-45,129,hgt],[0,0,164,48],[w-206,hgt-33,w,hgt]);
-    const used=new Set();
+    const used=new Set(),omit=new Set();
+    if(pinSet){
+      // DOM buttons use the exact same projection on every frame as the
+      // underlying terrain. Reserve their space before laying out place names.
+      pinSet.forEach(({place,button})=>{
+        const u=x(place.point[0]),v=y(place.point[1]);
+        used.add(place.id);omit.add(nameOf(place));
+        occupied.push([u-36,v-36,u+36,v+36]);
+        button.style.transform='translate3d('+u.toFixed(2)+'px,'+v.toFixed(2)+'px,0) translate(-50%,-50%)';
+        button.hidden=u<0||v<0||u>w||v>hgt||!!animation;
+      });
+    }
     const accepted=[];
     const pins=[];
     function add(p,priority) {
-      if (!p?.point || used.has(p.id)) return;
+      if (!p?.point || used.has(p.id)||omit.has(nameOf(p))) return;
       used.add(p.id);
       const u=x(p.point[0]),v=y(p.point[1]);
       if (u<-10||u>w+10||v<-10||v>hgt+10) return;
@@ -219,21 +274,23 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
       if (strong) occupied.push([u-r-3,v-r-3,u+r+3,v+r+3]);
       pins.push(card);
     }
-    add(selected,true);
-    features.forEach(p=>add(p,true));
-    marked.forEach(p=>add(p,true));
+    if(!pinSet){
+      add(selected,true);
+      features.forEach(p=>add(p,true));
+      marked.forEach(p=>add(p,true));
+    }
     if (filter!=='focus') {
       const candidates=clamp(Math.round((mini?18:52)*(k/48)**1.1),28,located.length);
       for (let j=0;j<candidates;j++) {
         const p=located[j];
         if (filter==='known' && p.status!=='known') continue;
         if (p.area || p.kind==='road') continue;
-        if (p.status!=='known' && k<90) continue;
+        if (p.status!=='known' && (pinSet||k<90)) continue;
         add(p,false);
       }
     }
     // The most important name gets the first collision-free slot.
-    legend.hidden=!accepted.some(a=>a.uncertain);
+    legend.hidden=!!pinSet||!accepted.some(a=>a.uncertain);
     const maxLabels=clamp(Math.round(w*hgt/11500),mini?3:7,120);
     let labels=0;
     ctx.textBaseline='middle';
@@ -322,7 +379,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     if (!w||!hgt) return;
     ratio=Math.min(window.devicePixelRatio||1,mini?2:2.3,Math.sqrt(6800000/(w*hgt)));
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(hgt*ratio);
-    if (!was||!manual) {
+    if (!was||!manual||pinSet) {
       if (focus) fit(focus.pts,{...focus,animate:false});
       else reset(false);
     }
@@ -333,6 +390,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   document.fonts?.ready.then(schedule);
   function point(e) {const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}
   function pick(u,v,slop=7) {
+    if(pinSet)return null;
     const label=hits.find(a=>a.label && inside(a.label,[u-1,v-1,u+1,v+1]));
     if (label) return label.p;
     let best=null,bestD=Infinity;
@@ -358,7 +416,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     canvas.addEventListener('pointermove',e=>{
       const [u,v]=point(e);
       if (!pointer.has(e.pointerId)) {
-        if (pointer.size||e.pointerType==='touch')return;
+        if (pointer.size||e.pointerType==='touch'||pinSet)return;
         const next=pick(u,v);
         if(next!==hover){hover=next;canvas.style.cursor=hover?'pointer':'';schedule();}
         return;
@@ -412,7 +470,11 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     });
   }
   return {
-    configure({places=[],selection=null,journey=null,index=0,alternatives=[],mode='all',view=null,animate=true}={}) {
+    configure({places=[],selection=null,journey=null,index=0,alternatives=[],mode='all',view=null,animate=true,pins=null}={}) {
+      pinSet=pins;fitPins=null;
+      if(pins)for(const {button} of pins)button.hidden=true;
+      pinLayer.replaceChildren(...(pins||[]).map(p=>p.button));
+      root.classList.toggle('quiz-in-view',!!pinSet);
       selected=selection;marked=places;features=alternatives;stops=journey?.stops||[];
       step=index;filter=mode;focus=view;manual=false;hover=null;
       if (!w)resize();
