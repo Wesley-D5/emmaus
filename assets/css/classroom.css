@@ -13,6 +13,21 @@
 .lesson.listening { --ls-tail:134px;padding-bottom:110px; }
 .lesson .ls-hero { min-height:clamp(435px,35vw,740px); background:#0b1b25; align-items:center; }
 .ls-hero .illumination { z-index:-2; }
+/* Keep details in the upper sky clear of the floating navigation. */
+@media(min-width:691px) {
+  .ls-hero .illumination:is([data-art="dragon"],[data-art="dreamer"]) {
+    top:var(--nav-h);
+    mask-image:linear-gradient(180deg,transparent,#000 4%);
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 4%);
+  }
+}
+@media(max-width:690px) {
+  .lesson .ls-hero .illumination:is([data-art="dragon"],[data-art="dreamer"]) {
+    top:calc(var(--nav-h) + 51px);
+    mask-image:linear-gradient(180deg,transparent,#000 5%);
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 5%);
+  }
+}
 .ls-hero .ls-veil {
   background:linear-gradient(90deg,#08131edb,#07131db2 32%,#06172159 54%,transparent 77%),
     linear-gradient(0deg,#050d1890,transparent 45%,#06101d1a 85%,#050d1850);

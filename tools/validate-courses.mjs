@@ -109,6 +109,10 @@ const BLOCKS = {
     const j=JOURNEYS.find(j=>j.id===b.route);
     if(!j||!j.stops[b.step||0])err('Unknown atlas journey or stop '+b.route);
   },
+  ledger(b){
+    for(const key of ['title','task','note'])need(b,key);
+    if(b.ref!=='Luke 16:5–7')err('The two bills exercise uses Luke 16:5–7');
+  },
   measure(b){
     for(const key of ['title','task','note'])need(b,key);
     if(need(b,'ref'))ref(b.ref);

@@ -30,6 +30,7 @@ export const COURSE_IDS = [
   'advent',
   'four-portraits',
   'mark',
+  'luke',
   'john',
   'sermon',
   'parables',

@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = '6d8f4f04e165b2';                         // rewritten by tools/build-precache.mjs
+const VERSION = '1a6c6b9cc12310';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -35,12 +35,27 @@ self.addEventListener('install', (event) => {
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
       const hash=Array.from(digest.slice(0,7),x=>x.toString(16).padStart(2,'0')).join('');
       if(!list.pack.endsWith('-'+hash+'.json'))throw Error('Script update pending');
-      const {booklets,previews}=JSON.parse(new TextDecoder().decode(bytes));
-      const entries=Object.entries(booklets);
-      if(entries.length!==list.parts)throw Error('Missing scripts');
-      for(const [key,value] of entries){
+      const {scripts,transcripts,previews}=JSON.parse(new TextDecoder().decode(bytes));
+      if(scripts.length!==list.parts||new Set(scripts).size!==list.parts)throw Error('Missing scripts');
+      for(const key of scripts){
         if(!/^assets\/js\/content\/(parts|narration)\/[a-z0-9-]+\.json$/.test(key))throw Error('Unknown script');
-        await cache.put(key,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json;charset=utf-8'}}));
+      }
+      let booklets;
+      if(typeof DecompressionStream==='function'){
+        try{
+          const zipped=Uint8Array.from(atob(transcripts),c=>c.charCodeAt(0));
+          const stream=new Response(zipped).body.pipeThrough(new DecompressionStream('gzip'));
+          booklets=await new Response(stream).json();
+        }catch{ /* Use the original script files on older browsers. */ }
+      }
+      if(booklets&&scripts.every(key=>booklets[key])){
+        for(const key of scripts){
+          await cache.put(key,new Response(JSON.stringify(booklets[key]),{headers:{'Content-Type':'application/json;charset=utf-8'}}));
+        }
+      }else{
+        let i=0;
+        const copy=async()=>{while(i<scripts.length){await save(scripts[i++]).catch(()=>{});}};
+        await Promise.all([copy(),copy(),copy()]);
       }
       if(Object.keys(previews).length!==list.previews)throw Error('Missing previews');
       for(const [key,value] of Object.entries(previews)){

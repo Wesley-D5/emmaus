@@ -390,7 +390,63 @@ function marketDrawing() {
   </svg>`;
 }
 
-export const activities={measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
+// Learners copy the two bills separately. Measures of oil and wheat are
+// different units. Never total them or assign a guessed price in coins.
+function ledger(b) {
+  const goods=[
+    {label:'Olive oil',target:50,mark:'oil'},
+    {label:'Wheat',target:80,mark:'wheat'}
+  ];
+  const report=h('div.account-verdict',{role:'status','aria-atomic':'true'});
+  const inspect=button('Check my bills',check,'check');
+  const reset=button('Reset',()=>{for(const row of goods){row.input.value='100';row.update()}report.textContent=''},'refresh');
+  const picture=(type)=>{
+    const pattern=type==='oil'?
+      '<path d="M18 2C16 11 6 18 6 25a12 12 0 0024 0C30 18 21 11 18 2Z" fill="#bfdb97"/><path d="M11 25q0 5 5 6" stroke="#f8ffe2" stroke-width="2.5" stroke-linecap="round" fill="none"/>':
+      '<path d="M18 38V10" stroke="#ffc56f" stroke-width="2.4"/><g fill="#ffd890"><path d="M18 15Q11 8 18 0Q25 8 18 15Z"/>'+
+      [0,9,18].map(y=>'<path transform="translate(0 '+y+')" d="M16 18Q6 17 7 7Q17 10 16 18ZM20 18Q30 17 29 7Q19 10 20 18Z"/>').join('')+'</g>';
+    return h('div.account-tiles',{'aria-hidden':'true',html:Array(10).fill('<svg viewBox="0 0 36 39">'+pattern+'</svg>').join('')});
+  };
+  const bill=item=>{
+    const amount=h('output',{'aria-hidden':'true'}),cut=h('span');
+    const marks=picture(item.mark);
+    const update=()=>{
+      const value=Number(item.input.value);
+      amount.textContent=value;
+      cut.textContent=(100-value)+' removed';
+      item.input.setAttribute('aria-valuetext',value+' of 100 measures still owed');
+      [...marks.children].forEach((n,i)=>n.classList.toggle('removed',i*10>=value));
+      report.replaceChildren();
+    };
+    item.input=h('input',{type:'range',min:0,max:100,step:10,value:100,'aria-label':item.label+' still owed',oninput:update});
+    item.update=update;
+    update();
+    return h('div.account-bill',
+      h('div.account-top',h('b',item.label),h('span',h('s','100'),amount)),marks,
+      h('div.account-track',item.input),h('div.account-end',h('span','0'),cut,h('span','100')));
+  };
+  function check(){
+    const [oil,wheat]=goods.map(g=>Number(g.input.value));
+    const correct=goods.every(g=>Number(g.input.value)===g.target);
+    const message=correct?'Both bills match. The first debt falls by half, the second by a fifth.':
+      oil===80&&wheat===50?'You have both numbers. Switch which bill they go on.':
+      oil===50&&wheat===20?'The oil is right. Write the amount of wheat still owed, after twenty is taken away.':
+      oil===50?'Oil matches. Look at the last instruction in verse 7.':
+      wheat===80?'Wheat matches. Check how much oil is left in verse 6.':
+      'Begin with the first debtor in verse 6. Each picture stands for ten measures.';
+    report.replaceChildren(h('b',correct?'Two new agreements':'Read the instructions again'),h('span',message));
+    if(correct&&!reduced())burstFrom(inspect,{count:36,power:.57});
+    changed(host);
+  }
+  const panel=h('div.ms-shop.account-book',h('div.account-grid',goods.map(bill)),
+    h('div.account-actions',inspect,reset),report);
+  const proof=h('details.ms-proof',h('summary','Whose share was it?'),h('div.act-solution.act-sum',prose(b.note)));
+  const host=h('section.b-ledger.card.act-box',heading(b,'Rewrite the bills','scroll'),ref(b.ref),prose(b.task),panel,proof);
+  proof.addEventListener('toggle',()=>changed(host));
+  return host;
+}
+
+export const activities={ledger,measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
 
 function evidence(b) {
   const choices={stated:'Stated',open:'Left open',out:'Ruled out'};

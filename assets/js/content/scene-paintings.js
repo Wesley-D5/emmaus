@@ -85,7 +85,8 @@ export const journeyCovers={
   "flight":"2sa-15",
   "letter-to-rome":"rom-16",
   "upper-pool":"isa-7",
-  "judges":"jdg-4"
+  "judges":"jdg-4",
+  "toward":"luk-9"
 };
 
 const still=(map,item)=>byChapter[map[item.id]]?.key||map[item.id]||item.art;

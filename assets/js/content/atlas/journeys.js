@@ -74,6 +74,24 @@ export const JOURNEYS = [
     ],
   },
   {
+    id: 'toward', title: 'A long road to one city', art: 'hillside', book: 'Luke 9–19',
+    question: 'How often does the road turn away from Jerusalem before we get there?',
+    note: 'Luke names a destination more often than he names a stopping place. Regional markers give a sense of the country. No one can use them to locate the unnamed villages. Several stops are places Jesus speaks about from elsewhere.',
+    stops: [
+      ['jerusalem', 'Luke 9:51', 'A face turned toward a city', 'Find the city first. The story will keep returning to its name while leaving many villages unnamed. Listen to what Luke tells you about the future before you take a single step.'],
+      ['samaria-2', 'Luke 9:52–56', 'The first closed door', 'This marker stands for the region. Somewhere in it a village declines a visit. What do two of the guests want to happen? Who actually receives a rebuke?', false],
+      ['capernaum', 'Luke 10:13–16', 'A town in a speech', 'Follow the names back toward the lake. Jesus is speaking about towns here. Can you tell where he is standing? What can a town do with the things it has heard and seen?', false],
+      ['siloam', 'Luke 13:1–5', 'News from the city', 'The pool helps us find the part of Jerusalem named in a report. The precise location of the fallen tower is uncertain. What conclusion about the people who died does Jesus refuse to draw?', false],
+      ['jerusalem', 'Luke 13:31–35', 'A city within earshot', 'Has the journey ended already? Find the words that show we are still traveling. Listen to the animal names Jesus chooses for a ruler and for himself.', false],
+      ['galilee-1', 'Luke 17:11–13', 'Back near a boundary', 'Zoom out far enough to see Samaria and Galilee together. Luke brings us to the country between them. How many people can you hear before the story singles out one voice?', false],
+      ['jericho-2', 'Luke 18:35–43', 'Movement stops', 'Look at the difference in height between this valley and the hills ahead. Listen for the moment a voice from the side of the road brings the walk to a halt.', false],
+      ['jericho-2', 'Luke 19:1–6', 'An unexpected stop indoors', 'We have barely moved. In the last scene a man needed to see. Now someone runs ahead to get a better view. What makes Jesus look up?'],
+      ['bethphage', 'Luke 19:28–34', 'Go into the village', 'Two disciples are sent ahead again. Who was sent ahead near the start of our journey? Notice how little we know about which village the pair must enter.'],
+      ['mount-of-olives', 'Luke 19:35–40', 'At the descent', 'Face the city across the valley. The singing you hear belongs to a multitude of disciples. Who else, according to Jesus, could take up the song?'],
+      ['jerusalem', 'Luke 19:41–44', 'When the city comes into view', 'The destination has come into sight at last. What word from the song on the slope do you hear again through the tears?']
+    ],
+  },
+  {
     id: 'camp', title: 'When the camp moves', art: 'wilderness', book: 'Numbers 1–33',
     question: 'What can a map tell us about a wait, a disagreement and an unfinished journey?',
     note: 'These are selected scenes in reading order. The scouts travel ahead of the camp. Several sites are uncertain, and the wilderness itinerary cannot be traced on the ground with confidence.',

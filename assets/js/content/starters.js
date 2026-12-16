@@ -10,7 +10,12 @@ export const startingPoints=[
     ['sermon','a-seat','Find a seat on the hillside. Who hears good news in the opening words of Jesus’ sermon?'],
     ['tables','host','Join a party where the guest list becomes a scandal.'],
     ['parables','two-sons','Follow a father outside to meet his other son.']
-  ],'mat luk jhn'],
+  ],'mat jhn'],
+  ['hospitality','Who gets a welcome?','How much can change at a doorway?','house','luke',[
+    ['luke','village','Walk into the first village on the road to Jerusalem. Who needs a lesson in hospitality?'],
+    ['luke','sisters','Find Mary a seat in a very busy household. Listen to the question her sister asks.'],
+    ['luke','gate','Stand at the gate with Lazarus. What can you hear happening on the other side?']
+  ],'luk'],
   ['stories','Stories & people','Why do these people stay with us?','harvest','ruth',[
     ['ruth','two-directions','Two women stand at a fork in the road. Listen for the moment one of them decides what home means.'],
     ['joseph','field','Hear a boy describe his dreams to a roomful of brothers.'],

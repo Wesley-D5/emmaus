@@ -328,3 +328,31 @@
 @media (pointer:coarse) {
   .act-stops button,.act-legend button {min-height:44px;touch-action:manipulation}
 }
+
+/* Luke 16. Both contracts start at a hundred, each in its own units. */
+.account-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.account-bill { padding:clamp(14px,3cqw,26px); border-radius:18px; color:#fff7d6;
+  background:linear-gradient(155deg,#31534e,#0b2632); }
+.account-bill+.account-bill {background:linear-gradient(155deg,#744524,#301f2d);}
+.account-top,.account-end,.account-actions {display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+.account-top b { color:#fff7dd; font:620 max(16px,.94rem)/1.2 var(--font-ui); }
+.account-top output {margin-left:12px; font:560 max(29px,1.6rem)/1.1 var(--font-display); font-variant-numeric: tabular-nums;}
+.account-top s,.account-end {color:#fff5dccf;font:530 max(13px,.74rem)/1.38 var(--font-ui);}
+.account-tiles {display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); margin:1.2em 0 0; gap:2px;}
+.account-tiles svg { width:100%;height:auto; transform-origin:50% 100%;}
+.account-tiles .removed {opacity:.2;transform:scale(.76);}
+.account-track {display:grid;align-items:center;}
+.account-track input {margin:0;cursor:pointer;min-width:0;width:100%;height:46px;accent-color:#ffdf92;touch-action:pan-y;}
+.account-track input:focus-visible {outline:2px solid #ffebc4;outline-offset:1px;}
+.account-actions { justify-content:flex-start; margin:14px 0 7px; gap:10px;}
+.account-actions button { min-height:44px; }
+.account-actions button:first-child {background:var(--accent); color:var(--bg);}
+.account-verdict {font:500 max(15px,.88rem)/1.6 var(--font-ui);}
+.account-verdict b { display:block; color:var(--accent); margin-top:12px; }
+@container (max-width:575px) {
+  .account-grid {grid-template-columns:1fr; gap:10px;}
+  .account-tiles {margin-top:.65em; max-width:310px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .account-tiles svg { transition:opacity .24s ease,transform .4s cubic-bezier(.2,.72,.25,1.35); }
+}

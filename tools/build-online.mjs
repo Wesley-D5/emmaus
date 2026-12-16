@@ -90,7 +90,10 @@ for(const p of files('assets/art').filter(s=>/^assets\/art\/[a-z0-9-]+\.webp$/.t
   const bytes=await sharp(join(root,p)).resize({width:520,withoutEnlargement:true}).webp({quality:64,effort:4}).toBuffer();
   previews[p]=bytes.toString('base64');
 }
-const pack=hashed('assets/js/content/offline','json',JSON.stringify({booklets,previews})+'\n');
+// Keep the offline copy of lesson scripts small. The list of paths also
+// supports installed browsers that cannot decode a gzip stream.
+const transcripts=gzipSync(JSON.stringify(booklets),{level:9}).toString('base64');
+const pack=hashed('assets/js/content/offline','json',JSON.stringify({scripts,transcripts,previews})+'\n');
 const staticFiles=['manifest.webmanifest',...files('assets/icons'),...files('assets/fonts'),...files('assets/art'),...contents];
 for(const p of staticFiles){
   if(!/\.(json|webmanifest|webp|png|svg|woff2|txt)$/.test(p))throw Error('Check asset '+p);
