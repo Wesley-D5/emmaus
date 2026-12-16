@@ -46,6 +46,7 @@ export const COURSE_IDS = [
   'james',
   'corinth',
   'peter',
+  'women-acts',
   'acts',
   'daniel',
   'esther',

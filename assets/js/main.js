@@ -28,6 +28,7 @@ const ROUTES = [
   { re: /^\/library(?:\/([a-z0-9]+))?\/?$/, nav: 'library', load: () => import('./views/library.js') },
   { re: /^\/learn\/?$/, nav: 'learn', load: () => import('./views/learn.js') },
   { re: /^\/learn\/([a-z0-9-]+)\/?$/, nav: 'learn', load: () => import('./views/course.js') },
+  { re: /^\/learn\/([a-z0-9-]+)\/journal\/?$/, nav: 'learn', load: () => import('./views/journal.js') },
   { re: /^\/learn\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/, nav: 'learn', load: () => import('./views/lesson.js') },
   { re: /^\/atlas(?:\/([a-z0-9-]+))?\/?$/, nav: 'atlas', load: () => import('./views/atlas.js') },
   { re: /^\/explore(?:\/([a-z0-9]+))?(?:\/(\d+))?\/?$/, nav: 'atlas', load: () => import('./views/explore.js') },

@@ -25,7 +25,7 @@ export default async function view({params}){
   const gallery=c.lessons.flatMap(l=>l.blocks).find(b=>b.type==='gallery'&&b.art===artOf(c));
   hero.append(expandArt(artOf(c),{...gallery,title:c.title}));
   const head=h('nav.school-return',{'aria-label':'Course'},h('a',{href:'#/learn'},ic('chev-l'),'Classroom'),
-    h('span.spacer'),h('a',{href:'#/learn?tab=mine'},ic('bookmark'),'My learning'));
+    h('span.spacer'),h('a.school-journal',{href:'#/learn/'+c.id+'/journal'},ic('pen'),'Course journal'),h('a',{href:'#/learn?tab=mine'},ic('bookmark'),'My learning'));
   const durations=[];
   const list=h('ol.school-units',c.lessons.map((l,i)=>{
     const done=lessonDone(c.id,l.id),current=!done&&l.id===next.id;

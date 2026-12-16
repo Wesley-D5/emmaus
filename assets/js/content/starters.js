@@ -66,11 +66,16 @@ export const startingPoints=[
     ['peter','breakfast','Follow Peter into the water on the way to breakfast. Where have you smelled a fire like this one?'],
     ['peter','love','Hear three questions on a beach. Test a popular explanation of two Greek words for love.']
   ],'1pe 2pe'],
+  ['women','Women in Acts','Whose words make a difference?','gate','women-acts',[
+    ['women-acts','gate','Step inside a house full of people praying. Decide whose voice to trust when there is a knock at the gate.'],
+    ['women-acts','clothes','Pick up a piece of clothing and ask what it can tell you about a disciple in Joppa.'],
+    ['women-acts','seams','Visit a busy workshop and follow two teachers from Corinth to Ephesus.']
+  ],'act'],
   ['places','History & maps','Where did these stories happen?','harbor','acts',[
     ['acts','a-map','Start in Jerusalem. Put four marks on a map and see how a question about time becomes a journey.'],
     ['acts','the-river','Meet the people beside a river and behind a prison door.'],
     ['philippians','partners','Open a letter addressed to a community you just met.']
-  ],'act php'],
+  ],'php'],
   ['words','Greek & Hebrew','What changes in the original?','logos','words',[
     ['read-greek','word','Spot the Greek word for “Word” three times in one sentence. No alphabet lesson required.'],
     ['read-hebrew','light','Read your first line of Hebrew, starting on the right.'],

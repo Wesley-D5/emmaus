@@ -421,16 +421,17 @@ B.quiz = (b, env) => {
 
 B.reflect = (b, env) => {
   const key = `${env.courseId}/${env.lessonId}/${env.index}`;
-  const saved = h('small.rf-saved', state.reflections[key] ? 'Saved on this device' : 'Only you can see this. It stays on this device.');
-  let t = 0;
-  const ta = h('textarea.area', { rows: 4, placeholder: 'Write as much or as little as you like…', 'aria-label': 'Your reflection' });
+  const saved = h('small.rf-saved', state.reflections[key] ? 'Saved in Reflections' : 'Saved with your notes');
+  const ta = h('textarea.area', { rows: 4, dir:'auto', placeholder: 'Write as much or as little as you like…', 'aria-label': 'Your reflection' });
   ta.value = state.reflections[key] || '';
+  // The store debounces writes and flushes on pagehide, including when a
+  // phone closes the tab mid-sentence. Update memory without a second delay.
   ta.addEventListener('input', () => {
-    saved.textContent = 'Saving…'; clearTimeout(t);
-    t = setTimeout(() => { setReflection(key, ta.value); saved.textContent = ta.value.trim() ? 'Saved on this device' : 'Only you can see this. It stays on this device.'; }, 500);
+    setReflection(key, ta.value);
+    saved.textContent = ta.value.trim() ? 'Saved in Reflections' : 'Saved with your notes';
   });
-  env.cleanup(() => { if (t) { clearTimeout(t); setReflection(key, ta.value); } });
-  return h('section.b-reflect.card', h('div.blk-kicker', { html: `${icon('pen')}<span>Reflect</span>` }), h('p.rf-prompt', { html: T(b.prompt) }), ta, saved);
+  const journal=h('a.rf-journal',{href:'#/learn/'+env.courseId+'/journal?lesson='+env.lessonId},'Open course journal',h('i',{html:icon('arrow-r')}));
+  return h('section.b-reflect.card', h('div.blk-kicker', { html: `${icon('pen')}<span>Reflect</span>` }), h('p.rf-prompt', { html: T(b.prompt) }), ta, h('div.rf-footer',saved,journal));
 };
 
 B.practice = (b) => {

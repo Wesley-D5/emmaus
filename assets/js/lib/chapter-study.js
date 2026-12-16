@@ -81,10 +81,11 @@ function geoStudy(b,c,verse,register){
 
 // The two parts share one recording. Stop at the exact answer cue even when
 // there is an existing chapter bookmark. Resume the Bible only on request.
-import {recordingAddress, staticHost, setRecording, clearRecording} from './distribution.js';
+import {recordingAddress,staticHost} from './distribution.js';
+import {playExcerpt} from './excerpt.js';
 function questionReader(d,before) {
   const btn=h('button.field-say');
-  let audio=null,sequence=0,timer=0,playing=false,revealed=false;
+  let end=null,sequence=0,playing=false,revealed=false;
   function paint(){
     const title=(playing?'Stop':'Listen to')+(revealed?' explanation':' question');
     btn.setAttribute('aria-label',title);btn.setAttribute('aria-pressed',String(playing));
@@ -92,12 +93,10 @@ function questionReader(d,before) {
     btn.replaceChildren(glyph(playing?'stop':'headphones'));
   }
   function stop(){
-    sequence++;clearTimeout(timer);
-    if(audio){
-      audio.pause();
-      audio.onerror=null;audio.onended=null;audio.onplaying=null;audio.onpause=null;audio.ontimeupdate=null;
-      clearRecording(audio);audio=null;
-    }
+    sequence++;
+    const cancel=end;
+    end=null;
+    cancel?.();
     playing=false;paint();
   }
   function unavailable(){
@@ -114,31 +113,13 @@ function questionReader(d,before) {
       const info=await recordingInfo(track);
       if(stamp!==sequence)return;
       if(!validTiming(info,2,d.key,voice))return unavailable();
-      audio=new Audio();
-      audio.setAttribute('playsinline','');
       const first=info.start||0,point=first+info.m[1];
-      const src=track.release?recordingAddress(info):track.src;
-      if(!src)return unavailable();
-      const rate=clamp(+settings.lessonSpeed||1,.7,2);
-      // An end-time fragment also protects the answer when background tabs
-      // throttle JavaScript timers. The timer covers players without fragments.
-      const from=revealed?point:first;
-      const until=revealed?first+info.d:point;
-      setRecording(audio,src+'#t='+from.toFixed(3)+','+Math.max(0,until-.055).toFixed(3),track.release);
-      if(from)audio.currentTime=from;
-      audio.defaultPlaybackRate=rate;audio.playbackRate=rate;
-      audio.onended=stop;audio.onerror=unavailable;
-      {
-        const watch=()=>{
-          if(stamp!==sequence)return;
-          if(audio.currentTime>=until-.055)return stop();
-          timer=setTimeout(watch,clamp((until-audio.currentTime-.04)*920/rate,18,260));
-        };
-        audio.onplaying=()=>{clearTimeout(timer);watch()};
-        const boundary=()=>{if(stamp===sequence&&audio.currentTime>=until-.095)stop()};
-        audio.onpause=boundary;audio.ontimeupdate=boundary;
-      }
-      await audio.play();
+      end=playExcerpt({
+        src:track.release?recordingAddress(info):track.src,release:track.release,
+        rate:clamp(+settings.lessonSpeed||1,.7,2),
+        from:revealed?point:first,until:revealed?first+info.d:point,
+        onStop(){if(stamp===sequence)stop()},onError:unavailable
+      });
     }catch(e){if(stamp===sequence)unavailable()}
   });
   paint();
