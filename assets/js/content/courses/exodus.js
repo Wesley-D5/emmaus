@@ -330,9 +330,9 @@ export default {
         ['Someone calls a halt','Exodus 36:5–7','There is more than enough. The people are asked to stop bringing materials.']
       ],'At the start of the book nobody could bring enough bricks. Near the end, the workers themselves say that they have enough for the work.'),
       gallery('tabernacle','One last evening in camp','Small tents surround a linen enclosure in a valley. A bright cloud rises above the central tent.','Use the painting to find three questions the ending answers.',[
-        [73,53,'Who can go in?','Exodus 40:34–35','Even Moses cannot enter when the cloud settles and the glory fills the tent. Read the first words of Leviticus to find out where the next voice comes from.'],
-        [77,18,'Who sets the pace?','Exodus 40:36–37','The movement of the cloud determines whether the people leave or stay.'],
-        [48,62,'Who can see?','Exodus 40:38','The final sentence gives the whole house of Israel a view. Daylight and darkness both have a sign.']
+        [73,47,'Who can go in?','Exodus 40:34–35','Even Moses cannot enter when the cloud settles and the glory fills the tent. Read the first words of Leviticus to find out where the next voice comes from.'],
+        [76,18,'Who sets the pace?','Exodus 40:36–37','The movement of the cloud determines whether the people leave or stay.'],
+        [46,62,'Who can see?','Exodus 40:38','The final sentence gives the whole house of Israel a view. Daylight and darkness both have a sign.']
       ],'The painting imagines a layout. The final verses give us a rhythm for the journeys that remain.'),
       callout('The last word goes on the road','Read [[Exodus 40:38]] and then [[Leviticus 1:1]]. A book about departure ends with a dwelling. A book about approaching God begins with a voice from inside it.','key'),
       quiz(

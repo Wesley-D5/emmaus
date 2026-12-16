@@ -18,9 +18,9 @@ export default {
       text('Imagine sitting on a rock with a cup in your hand. You have come here often enough to know the exact place to hold it under the water. This morning the ledge is still wet, but the stream is gone. Down in the valley there are people who would give a good deal to know where you are.',
         'That is quite a place to leave a man after just seven verses. How did he get here? For the next few minutes, give your attention to the difference between the things Elijah can say with great assurance and the things he will have to receive.'),
       gallery('ravens','Breakfast in a ravine','A raven with a piece of bread lands near a man seated beside a narrow stream between sunlit cliffs.','Find a messenger high above the water, a guest waiting for his meal and the one thing in the picture that is about to disappear.',[
-        [62,16,'A strange delivery','1 Kings 17:4','The birds have received a command. Listen for the one who tells Elijah this. The narrator will shortly describe what happens on an ordinary morning.'],
-        [67,56,'A man at rest','1 Kings 17:5','Elijah has been told to hide. The king he has just addressed has no speaking part in this scene. We enter the hiding place with the prophet.'],
-        [58,85,'Where the water comes from','1 Kings 17:6–7','Bread and meat come by air. Water comes from the brook. That difference matters when the lack of rain reaches this particular patch of earth.']
+        [83,45,'A strange delivery','1 Kings 17:4','The birds have received a command. Listen for the one who tells Elijah this. The narrator will shortly describe what happens on an ordinary morning.'],
+        [67,54,'A man at rest','1 Kings 17:5','Elijah has been told to hide. The king he has just addressed has no speaking part in this scene. We enter the hiding place with the prophet.'],
+        [64,89,'Where the water comes from','1 Kings 17:6–7','Bread and meat come by air. Water comes from the brook. That difference matters when the lack of rain reaches this particular patch of earth.']
       ],'An artist can give the raven a particular piece of bread. The storyteller gives us the contents of the meal and its frequency. Keep those two kinds of detail separate.'),
       heading('Back up one page','The king'),
       scripture('1 Kings 16:29–33',['Ahab','Sidon','Baal']),

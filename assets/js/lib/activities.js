@@ -6,6 +6,7 @@ import {getPassage} from './bible.js';
 import {formatRef,refHref} from './ref.js';
 import {rich} from './ui.js';
 import {burstFrom,reduced} from './motion.js';
+import {castArt} from '../content/scene-paintings.js';
 import {painting,artThumb} from './painting.js';
 import {ensemble} from '../content/ensemble.js';
 import {state} from './store.js';
@@ -281,7 +282,7 @@ function voices(b,env){
   const s=ensemble.find(e=>e.id===b.scene);
   const where=part=>'#/together/'+s.id+'?lesson='+[env.courseId,env.lessonId,env.index+1].join('/')+'&part='+part;
   const finished=state.performances[s.id]?.done;
-  const intro=h('div.act-cast-title',artThumb(s.art),
+  const intro=h('div.act-cast-title',artThumb(castArt(s)),
     h('div',h('b',s.title),h('small',s.ref+' · BSB · AI cast')));
   const choices=h('nav.act-roles',{'aria-label':'Choose a part'},
     s.cast.map(({name,count},i)=>h('a',{href:where(i),class:name===b.role?'suggested':'','aria-label':'Read as '+name},

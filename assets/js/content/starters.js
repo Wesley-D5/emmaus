@@ -15,7 +15,12 @@ export const startingPoints=[
     ['ruth','two-directions','Two women stand at a fork in the road. Listen for the moment one of them decides what home means.'],
     ['joseph','field','Hear a boy describe his dreams to a roomful of brothers.'],
     ['esther','display','Watch for the empty place at a royal feast.']
-  ],'rut est 1sa 2sa'],
+  ],'rut est 2sa'],
+  ['listen-well','Learning to listen','How do we know who to trust?','lamps','samuel',[
+    ['samuel','lips','Sit with Eli beside the door. What could he know about the person in front of him?'],
+    ['samuel','invoice','Take a seat at a public meeting. Add up the cost of giving one person power.'],
+    ['samuel','honey','Enter the forest with Jonathan. When should someone in the crowd speak up?']
+  ],'1sa'],
   ['lead','Unlikely leaders','Who answers a call for help?','orchard','judges',[
     ['judges','palm','Pull up a seat under Deborah’s tree. See who comes here for a decision and who goes away with a task.'],
     ['judges','trees','Listen to an orchard elect a king. Which candidate would you trust to give you shade?'],

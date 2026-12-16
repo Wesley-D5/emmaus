@@ -244,9 +244,9 @@ export default {
         ['a single day','one day','The time it takes for the reversal makes the earlier confidence look especially fragile.']
       ],'Names and phrases can carry the memory of a much older city into a new account of wealth and power.'),
       gallery('merchant','Look around the quay','Two merchants examine a pair of scales beside a harbor filled with boats and bales of cloth.','Start with three things visible in the scene. Who would make a living from each?',[
-        [42,37,'A ship at anchor','Revelation 18:17–19','Think about the people whose working life follows the goods from one port to another. Their perspective gets a place in the chapter.'],
-        [75,48,'The price of a cargo','Revelation 18:11','The merchants offer a remarkably precise reason for their grief. Their most important customer has vanished.'],
-        [84,77,'The bolt of purple','Revelation 18:12','The list lets you imagine color, weight and texture. Who produced this fabric, carried it and paid for it?']
+        [37,33,'A ship at anchor','Revelation 18:17–19','Think about the people whose working life follows the goods from one port to another. Their perspective gets a place in the chapter.'],
+        [76,45,'The price of a cargo','Revelation 18:11','The merchants offer a remarkably precise reason for their grief. Their most important customer has vanished.'],
+        [69,72,'The bolt of purple','Revelation 18:12','The list lets you imagine color, weight and texture. Who produced this fabric, carried it and paid for it?']
       ],'The people enjoying the goods and the people whose work made them possible do not all appear in the illustration. Look for them in the next reading.'),
       scripture('Revelation 18:11–14',['no one left','gold','cinnamon','wheat','slaves'],'Slow down as the list moves from things you wear to things you can smell, eat and use to travel.'),
       practice('Stop the auction','Revelation 18:13','Choose the moment you would interrupt the reader. Give a reason for stopping there. Then read the entire list backward in broad groups.',

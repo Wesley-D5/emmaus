@@ -18,7 +18,7 @@ export default {
       text('A hungry man stands at your door. He can see the food you have just cooked. Both of you know there is a word for it, but in his hurry all he can get out is the color. He wants some of that red stuff.',
         'Pause with the spoon halfway to the bowl. You know your visitor well. For as long as you can remember he has had something you would love to have. Is this the time to ask?'),
       gallery('stew','Before we know the price','Flatbread, a steaming bowl of red lentils and a tired traveler approaching an open tent.','Visit the three parts of the painting. Which details did the storyteller save until after the sale?',[
-        [87,27,'The man coming in','Genesis 25:27–29','Esau is at home in the open country. Today he comes back exhausted. We get no account of the hunt.'],
+        [86,27,'The man coming in','Genesis 25:27–29','Esau is at home in the open country. Today he comes back exhausted. We get no account of the hunt.'],
         [66,64,'The red stew','Genesis 25:30','The explanation of Esau’s other name, Edom, interrupts his request. Color has followed him since the moment of his birth.'],
         [29,64,'Bread as well','Genesis 25:34','Only at the end do we hear about the bread and find out what was in the pot. The painter lets you see both from the start.']
       ],'Try telling the opening without naming either brother. How much did you know about them just from their places in the picture?'),
@@ -102,9 +102,9 @@ export default {
       scripture('Genesis 28:10–12',['a certain place','the sun had set','under his head','up and down'],'Which parts of this view would have been visible to a companion who was still awake?'),
       gallery('stairway','Paint the dream','A man sleeps beside a pale rock on a dark hillside. Figures on bright steps recede toward a break in the night sky.','Start on the ground. Follow the light upward. Visit the stone again after you have heard the promise.',[
         [85,74,'One stone among many','Genesis 28:11','The first time we see this stone, there is no suggestion that it differs from any other stone in the place.'],
-        [56,49,'Movement in two directions','Genesis 28:12','Read the verbs in their order. The angels are going up and coming down. Jacob remains on the ground.'],
-        [82,18,'A choice for the painter','Genesis 28:13','Our artist has left the speaker outside the frame. Open two translations to see why the location might be a difficult choice.'],
-        [36,61,'The ground itself','Genesis 28:13–15','What is Jacob lying on? Now find the very first thing the speaker promises to give him.']
+        [62,41,'Movement in two directions','Genesis 28:12','Read the verbs in their order. The angels are going up and coming down. Jacob remains on the ground.'],
+        [80,18,'A choice for the painter','Genesis 28:13','Our artist has left the speaker outside the frame. Open two translations to see why the location might be a difficult choice.'],
+        [33,70,'The ground itself','Genesis 28:13–15','What is Jacob lying on? Now find the very first thing the speaker promises to give him.']
       ],'Which part of the image would you keep if the only color you could use were the gray of the ground?'),
       trace('A word with one address','Genesis 28:12','H5551','Find the object that connects earth and heaven. Open its word study. How many times can you check this Hebrew noun in the rest of this Bible?','This is the only occurrence. Other words in the sentence do important work. The object is set on earth, reaches heaven and allows movement in both directions. The text gives its endpoints more clearly than its construction.'),
       decision('Where would you put the speaker?','Open these verses in the passage tool. Compare the Berean Standard Bible with the New Revised Standard Version and the New International Version.',[
@@ -325,10 +325,10 @@ export default {
       journey('jacob',4,'A crossing in the dark','Find the riverside stop and the next place Jacob will settle. Keep two separate questions in mind. Which side of the water holds his family? Who remains with him?','The account follows Jacob as he sends people and possessions across. It leaves him by himself for just a moment before the encounter begins. The map gives an approximate setting.'),
       scripture('Genesis 32:22–25',['all his possessions','all alone','a man','until daybreak'],'Take the name away from every figure in the illustration except the one whom the text names.'),
       gallery('jabbok','A scene with no introduction','Two travelers lean into a struggle in the shallow water of a river beneath dark hills. The first rim of the sun appears behind them.','Compare the painter’s decisions with the few details Genesis gives you. Which parts could a second painter change?',[
-        [37,66,'The water','Genesis 32:22–24','A ford is a place where people can cross. The painter sets the two men in the water. Genesis gives us the crossing and the struggle without specifying the ground under their feet.'],
-        [61,39,'The grip','Genesis 32:25–26','Imagine trying to hold on after damage to a hip. What began as a contest of strength now includes an urgent request.'],
-        [78,34,'The other face','Genesis 32:27–29','The stranger asks for Jacob’s name. When the question comes back to him, his response is another question.'],
-        [90,83,'The next step','Genesis 32:30–32','Follow the movement out of the picture. What detail about the way Jacob walks would have to be visible in the next scene?']
+        [37,68,'The water','Genesis 32:22–24','A ford is a place where people can cross. The painter sets the two men in the water. Genesis gives us the crossing and the struggle without specifying the ground under their feet.'],
+        [60,39,'The grip','Genesis 32:25–26','Imagine trying to hold on after damage to a hip. What began as a contest of strength now includes an urgent request.'],
+        [75,28,'The other face','Genesis 32:27–29','The stranger asks for Jacob’s name. When the question comes back to him, his response is another question.'],
+        [96,85,'The next step','Genesis 32:30–32','Follow the movement out of the picture. What detail about the way Jacob walks would have to be visible in the next scene?']
       ],'The sun marks time on both journeys. It had set when Jacob stopped at a place without a name. It rises as he passes a place he has just named.'),
       voices('Answer him','wrestle','Genesis 32:22–32','Jacob','Take the part of Jacob. Ask for what you want. Give the shortest answer you can when you are asked for your name. Listen closely to the answer you receive when you ask the same question.','Which was more difficult to say aloud, the old name or the explanation of what you have just survived?'),
       compare('Two candidates for a blessing',['Before his father','Genesis 27:18–19'],['Before the stranger','Genesis 32:26–28'],[

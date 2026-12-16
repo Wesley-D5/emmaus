@@ -321,10 +321,10 @@ export default {
         ['the morning stars sang together','Imagine hearing music under the sounds of measuring and laying a foundation. What did the stars witness that Job missed?']
       ],'Think of the morning stars Job once wished would grow dark in [[Job 3:9]]. Listen to what they were doing long before the day he wanted erased.'),
       gallery('whirlwind','A sky too large for one question','A small seated figure faces a twisting gold sky as sheets of rain move across remote blue mountains','Begin beside the seated figure. Follow the curve of the clouds across the ridge to the rain in the distance.',[
-        [82,66,'Waiting for an answer','Job 38:1–3','The painter places us behind the listener. What might we miss if we could see only his face?'],
-        [67,37,'At the edge of the light','Job 38:19–21','Imagine having to walk the light home. What would you need to know about its address?'],
-        [29,16,'Points of light','Job 38:31–33','The painting gives us a few stars. The speech asks about whole arrangements of them. What would it take to manage a season?'],
-        [22,70,'Beyond the last house','Job 38:25–27','Imagine no one on that ridge to watch a storm pass. Read down to the last thing that grows. Who benefits?']
+        [82,61,'Waiting for an answer','Job 38:1–3','The painter places us behind the listener. What might we miss if we could see only his face?'],
+        [68,36,'At the edge of the light','Job 38:19–21','Imagine having to walk the light home. What would you need to know about its address?'],
+        [26,12,'Points of light','Job 38:31–33','The painting gives us a few stars. The speech asks about whole arrangements of them. What would it take to manage a season?'],
+        [22,71,'Beyond the last house','Job 38:25–27','Imagine no one on that ridge to watch a storm pass. Read down to the last thing that grows. Who benefits?']
       ],'There is no portrait of the speaker here. The sweep across the sky is an artist’s way of inviting our attention to the range of the questions.'),
       scripture('Job 38:8–11',['womb','garment','blanket','bars and doors'],'Notice the scale of the water and the tenderness of the objects used to describe caring for it. Which details would belong in a nursery? Which might belong at a city gate?'),
       practice('Stay until the grass comes up','Job 38:25–30','Make a drawing or a list of everything it takes to satisfy the land in this scene. Where is the farmer? Try describing the value of the rain without mentioning a human harvest.',

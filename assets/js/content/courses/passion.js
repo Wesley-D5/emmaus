@@ -203,10 +203,10 @@ export default {
         'Mark tells a story about perfume. He gives us a striking instruction about what the world is to remember, then leaves out the one detail most of us would put on a memorial.'),
       scripture('Mark 14:1–2',['two days away','a covert way','a riot'],'Who wants to do something out of public view? Keep their problem in mind as we change locations.'),
       gallery('nard','Before the oil dries','A pale jar lies open on a wooden table. Amber liquid pools near the broken neck. A woman stands in a doorway with a meal in progress beyond.','The painter has imagined the moments after an act of generosity. Find the woman, the jar, the pool of oil and the guests in the distance.',[
-        [70,18,'The woman','Mark 14:3','We get a more detailed description of what she brings than of the person who brings it. Which things about her has the artist had to supply?'],
-        [67,56,'The material','Mark 14:3','Mark mentions the alabaster before he tells us what the jar holds. How many words communicate the value of what arrives in the room?'],
-        [51,78,'The perfume','Mark 14:3','We have imagined what some of the oil might look like in the lamplight. In Mark the place where it lands is the head of Jesus.'],
-        [54,25,'The table','Mark 14:3–5','Mark locates a meal in the home of Simon the Leper. The account supplies more than one possible voice for the objection.']
+        [70,22,'The woman','Mark 14:3','We get a more detailed description of what she brings than of the person who brings it. Which things about her has the artist had to supply?'],
+        [63,56,'The material','Mark 14:3','Mark mentions the alabaster before he tells us what the jar holds. How many words communicate the value of what arrives in the room?'],
+        [45,81,'The perfume','Mark 14:3','We have imagined what some of the oil might look like in the lamplight. In Mark the place where it lands is the head of Jesus.'],
+        [54,27,'The table','Mark 14:3–5','Mark locates a meal in the home of Simon the Leper. The account supplies more than one possible voice for the objection.']
       ],'For a moment turn the sound off. Which parts of this act could you understand just from watching a woman with a jar?'),
       voices('Make the case for selling it','perfume','Mark 14:3–9','At the table','Take the part of the people who object. See if you can make their argument sound persuasive. Leave a moment after they finish to hear whom Jesus addresses first.','Keep an ear out for the contrast between how long people in need will be with them and how long Jesus will be with them.'),
       observe('An estimate and a judgment','Mark 14:4–6','Mark a verdict from some of the guests, the estimated sale price and the description Jesus offers in reply.',[
@@ -298,10 +298,10 @@ export default {
         'Distance matters in Gethsemane. Follow the change from a room where a single dish was within reach of many hands to a place where three people are asked to keep watch and one person prays a little way off.'),
       journey('passion',3,'A short walk into the night','Move from the city to Gethsemane. Return to the earlier stop on the Mount of Olives and recall the four names from the question about time. Which three will you meet in the next scene?', 'Peter, James and John accompany Jesus a little farther. The question about the hour is about to become a question about the length of time a friend can stay awake.'),
       gallery('night-watch','Distances in a grove','Beneath a twisting olive tree a man has fallen forward in prayer. Three figures rest against a low terrace. City lights shine across a valley under a bright moon.','Start with the sleeping friends and move toward the one praying. The light and the trees are imagined. The distances are a way to follow the movements Mark describes.',[
-        [45,63,'Three friends','Mark 14:33–34','These are people Jesus has allowed to see Him profoundly distressed. Think about the difference between being asked for advice and being asked to stay.'],
-        [63,17,'A sky above them','Mark 14:35','Mark describes an hour that someone would like to pass. The moon is the painter’s clock for that difficult request.'],
-        [80,35,'Back toward the lights','Mark 14:43','Soon another group will arrive. Who sends these people? Mark gives us their connection to the authorities we met in the city.'],
-        [76,72,'A little farther','Mark 14:36','Distance leaves space for words addressed to the Father. What position does Mark describe before we hear the prayer?']
+        [34,60,'Three friends','Mark 14:33–34','These are people Jesus has allowed to see Him profoundly distressed. Think about the difference between being asked for advice and being asked to stay.'],
+        [63,16,'A sky above them','Mark 14:35','Mark describes an hour that someone would like to pass. The moon is the painter’s clock for that difficult request.'],
+        [76,34,'Back toward the lights','Mark 14:43','Soon another group will arrive. Who sends these people? Mark gives us their connection to the authorities we met in the city.'],
+        [77,74,'A little farther','Mark 14:36','Distance leaves space for words addressed to the Father. What position does Mark describe before we hear the prayer?']
       ],'The words of the prayer are available to the reader. A picture can only suggest what a watcher might have seen.'),
       compare('The same three names',['Up the mountain','Mark 9:2–4'],['Away from the others','Mark 14:32–34'],[
         ['Peter, James, and John','Peter, James, and John','Once again the same three go with Him. Try to recall what He looked like the last time these names appeared together on a mountain.'],

@@ -21,9 +21,9 @@ export default {
       scripture('Mark 4:1–4',['beside the sea','along the shore','Listen','a farmer'],'The moment the teacher begins to speak, the view changes. How quickly can you move from a boat to a field?'),
       word('G3850','Mark uses this word for the story we are about to hear. A parable can be as brief as a comparison you could repeat in one breath. Some take long enough for several characters to come and go.'),
       gallery('sower','Follow a handful of seed','A farmer flings grain across sunlit furrows beside a path where birds are feeding.','Cover the explanation for a moment. Describe the difficulties a seed might face in each part of this picture.',[
-        [46,84,'The footpath','Mark 4:4','Birds take the seed before we see any green growth. Tell this part in a single action word.'],
-        [93,58,'The stones','Mark 4:5–6','Here we get a quick start. Imagine visiting at just the moment the shoots appear. What wrong conclusion could you draw about the harvest?'],
-        [34,58,'The thorns','Mark 4:7','This time two things grow. The seed has company and the company turns out to matter.'],
+        [51,85,'The footpath','Mark 4:4','Birds take the seed before we see any green growth. Tell this part in a single action word.'],
+        [94,61,'The stones','Mark 4:5–6','Here we get a quick start. Imagine visiting at just the moment the shoots appear. What wrong conclusion could you draw about the harvest?'],
+        [31,61,'The thorns','Mark 4:7','This time two things grow. The seed has company and the company turns out to matter.'],
         [58,59,'The furrow','Mark 4:8','The last part takes us all the way to harvest. There are several possible amounts of grain even on good soil.']
       ],'The painting lets us see all four places at once. A storyteller can control how long we wait before we hear about each one.'),
       arrange('Retell the season','Put the outcomes in the order the crowd hears them. Give each outcome a different amount of time.',[
@@ -118,9 +118,9 @@ export default {
       journey('neighbor',0,'Look down the road','Find Jerusalem and Jericho. Follow the line from the first city toward the second. Which stop on the actual journey of the injured man can you place with confidence?','We have a point of departure and an intended destination. We would have to guess the location of the attack and the inn. The later steps in the atlas leave the parable and trace a trip in the opposite direction.'),
       gallery('neighbor','At the bend','A man crouches beside another traveler to wrap his arm while an animal waits under the trees.','Touch the details of the illustration. Make two lists as you go, one for what Luke tells us and one for what the painter decided.',[
         [34,44,'A small figure','Luke 10:31–32','We hear that two people pass by. The artist has given a distant figure a particular pace and direction. Could you tell which person this is?'],
-        [68,47,'The bandage','Luke 10:33–34','The care of wounds is part of the story. The choice of an injured arm is a way to picture it.'],
-        [81,30,'An animal','Luke 10:34','Many of us remember a donkey. This translation simply describes the traveler putting the injured man on his own animal.'],
-        [60,78,'The flask','Luke 10:34','We hear about oil and wine. We could supply several different containers for them.']
+        [69,50,'The bandage','Luke 10:33–34','The care of wounds is part of the story. The choice of an injured arm is a way to picture it.'],
+        [82,28,'An animal','Luke 10:34','Many of us remember a donkey. This translation simply describes the traveler putting the injured man on his own animal.'],
+        [62,75,'The flask','Luke 10:34','We hear about oil and wine. We could supply several different containers for them.']
       ],'Try telling the whole scene once without adding anything about the thoughts of the people who pass by.'),
       decision('Why did they keep walking?','You are casting the parts of the priest and the Levite. An actor asks what motivation the text gives for crossing to the other side.',[
         ['They are afraid the robbers might return','Luke 10:30–31','The road has just been the scene of violence. Fear would be understandable. We have no direct report about what the priest fears.'],
@@ -169,11 +169,11 @@ export default {
         ['I have sinned','I have sinned','The son voices what he rehearsed about the wrong he has done.'],
         ['no longer worthy','no longer worthy','Read one sentence beyond these words on each side. Which request in the rehearsal do we never hear him make when he gets home?']
       ],'The story moves directly to the father’s instructions. An actor might have the father interrupt. A reader can say with confidence that the account leaves the last request unspoken.'),
-      gallery('homecoming','Two moments in one frame','An older man embraces a returning son near a glowing doorway. A second son stands apart.','This painting brings two times together. Tap the figures to reconstruct the order Luke gives them.',[
+      gallery('homecoming','Two moments in one frame','An older man reaches out to a returning son beside a glowing doorway. Another son stands apart.','This painting brings two times together. Tap the figures to reconstruct the order Luke gives them.',[
         [29,66,'A long way off','Luke 15:20','The father first spots his son in the distance. Which person covers the last stretch of ground at a run?'],
-        [65,40,'An embrace','Luke 15:20–21','The father embraces and kisses his son before we hear the rehearsed words. Try reversing those actions and listen for the difference.'],
-        [79,54,'The house','Luke 15:22–24','The father gives several orders. List the things someone has to fetch before the household can celebrate.'],
-        [92,29,'A figure apart','Luke 15:25–28','When the older son approaches, the celebration is already underway. The picture lets us see him watching an earlier moment that Luke never says he witnessed.']
+        [64,45,'An embrace','Luke 15:20–21','The father embraces and kisses his son before we hear the rehearsed words. Try reversing those actions and listen for the difference.'],
+        [79,53,'The house','Luke 15:22–24','The father gives several orders. List the things someone has to fetch before the household can celebrate.'],
+        [92,45,'A figure apart','Luke 15:25–28','When the older son approaches, the celebration is already underway. The picture lets us see him watching an earlier moment that Luke never says he witnessed.']
       ],'Imagine a second picture in which the father is outside with the other son. What would you keep the same?'),
       heading('What the older son calls him','Outside again'),
       arrange('Listen to the family words','The relationship between the two sons is described three times. Put the speakers in order.',[

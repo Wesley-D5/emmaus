@@ -1,7 +1,14 @@
 // A lesson can revisit the painting for one of its central passages.
 // Key by lesson id to keep selections stable if someone reorders a course.
 export const COURSE_PAINTINGS={
+  "philippians":{"cover":"php-4","partners":"act-16","chains":"php-1","travelers":"php-2","race":"php-3","receipt":"php-4"},
+  "romans":{"cover":"rom-16","delivery":"rom-16","you":"rom-2","faith":"rom-3","earlier":"rom-4","reign":"rom-5","divided":"rom-7","groaning":"rom-8","graft":"rom-11","body":"rom-12","public":"rom-13","table":"rom-14","names":"rom-1"},
+  "hebrews":{"cover":"heb-6","echo":"heb-1","sky":"heb-2","today":"heb-3","tears":"heb-4","anchor":"heb-6","bread":"heb-7","ink":"heb-8","curtain":"heb-9","chairs":"heb-10","others":"heb-11","mountains":"heb-12","outside":"heb-13"},
+  "james":{"cover":"jas-1","seats":"jas-2","loaf":"1co-10","ledger":"jas-4","rain":"jas-5"},
+  "corinth":{"cover":"1co-1","names":"1co-1","quotation":"1co-6","invitation":"1co-8","empty-plate":"1co-11","eye":"1co-12","five":"1co-14","harvest":"1co-15","greeting":"1co-16"},
+  "revelation":{"cover":"rev-1","local-address":"rev-3","pause":"rev-7","the-river":"rev-22"},
   "amos":{"cover":"amo-5","sound":"amo-1","sandals":"amo-2","lion":"amo-3","rain":"amo-4","river":"amo-5","banquet":"amo-6","report":"amo-7","basket":"amo-8","tent":"amo-9"},
+  "samuel":{"cover":"1sa-3","lips":"1sa-1","robe":"1sa-2","night":"1sa-3","news":"1sa-4","cart":"1sa-6","invoice":"1sa-8","baggage":"1sa-10","storm":"1sa-12","waiting":"1sa-13","honey":"1sa-14","sheep":"1sa-15"},
   "numbers":{"cover":"num-13","camp":"num-2","cloud":"num-9","meat":"num-11","miriam":"num-12","scouts":"num-13","rock":"num-20","donkey":"num-22","sisters":"num-27","stages":"num-33"},
   "sabbath":{"cover":"psa-92","seventh":"gen-2","manna":"exo-16","house":"deu-5","field":"neh-10","gates":"neh-13","delight":"psa-92","hands":"mrk-3","release":"luk-13","today":"heb-4"},
   "galatians":{"cover":"gal-2","letter":"gal-1","roads":"gal-1","seat":"gal-2","faith":"gal-2","stars":"gal-3","child":"gal-4","women":"gen-21","freedom":"gal-5","loads":"gal-6"},

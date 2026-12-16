@@ -178,10 +178,10 @@ export default {
       voices('A night watch','shepherds','Luke 2:1–20','Shepherds','Read the line in which the shepherds decide what to do next. In a group, have everyone speak the line together. Notice whose words they take as the reason to set out.',
         'The first message in the chapter orders a registration. The shepherds themselves put their decision to go to Bethlehem into words. What did the angel give them that they can now look for?'),
       gallery('shepherds','Looking past the fire','Shepherds and sheep gather around a fire on a dark hillside. The shepherds turn as light falls across the field.','Begin in the dark and work toward the town. Look for one thing the artist has added to help us see at night.',[
-        [24,76,'An ordinary watch','Luke 2:8','What had brought people to these fields before the light appeared?'],
-        [49,46,'A sudden turn','Luke 2:9–10','Listen for the first emotion named. What are the first words addressed to these people?'],
+        [24,78,'An ordinary watch','Luke 2:8','What had brought people to these fields before the light appeared?'],
+        [46,46,'A sudden turn','Luke 2:9–10','Listen for the first emotion named. What are the first words addressed to these people?'],
         [79,20,'Light from above','Luke 2:13–14','In the painting the light takes up a whole corner of the sky. Which two places are named in the line of praise?'],
-        [91,53,'A few lights in town','Luke 2:15','Imagine hearing the shepherds decide to go. Does Luke tell us what happens to the fire or the sheep?']
+        [91,55,'A few lights in town','Luke 2:15','Imagine hearing the shepherds decide to go. Does Luke tell us what happens to the fire or the sheep?']
       ],'The story tells us about a night in the fields. It leaves the artist to decide how much of the village is visible from there.'),
       thread('One object in three tellings',[
         ['For the reader','Luke 2:7','You know about the manger before anyone in the field does.'],

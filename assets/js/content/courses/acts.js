@@ -61,9 +61,9 @@ export default {
       heading('Inside the house','The first few seconds'),
       scripture('Acts 2:1–4',['a sound like','like flames of fire','each of them','as the Spirit enabled them'],'Count the comparisons. Which effect could you make with a microphone?'),
       gallery('pentecost','A room full of light','Figures beneath small flames in a room hung with pale cloth.','The painter has made choices about this room. Tap each detail and decide what you could have drawn from the account alone.',[
-        [58,16,'The room','Acts 2:2','The sound fills the whole house. Try to imagine that in a room you know well. The writer gives us no floor plan and leaves the furnishings up to us.'],
-        [84,23,'The flames','Acts 2:3','The description reaches for a comparison. We know what the sight resembled and how it separated. The precise color belongs to the artist.'],
-        [71,48,'The speakers','Acts 2:4','Everyone present is filled. How would you show the difference between many people making noise and many people speaking intelligibly?']
+        [46,16,'The room','Acts 2:2','The sound fills the whole house. Try to imagine that in a room you know well. The writer gives us no floor plan and leaves the furnishings up to us.'],
+        [85,32,'The flames','Acts 2:3','The description reaches for a comparison. We know what the sight resembled and how it separated. The precise color belongs to the artist.'],
+        [70,47,'The speakers','Acts 2:4','Everyone present is filled. How would you show the difference between many people making noise and many people speaking intelligibly?']
       ],'Hold off on any music. Let the voices carry the next part of the scene.'),
       observe('Move a microphone into the street','Acts 2:5–8','Find a word about the listeners’ state of mind, a word telling you where the speakers come from and a phrase about the language each person hears.',[
         ['bewilderment','Understanding the words is the very thing that puzzles the listeners. They recognize something in a place where they did not expect to hear it.'],

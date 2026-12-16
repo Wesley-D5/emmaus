@@ -12,7 +12,9 @@ import {createRelief} from '../lib/atlas-map.js';
 import {PLACES,JOURNEYS,sites,journeys,searchPlaces,siteSource,siteName,siteSubtitle,nameOf,
   atlasChapter,chapterMap,chapterJourneys,linksFor,bookPlaces,routeMap,placeMap,nearestPlaces,statusLabel} from '../lib/geography.js';
 
-const thumb=key=>'assets/art/'+key+'.webp';
+import {artThumb} from '../lib/painting.js';
+import {openArt,viewingArt} from '../lib/art-lens.js';
+import {journeyArt,stopArt} from '../content/scene-paintings.js';
 const button=(ic,label,onclick)=>h('button.icon-btn',{type:'button',title:label,'aria-label':label,onclick,html:icon(ic)});
 const tab=(ic,title,href,on)=>h('a',{href,'aria-current':on?'page':null},iconEl(ic),h('span',title));
 const label=(title)=>h('div.geo-kicker',title);
@@ -36,7 +38,7 @@ function credits() {
 }
 function journeyCard(j,i=0) {
   return h('a.geo-card',{href:routeMap(j.id,i)},
-    h('img',{src:thumb(j.art),alt:'',loading:'lazy',decoding:'async',onerror:e=>{if(!e.target.src.endsWith('/road.webp'))e.target.src=thumb('road');}}),
+    artThumb(journeyArt(j)),
     h('span',h('small',j.book),h('b',j.title),h('em',j.stops.length+' stops')),arrow());
 }
 function placeItem(p,subtitle=siteSubtitle(p)) {
@@ -286,16 +288,24 @@ export default function view(ctx) {
     const actions=h('div.geo-shift',h('a',{href:open},iconEl('book'),'Open in reader'),h('a',{href:open+'?listen=1'},iconEl('headphones'),'Listen in '+localId()));
     if(reading?.[i])passage.append(h('div.geo-text',reading[i].map(row=>h('span',h('sup',String(row.v)),row.text,' '))),actions);
     else passage.append(actions);
-    stepBody.replaceChildren(stepper,h('h3',title),h('p',prompt),passage);
+    const image=stopArt(ref),heading=h('div.geo-heading',h('h3',title));
+    if(image){
+      const label='View chapter painting for '+image.title;
+      heading.append(h('button.geo-print',{type:'button',title:label,'aria-label':label,onclick:()=>{
+        openArt(image.key,{title:image.title+' · Chapter painting',caption:image.alt,seed:route.id+'-'+i});
+      }},artThumb(image.key),iconEl('expand')));
+    }
+    stepBody.replaceChildren(stepper,heading,h('p',prompt),passage);
     for(const [n,btn] of [...routeSteps.children].entries()) {
       btn.setAttribute('aria-current',n===i?'step':'false');
       btn.classList.toggle('visited',n<i);
     }
     if(user) {
+      el.classList.add('geo-touring');
       panel.scrollTop=0;
       if(!el.classList.contains('geo-expanded')){
         stepBody.focus({preventScroll:true});
-        if(panel.getBoundingClientRect().top<0 && innerWidth<800)surface.scrollIntoView({block:'start',behavior:'instant'});
+        if(innerWidth<800&&surface.getBoundingClientRect().bottom<surface.offsetHeight)surface.scrollIntoView({block:'start',behavior:'instant'});
       }
     }
     if (!player.state.active && guide) {
@@ -341,6 +351,7 @@ export default function view(ctx) {
     ++serial;
     if (player.state.active)player.stop();
     closeResults();
+    el.classList.remove('geo-touring');
     panel.replaceChildren();panel.scrollTop=0;search.value='';caption.hidden=true;badge.hidden=true;
     chosen=null;route=null;reading=null;guide=null;stepBody=null;routeSteps=null;
     const selected=sites.get(query.get('place')),r=atlasChapter(query),j=journeys.get(query.get('journey'));
@@ -365,6 +376,7 @@ export default function view(ctx) {
     mounted(){atlas=createRelief(map,{onPick});update(ctx);document.title=pageTitle+' · Emmaus';},
     update(next){if(atlas)update(next);else ctx=next;},
     key(e){
+      if(viewingArt())return;
       if(e.key==='Escape'&&el.classList.contains('geo-expanded')){toggleFull(false);return;}
       if (e.target.closest?.('input,select,button,a,canvas,summary')||!route)return;
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();showStop(step+(e.key==='ArrowRight'?1:-1),true);}

@@ -177,9 +177,9 @@ export default {
     lesson('one-night','One Sleepless Night','Esther 6:1','Place the two banquets on either side of a long night. Read the same event through three different sets of eyes.','susa','stars',12,[
       text('It is the third day. Esther has changed her clothes. She stands in a place where the law lets the king decide in an instant whether she may live. Take a breath before reading on. You know of at least two things she needs from him. How many can she ask for before she even speaks?'),
       gallery('susa','Across the court','The queen in a long red robe stands at a distance from the king in a hall lined with columns.','Use the painting as a stage plan. Select the details that control what we can see, then check them against the story.',[
-        [46,66,'The open court','Esther 5:1','The narrator places the king facing the entrance. The artist has supplied the columns, gardens and light. What would be lost if the king faced the other way?'],
-        [67,53,'The queen','Esther 5:1','The text says she wore royal attire. The painter chose the red fabric. There is a considerable distance to cross before she can touch anything in the king’s hand.'],
-        [92,39,'The throne','Esther 5:2','The king must make a visible gesture. Read the sentence slowly and wait to move Esther until that gesture has been made.']
+        [45,73,'The open court','Esther 5:1','The narrator places the king facing the entrance. The artist has supplied the columns, gardens and light. What would be lost if the king faced the other way?'],
+        [67,61,'The queen','Esther 5:1','The text says she wore royal attire. The painter chose the red fabric. There is a considerable distance to cross before she can touch anything in the king’s hand.'],
+        [94,46,'The throne','Esther 5:2','The king must make a visible gesture. Read the sentence slowly and wait to move Esther until that gesture has been made.']
       ],'The point of view matters. Imagine seeing the extended scepter from behind the throne and then through Esther’s eyes.'),
       scripture('Esther 5:2–3',['found favor','extended the gold scepter','your request'],'The immediate danger passes. What would you ask for next?'),
       decision('Predict her next line','The king is ready to hear her request. Try each answer against its place in the story.',[

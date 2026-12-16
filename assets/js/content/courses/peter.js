@@ -57,9 +57,9 @@ export default {
       practice('Whose idea was the crossing?','Matthew 14:22–25','Find the last instruction before the group splits up. Follow Jesus with one finger and the disciples with the other. Where are they by the time the night is nearly over?',
         'The disciples are in the boat at the direction of Jesus. He has been alone on the mountain praying. The fourth watch takes us into the last part of the night. It is quite a wait between the start of the journey and the appearance of someone coming toward them.'),
       gallery('reach','Too far to reach from the boat','A small boat pitches in the distance. In the breaking waves a man reaching up from the water is held by the hand.','Find the witnesses in the dark, the grip at the center of the light and the face just above the surface.',[
-        [39,42,'The witnesses','Matthew 14:26','These are the first people to speak in the scene on the water. They have seen something real and arrived at a frightening explanation.'],
-        [72,50,'The grip','Matthew 14:31','One word tells you how quickly the hand reaches Peter. Which part of the response can afford to wait until after this?'],
-        [87,43,'A face above the waves','Matthew 14:30','The painter has chosen a depth for the water. The storyteller gives us the beginning of a movement and the sound it produces.']
+        [39,46,'The witnesses','Matthew 14:26','These are the first people to speak in the scene on the water. They have seen something real and arrived at a frightening explanation.'],
+        [73,50,'The grip','Matthew 14:31','One word tells you how quickly the hand reaches Peter. Which part of the response can afford to wait until after this?'],
+        [86,46,'A face above the waves','Matthew 14:30','The painter has chosen a depth for the water. The storyteller gives us the beginning of a movement and the sound it produces.']
       ],'Look from the boat to the hand one more time. Only one of those witnesses has had this particular view of Jesus. What happens when he rejoins the others?'),
       voices('Out of the boat','sink','Matthew 14:22–33','Peter','Try to make your first request audible over the wind. When it is your turn again, let the three words come out on whatever breath you have left.','The first request asks for a command. The second asks for rescue. Peter uses the same form of address in both of them.'),
       observe('The order of the rescue','Matthew 14:30–32','Find the prayer, the first response and the event that waits until both men have reached the boat.',[

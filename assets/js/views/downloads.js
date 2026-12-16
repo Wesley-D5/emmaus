@@ -3,6 +3,7 @@ import {settings,lastRead} from '../lib/store.js';
 import {availableTranslations,DATA_BASE,localId} from '../lib/bible.js';
 import {BOOKS,bookIndex,parseRef} from '../lib/ref.js';
 import {loadAllCourses} from '../content/courses/index.js';
+import {castArt,journeyArt,stopArt} from '../content/scene-paintings.js';
 import {ensemble} from '../content/ensemble.js';
 import {JOURNEYS} from '../content/atlas/journeys.js';
 import {routeMap} from '../lib/geography.js';
@@ -100,10 +101,13 @@ export default async function view({query}){
       const stories=scene==='all'?ensemble:ensemble.filter(s=>s.id===scene);
       title=scene==='all'?'Read together':stories[0].title;
       note=number(stories.length,'scene')+' · BSB · AI voices and scripts';
-      art=stories[0].art;
+      art=castArt(stories[0]);
       paths=stories.map(s=>'studio/ensemble/play-'+s.id);
       const ids=new Set(stories.map(s=>BOOKS[s.b].id));
       files=allText.filter(([f])=>f.startsWith('text/BSB/')&&ids.has(f.split('/')[2].split('.')[0]));
+      const stills=new Set(stories.map(s=>byImage[castArt(s)]?.ref).filter(Boolean));
+      files.push(...[...stills].flatMap(chapterFiles));
+      if(stills.size)note+=' · '+number(stills.size,'chapter painting');
       href=scene==='all'?'#/together':'#/together/'+scene;
     }else if(kind==='study'){
       fields.append(select('Study material',[['core','Tools and BSB'],['translations','All included Bible texts'],['everything','Texts and tools']],study,id=>{study=id;draw()}));
@@ -135,7 +139,7 @@ export default async function view({query}){
         files=all.filter(([file])=>file.startsWith('text/BSB/')||file.startsWith('text/'+translation+'/')||lex.has(file));
         // A teacher can point to a specific place in a painting. Cache that
         // exact image with the course, even if the lesson uses another cover.
-        const pictures=new Set([art,...course.lessons.flatMap(l=>[
+        const pictures=new Set([art,...ensemble.filter(s=>scenes.has(s.id)).map(castArt),...course.lessons.flatMap(l=>[
           artOf(course,l),...l.blocks.filter(b=>b.type==='gallery').map(b=>b.art)
         ])].map(key=>byImage[key]?.ref).filter(Boolean));
         if(pictures.size){
@@ -147,9 +151,22 @@ export default async function view({query}){
         const journeys=JOURNEYS.filter(j=>route==='all'||j.id===route);
         title=route==='all'?'Atlas journeys':journeys[0].title;
         note=number(journeys.length,'journey')+' · '+number(journeys.reduce((n,j)=>n+j.stops.length,0),'stop');
-        art=route==='all'?'harbor':journeys[0].art;paths=journeys.map(j=>root+'atlas-'+j.id);
+        art=route==='all'?'harbor':journeyArt(journeys[0]);paths=journeys.map(j=>root+'atlas-'+j.id);
         href=route==='all'?'#/atlas':routeMap(route);
-        files=allText.filter(([file])=>file.startsWith('text/'+localId()+'/'));
+        const edition=localId(),books=new Set(),pictures=new Set();
+        for(const j of journeys){
+          const cover=byImage[journeyArt(j)];
+          if(cover)pictures.add(cover.ref);
+          for(const [,passage] of j.stops){
+            const art=stopArt(passage);
+            if(art)pictures.add(art.ref);
+            books.add(BOOKS[parseRef(passage).b].id);
+          }
+        }
+        files=allText.filter(([file])=>books.has(file.split('/')[2].split('.')[0])&&
+          (file.startsWith('text/'+edition+'/')||file.startsWith('text/BSB/')));
+        files.push(...[...pictures].flatMap(chapterFiles));
+        if(pictures.size)note+=' · '+number(pictures.size,'chapter painting');
       }else{
         const chapters=bookFields();
         title=BOOKS[b].name+(c?' '+c:'')+' · Questions';note=number(chapters.length,'chapter')+' · Close reading and explanations';

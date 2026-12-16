@@ -8,92 +8,92 @@ import {reduced} from './motion.js';
 import {subscribe} from './store.js';
 
 const sets={
-  reach:{center:[.724,.49],sun:[.84,.14],water:[.74,.844,.25,.129],motif:'rescue',tint:'#061725'},
+  reach:{center:[.724,.49],sun:[.876,.145],water:[.74,.844,.25,.129],motif:'rescue',tint:'#061725'},
   basin:{center:[.69,.49],sun:[.8,.15],water:[.65,.484,.125,.031],motif:'lamp',tint:'#190f22'},
   carmel: {center:[.731,.509],sun:[.522,.452],water:[.527,.604,.098,.146],motif:'coast',tint:'#071428'},
-  ravens: {center:[.724,.573],sun:[.706,.051],motif:'ravine',tint:'#071924'},
+  ravens: {center:[.724,.573],sun:[.633,.06],motif:'ravine',tint:'#071924'},
   horeb:  {center:[.679,.494],motif:'hush',tint:'#130e24'},
   breakfast:{center:[.677,.544],sun:[.675,.192],water:[.678,.416,.042,.153],motif:'coals',tint:'#081924'},
-  stew: {center:[.656,.54],sun:[.859,.143],motif:'simmer',tint:'#240f21'},
-  jabbok: {center:[.708,.474],sun:[.795,.13],water:[.712,.87,.48,.13],motif:'ford',tint:'#0e192d'},
-  stairway:    {center:[.746,.53],sun:[.883,.068],motif:'stairs',tint:'#07132c'},
+  stew: {center:[.656,.54],sun:[.876,.123],motif:'simmer',tint:'#240f21'},
+  jabbok: {center:[.663,.404],sun:[.792,.138],water:[.712,.87,.48,.13],motif:'ford',tint:'#0e192d'},
+  stairway:    {center:[.746,.53],sun:[.897,.078],motif:'stairs',tint:'#07132c'},
   logos:       {center:[.712,.51],sun:[.707,.458],motif:'speech',tint:'#081634'},
-  nard:        {center:[.608,.593],sun:[.863,.434],motif:'perfume',tint:'#211025'},
-  'night-watch':{center:[.714,.55],motif:'vigil',tint:'#081526',
-    torches:[[.554,.403],[.612,.384],[.674,.357],[.701,.35],[.733,.332],[.748,.328],[.781,.366],[.794,.354],[.621,.42],[.646,.423],[.692,.412],[.728,.39],[.773,.398],[.824,.427]]},
-  scribe:      {center:[.657,.354],sun:[.869,.715],motif:'lamp',tint:'#111830'},
+  nard:        {center:[.608,.593],sun:[.86,.41],motif:'perfume',tint:'#211025'},
+  'night-watch':{center:[.692,.587],motif:'vigil',tint:'#081526',
+    torches:[[.537,.398],[.566,.389],[.589,.391],[.605,.359],[.635,.363],[.649,.343],[.669,.356],[.695,.344],[.704,.346],[.724,.345],[.758,.331],[.805,.337],[.829,.365],[.849,.413]]},
+  scribe:      {center:[.657,.354],sun:[.868,.706],motif:'lamp',tint:'#111830'},
   annunciation:{center:[.72,.39],sun:[.47,.17],motif:'dust',tint:'#151a34'},
   bread:       {center:[.742,.347],sun:[.918,.763],motif:'lamp',tint:'#2d1e37'},
-  whirlwind:   {center:[.772,.47],sun:[.795,.392],motif:'vortex',tint:'#142644'},
+  whirlwind:   {center:[.772,.47],sun:[.786,.404],motif:'vortex',tint:'#142644'},
   banquet:     {center:[.695,.138],sun:[.54,.17],motif:'dust',tint:'#241729'},
   cup:         {center:[.496,.538],sun:[.855,.19],motif:'silver',tint:'#221831'},
   dreamer:     {center:[.612,.324],sun:[.675,.072],motif:'sheaves',tint:'#101935'},
   mirror:      {center:[.664,.402],sun:[.496,.276],motif:'dust',tint:'#182345'},
   corinth:     {center:[.722,.491],sun:[.58,.12],motif:'dust',tint:'#321821'},
-  thirst:      {center:[.675,.566],sun:[.943,.068],motif:'spring',tint:'#13233b'},
-  homecoming:  {center:[.721,.502],sun:[.805,.444],motif:'lamp',tint:'#101a37'},
+  thirst:      {center:[.675,.566],sun:[.966,.03],motif:'spring',tint:'#13233b'},
+  homecoming:  {center:[.721,.502],sun:[.781,.374],motif:'lamp',tint:'#101a37'},
   neighbor:    {center:[.677,.486],sun:[.435,.146],motif:'dust',tint:'#111d39'},
-  sower:       {center:[.664,.429],sun:[.661,.085],motif:'sowing',tint:'#132725'},
+  sower:       {center:[.664,.429],sun:[.662,.049],motif:'sowing',tint:'#132725'},
   courtyard:   {center:[.65,.47],sun:[.76,.06],motif:'leaves',tint:'#102433'},
-  pentecost:   {center:[.742,.441],sun:[.536,.116],motif:'pentecost',tint:'#12213a',
-                flames:[[.357,.419],[.421,.389],[.518,.452],[.646,.32],[.745,.262],[.835,.24],[.778,.501],[.97,.15]]},
+  pentecost:   {center:[.66,.506],sun:[.536,.116],motif:'pentecost',tint:'#12213a',
+                flames:[[.232,.352],[.323,.366],[.438,.431],[.544,.365],[.72,.332],[.856,.331],[.948,.344]]},
   chariot:     {center:[.703,.389],sun:[.411,.072],motif:'dust',tint:'#0a2834'},
   dawn:        {center:[.705,.499],sun:[.569,.386],motif:'morning',tint:'#0c2b3e'},
   lamps:       {center:[.648,.501],motif:'wicks',tint:'#121831',
                 flames:[[.412,.452],[.486,.425],[.565,.409],[.649,.394],[.733,.406],[.810,.424],[.883,.447]]},
   lamb:        {center:[.716,.443],sun:[.706,.386],motif:'dust',tint:'#0d2238'},
   gathering:   {center:[.746,.484],sun:[.662,.393],motif:'dawn',tint:'#092735'},
-  dragon:      {center:[.670,.422],sun:[.655,.371],water:[.684,.841,.137,.115],motif:'sky',tint:'#101a41'},
-  merchant:    {center:[.755,.436],sun:[.502,.143],motif:'dust',tint:'#121f3c'},
+  dragon:      {center:[.65,.393],sun:[.65,.424],water:[.68,.905,.104,.083],motif:'sky',tint:'#101a41'},
+  merchant:    {center:[.755,.436],sun:[.479,.113],motif:'dust',tint:'#121f3c'},
   crosses:     {center:[.731,.465],sun:[.713,.585],motif:'dusk',tint:'#241934'},
-  nets:        {center:[.431,.388],sun:[.528,.424],water:[.626,.688,.236,.152],motif:'lake',tint:'#092e44'},
+  nets:        {center:[.505,.437],sun:[.527,.42],water:[.626,.688,.236,.152],motif:'lake',tint:'#092e44'},
   glory:       {center:[.723,.433],sun:[.725,.412],water:[.71,.91,.13,.062],motif:'fire',tint:'#15233a'},
   lion:        {center:[.705,.429],sun:[.837,.073],motif:'dust',tint:'#1f1a36'},
-  potter:      {center:[.716,.493],sun:[.561,.102],motif:'dust',tint:'#241d2e'},
-  house:       {center:[.686,.424],sun:[.437,.508],motif:'lamp',tint:'#22204a'},
+  potter:      {center:[.709,.446],sun:[.561,.102],motif:'dust',tint:'#241d2e'},
+  house:       {center:[.686,.424],sun:[.43,.49],motif:'lamp',tint:'#22204a'},
   wings:       {center:[.68,.506],sun:[.902,.168],motif:'leaves',tint:'#171c37'},
-  ruins:       {center:[.707,.54],sun:[.767,.138],motif:'dust',tint:'#291e35'},
+  ruins:       {center:[.704,.567],sun:[.772,.151],motif:'dust',tint:'#291e35'},
   loom:        {center:[.694,.612],sun:[.91,.2],motif:'dust',tint:'#221833'},
   cave:        {center:[.711,.57],sun:[.936,.31],motif:'dust',tint:'#112737'},
-  gate:        {center:[.749,.495],sun:[.658,.163],motif:'dust',tint:'#102d3a'},
+  gate:        {center:[.725,.57],sun:[.81,.099],motif:'dust',tint:'#102d3a'},
   ark:         {center:[.722,.42],sun:[.934,.238],water:[.81,.731,.225,.21],motif:'dawn',tint:'#0c2239'},
   babel:       {center:[.684,.472],sun:[.735,.076],motif:'dust',tint:'#251c3c'},
-  road:        {center:[.706,.54],sun:[.681,.393],motif:'dust',tint:'#132432'},
+  road:        {center:[.706,.54],sun:[.681,.385],motif:'dust',tint:'#132432'},
   galilee:     {center:[.77,.50],water:[.573,.756,.25,.111],motif:'lake',tint:'#093143'},
   'first-light':{center:[.73,.53],sun:[.775,.529],water:[.75,.822,.148,.116],motif:'dawn',tint:'#0b233b'},
   stars:       {center:[.68,.53],motif:'sky',tint:'#111b3c'},
   storm:       {center:[.69,.43],sun:[.975,.05],motif:'rain',tint:'#0d2434'},
   harvest:     {center:[.718,.56],sun:[.93,.155],motif:'chaff',tint:'#132d33'},
-  river:       {center:[.68,.48],water:[.46,.5,.18,.38],motif:'river',tint:'#103744'},
-  temple:      {center:[.717,.54],sun:[.955,.11],motif:'incense',tint:'#102541'},
-  sinai:       {center:[.714,.45],sun:[.74,.145],motif:'fire',tint:'#132c38'},
+  river:       {center:[.705,.48],water:[.415,.613,.118,.15],motif:'river',tint:'#103744'},
+  temple:      {center:[.717,.54],sun:[.904,.117],motif:'incense',tint:'#102541'},
+  sinai:       {center:[.714,.45],sun:[.748,.201],motif:'fire',tint:'#132c38'},
   exile:       {center:[.563,.49],water:[.784,.638,.353,.128],motif:'dusk',tint:'#322035'},
-  harbor:      {center:[.688,.45],water:[.944,.52,.083,.22],motif:'sea',tint:'#113442'},
+  harbor:      {center:[.663,.512],water:[.948,.649,.064,.095],motif:'sea',tint:'#113442'},
   garden:      {center:[.68,.47],sun:[.448,.483],motif:'leaves',tint:'#102840'},
   feast:       {center:[.698,.53],sun:[.721,.717],motif:'lamp',tint:'#251f39'},
-  scroll:      {center:[.68,.535],sun:[.697,.357],motif:'lamp',tint:'#11282c'},
-  shepherd:    {center:[.723,.546],water:[.887,.773,.082,.16],motif:'chaff',tint:'#1b3436'},
+  scroll:      {center:[.68,.535],sun:[.693,.376],motif:'lamp',tint:'#11282c'},
+  shepherd:    {center:[.723,.546],water:[.892,.807,.072,.151],motif:'chaff',tint:'#1b3436'},
   crown:       {center:[.748,.557],sun:[.842,.523],motif:'dust',tint:'#312038'},
-  orchard:     {center:[.774,.414],water:[.649,.71,.024,.237],motif:'leaves',tint:'#113c31'},
+  orchard:     {center:[.774,.414],water:[.646,.842,.044,.139],motif:'leaves',tint:'#113c31'},
   city:        {center:[.728,.48],sun:[.73,.519],water:[.731,.626,.093,.26],motif:'dawn',tint:'#172745'},
   hillside:    {center:[.818,.49],sun:[.873,.171],motif:'chaff',tint:'#122e34'},
   lyre:        {center:[.551,.478],sun:[.742,.709],motif:'lamp',tint:'#291d3a'},
   crossing:    {center:[.68,.55],sun:[.761,.493],motif:'fire',tint:'#0a2736'},
-  tomb:        {center:[.726,.521],sun:[.813,.086],motif:'leaves',tint:'#102d3a'},
-  tabernacle:  {center:[.748,.450],sun:[.733,.474],motif:'fire',tint:'#1c2236'},
-  scrolls:     {center:[.729,.548],sun:[.813,.481],motif:'lamp',tint:'#15172e'},
-  susa:        {center:[.688,.59],sun:[.61,.432],motif:'dust',tint:'#101d3f'},
+  tomb:        {center:[.726,.521],sun:[.885,.153],motif:'leaves',tint:'#102d3a'},
+  tabernacle:  {center:[.748,.450],sun:[.736,.366],motif:'fire',tint:'#1c2236'},
+  scrolls:     {center:[.729,.548],sun:[.812,.465],motif:'lamp',tint:'#15172e'},
+  susa:        {center:[.688,.59],sun:[.53,.38],motif:'dust',tint:'#101d3f'},
   field:       {center:[.746,.418],motif:'chaff',tint:'#1b3436'},
-  seafarer:    {center:[.676,.499],water:[.742,.849,.344,.151],motif:'sea',tint:'#0c2736'},
-  walls:       {center:[.729,.503],sun:[.733,.536],motif:'lamp',tint:'#171e3c'},
-  well:        {center:[.789,.543],water:[.666,.862,.074,.038],motif:'leaves',tint:'#112c37'},
+  seafarer:    {center:[.672,.475],water:[.725,.87,.345,.122],motif:'sea',tint:'#0c2736'},
+  walls:       {center:[.729,.503],sun:[.741,.516],motif:'lamp',tint:'#171e3c'},
+  well:        {center:[.789,.543],water:[.623,.865,.079,.039],motif:'leaves',tint:'#112c37'},
   wilderness:  {center:[.754,.435],sun:[.941,.182],motif:'dust',tint:'#27233b'},
-  vineyard:    {center:[.754,.419],sun:[.529,.352],motif:'leaves',tint:'#172c35'},
-  furnace:     {center:[.640,.492],sun:[.732,.443],motif:'kiln',tint:'#361736'},
+  vineyard:    {center:[.754,.419],sun:[.528,.344],motif:'leaves',tint:'#172c35'},
+  furnace:     {center:[.629,.532],sun:[.732,.443],motif:'kiln',tint:'#361736'},
   fire:        {center:[.699,.48],sun:[.67,.465],motif:'fire',tint:'#271b34'},
-  palace:      {center:[.641,.503],motif:'dust',tint:'#241733'},
+  palace:      {center:[.638,.478],motif:'dust',tint:'#241733'},
   messenger:   {center:[.683,.49],sun:[.92,.088],motif:'chaff',tint:'#172540'},
-  shepherds:   {center:[.636,.499],sun:[.81,.051],motif:'sky',tint:'#101e3e'},
+  shepherds:   {center:[.593,.553],sun:[.81,.051],motif:'sky',tint:'#101e3e'},
 };
 for(const picture of illustrated)sets[picture.key]={...picture,tint:sets[picture.fallback]?.tint||'#102032'};
 const covers={
@@ -120,7 +120,14 @@ export const artOf=(course,lesson=null)=> {
   if(lesson&&lessons[course.id])return lessons[course.id].split(' ')[course.lessons.indexOf(lesson)]||course.art||covers[course.id]||'road';
   return course.art||covers[course.id]||'road';
 };
-export const artUrl=(key,small=false)=>new URL('../../art/'+(Object.hasOwn(sets,key)?small?previewKey(key):key:'road')+'.webp',import.meta.url).href;
+export function artUrl(key,small=false){
+  if(!Object.hasOwn(sets,key))key='road';
+  const url=new URL('../../art/'+(small?previewKey(key):key)+'.webp',import.meta.url);
+  // The installed reader keeps an illustrated index. Use its 520px prints
+  // for small cards without downloading every full panorama on a long list.
+  if(small&&!byImage[key]&&globalThis.navigator?.serviceWorker?.controller)url.search='?preview';
+  return url.href;
+}
 export const artDescription=key=>byImage[key]?.alt||'';
 function showFallback(img,key){
   const e=byImage[key];
@@ -169,6 +176,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   let io=null,ro=null,unsub=null;
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
   const {motif,sun,water,center}=state;
+  const constellation=motif==='sheaves'||key==='dragon';
   const field=particles(key+seed,135);
   const limit=matchMedia('(pointer:coarse)').matches?24:30;
   function size(){
@@ -197,7 +205,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       : {left:ox+'px',top:oy+'px',width:Math.ceil(pw)+'px',height:fit?'100%':Math.ceil(ph)+'px'});
     dpr=Math.min(devicePixelRatio||1,1.8,Math.sqrt(1800000/(w*height)));
     sky.width=Math.round(w*dpr);sky.height=Math.round(height*dpr);
-    if(visible||motif==='sheaves')run();
+    if(visible||constellation)run();
   }
   function glow(x,y,size,color,opacity){
     if(opacity<=0||!size)return;
@@ -206,15 +214,18 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     ctx.fillStyle=light;ctx.globalAlpha=opacity;
     ctx.fillRect(x-size,y-size,size*2,size*2);
   }
-  // In Joseph's second dream exactly eleven stars bow. Drawing the still
-  // form separately keeps the picture complete when motion is turned off.
-  function starsOfJoseph(still=false) {
-    const places=[[.713,.092],[.729,.172],[.747,.058],[.755,.125],[.776,.191],[.79,.083],
-                  [.804,.151],[.823,.05],[.837,.114],[.854,.178],[.876,.08]];
+  // Joseph sees eleven stars bow. In Revelation the crown has twelve.
+  // Anchor them to the picture even when motion is turned off.
+  const places=key==='dragon'?Array.from({length:12},(_,n)=>{
+    const a=Math.PI*(1.055+.89*n/11);
+    return [.65+.115*Math.cos(a),.398+.282*Math.sin(a)];
+  }):motif==='sheaves'?[[.713,.092],[.729,.172],[.747,.058],[.755,.125],[.776,.191],[.79,.083],
+    [.804,.151],[.823,.05],[.837,.114],[.854,.178],[.876,.08]]:[];
+  function brightStars(still=false) {
     const phase=still?0:mod(t,12);
     for(let i=0;i<places.length;i++){
       const [x,y]=places[i];
-      const bow=wave(clamp((phase-4-i*.16)/4.9,0,1));
+      const bow=key==='dragon'?0:wave(clamp((phase-4-i*.16)/4.9,0,1));
       const twinkle=still?.5:wave(t*.37+i*.27);
       const r=clamp(ph*(.009+.003*(i%3)+.004*twinkle),1.45,26);
       ctx.save();
@@ -353,7 +364,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   function ravine(){
     // A narrow band of light travels with the stream. The two short drops
     // use a separate accelerating path followed by a widening patch of foam.
-    const stream=[[.748,.648],[.729,.698],[.714,.727],[.705,.765],[.664,.797],[.651,.861],[.617,.893],[.601,.997]];
+    const stream=[[.747,.636],[.73,.685],[.716,.724],[.705,.76],[.674,.795],[.659,.855],[.634,.879],[.61,.997]];
     for(const p of field.slice(0,91)){
       const u=mod(t*(.154+.082*p.r)+p.p,1)*7;
       const n=Math.floor(u),a=stream[n],b=stream[n+1],drop=n===2||n===4||n===6;
@@ -458,7 +469,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     }
   }
   function ford(){
-    for(const [x,y,shift] of [[.505,.848,.36],[.683,.832,.22],[.749,.833,.65],[.902,.854,.04]]){
+    for(const [x,y,shift] of [[.337,.882,.36],[.57,.849,.22],[.717,.876,.65],[.963,.87,.04]]){
       for(let i=0;i<3;i++){
         const u=mod(t*.275+shift+i/3,1);
         const r=(.012+.096*u)*ph;
@@ -475,7 +486,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       }
     }
   }
-  const breakers=[[.417,.734,.74],[.648,.76,.62],[.798,.77,.97],[.976,.642,.93],[.371,.52,.39]];
+  const breakers=[[.417,.75,.72],[.651,.777,.64],[.789,.733,.91],[.956,.766,.75],[.374,.519,.41]];
   function rescue(){
     // Each group of droplets springs from a crest and falls back to the surface.
     ctx.lineCap='round';
@@ -510,8 +521,8 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     }
     for(let i=0;i<6;i++){
       const u=mod(t*.022-i*.055,1),v=1-u;
-      const x=(v*v*.663+2*v*u*.751+u*u*.725)*pw;
-      const y=(v*v*.506+2*v*u*.449+u*u*.434)*ph;
+      const x=(v*v*.624+2*v*u*.71+u*u*.637)*pw;
+      const y=(v*v*.534+2*v*u*.448+u*u*.445)*ph;
       const flicker=.72+.22*Math.sin(i+t*8.6);
       const fade=Math.min(1,u*6,v*6);
       glow(x,y,(.007+.007*v)*ph,'#ffba47',flicker*fade*.86);
@@ -528,11 +539,11 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     const radius=ph*.11;
     const flicker=.62+.14*Math.sin(10*t)+.09*Math.sin(15.1*t);
     glow(sun[0]*pw,sun[1]*ph,radius,'#fff09b',flicker);
-    glow(.579*pw,.288*ph,radius*.44,'#fff297',.67+.19*Math.sin(t*10.7));
-    glow(.57*pw,.785*ph,radius,'#ffca46',.22+.12*Math.cos(t*8));
+    // The only flame is in the lamp on the right.
+    glow(.464*pw,.824*ph,radius,'#ffca46',.22+.12*Math.cos(t*8));
     for(let i=0;i<3;i++){
       const v=mod(.41*t+i/3,1);
-      ctx.beginPath();ctx.ellipse(.519*pw,.739*ph,pw*(.004+.031*v),ph*(.003+.021*v),.016,-.2,Math.PI*1.65);
+      ctx.beginPath();ctx.ellipse(.439*pw,.786*ph,pw*(.004+.031*v),ph*(.003+.021*v),.016,-.2,Math.PI*1.65);
       ctx.strokeStyle='#fffdb2';ctx.lineWidth=Math.max(.56,ph*.0027);
       ctx.globalAlpha=.65*Math.pow(1-v,1.25);ctx.stroke();
     }
@@ -729,9 +740,9 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
         glow(sun[0]*pw,sun[1]*ph,ph*(motif==='lamp'?.18:.36),'#ffe997',pulse);
       }
       if(water)ripples();
-      if(motif==='sheaves')starsOfJoseph();
+      if(constellation)brightStars();
       if(motif==='silver')glint();
-      if(motif==='sky')night();
+      if(motif==='sky'){if(key!=='dragon')night();}
       else if(motif==='speech')speech();
       else if(motif==='stairs')stairs();
       else if(motif==='simmer')simmer();
@@ -761,9 +772,9 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     if(raf)cancelAnimationFrame(raf);
     raf=0;
     if(!visible||closed||document.hidden||reduced()||!animate){
-      if(motif==='sheaves'&&!closed&&w&&height){
+      if(constellation&&!closed&&w&&height){
         ctx ||= sky.getContext('2d',{alpha:true});
-        if(ctx){ctx.resetTransform();ctx.clearRect(0,0,sky.width,sky.height);ctx.setTransform(dpr,0,0,dpr,ox*dpr,oy*dpr);starsOfJoseph(true);}
+        if(ctx){ctx.resetTransform();ctx.clearRect(0,0,sky.width,sky.height);ctx.setTransform(dpr,0,0,dpr,ox*dpr,oy*dpr);brightStars(true);}
       }else if(ctx){ctx.resetTransform();ctx.clearRect(0,0,sky.width,sky.height);}
       return;
     }

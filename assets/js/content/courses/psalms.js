@@ -161,7 +161,7 @@ export default {
       gallery('shepherd','Try moving the flock','A shepherd near water with sheep under the long shadow of a tree','Imagine directing a flock from the shade to water. Visit three things a guide needs to pay attention to.',[
         [14,25,'A place to pause','Psalm 23:2','Our artist has supplied a tree. The song gives a pasture. Both invite you to imagine the work of bringing a moving group to rest.'],
         [87,80,'Where the water runs','Psalm 23:2','A route can look beautiful and be hopeless for thirsty animals. Find a second thing the shepherd has to provide.'],
-        [56,66,'The last sheep','Psalm 23:3','Pick out the animal closest to you. How would you know even this one was on the right path? Read the next line as the voice of one small member of the flock.']
+        [53,69,'The last sheep','Psalm 23:3','Pick out the animal closest to you. How would you know even this one was on the right path? Read the next line as the voice of one small member of the flock.']
       ],'The people looking at this picture can see some distance ahead. A sheep among all those other sheep would have a very different view.'),
       observe('Find the turn of the head','Psalm 23:4','Tap the reason the speaker gives for courage. Then look for two things that belong to the person being addressed.',[
         ['You are with me','Here it is. The account given to a listener has become speech addressed to the shepherd. Say the line twice and make the turn in your chair.'],
@@ -200,9 +200,9 @@ export default {
       text('A person at the back of a room hears the beginning of a song and joins in without seeing the page. Then a new verse begins. The words are unfamiliar, so the person waits. What one sound tells them exactly when to come back in?',
         'Find that sound in Psalm 42. It comes twice in this song. If you are reading on a screen, keep the next chapter button within reach. We are going to see how far a refrain can travel.'),
       gallery('thirst','What the deer can reach','A deer lowers its nose to a thread of clear water beneath distant peaks','Look for a need, a supply and a distance. The artist has made one choice about the story that you may want to question.',[
-        [77,39,'A thirsty creature','Psalm 42:1','There is an urgency to the first comparison. Try describing it with a movement of your own body before putting it into words.'],
+        [78,36,'A thirsty creature','Psalm 42:1','There is an urgency to the first comparison. Try describing it with a movement of your own body before putting it into words.'],
         [56,84,'Enough to drink','Psalm 42:2','In the picture the water is close. In the song a question opens a space between the speaker and the one who is wanted.'],
-        [54,17,'A long way off','Psalm 42:6','The song will name a land and some peaks. Our painting imagines a view and supplies its own light. The words give you the distance in another way.']
+        [62,11,'A long way off','Psalm 42:6','The song will name a land and some peaks. Our painting imagines a view and supplies its own light. The words give you the distance in another way.']
       ],'Imagine moving the stream to the very edge of the picture, beyond the reach of the animal. How would that change the first two lines?'),
       scripture('Psalm 42:1–4',['water','thirsts','tears','pour out','procession'],'Draw a line under every kind of liquid in these verses. The list will get considerably longer.'),
       arrange('Water keeps changing its job','Start with the need of an animal and end with a noise that could drown out the voice of the singer.',[

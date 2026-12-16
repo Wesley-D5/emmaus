@@ -8,6 +8,7 @@ import {state,lastRead,memoryStats,settings,bookReadCount,courseProgress} from '
 import {animate,onVisible,reduced} from '../lib/motion.js';
 import {latestPosition} from '../lib/player.js';
 import {fmtTime} from '../lib/audio.js';
+import {journeyArt} from '../content/scene-paintings.js';
 import {painting,artThumb,artOf} from '../lib/painting.js';
 import {ic,courseCard,lessonHref,nextUnit,inProgress} from '../lib/school.js';
 import {loadCourse,COURSE_IDS} from '../content/courses/index.js';
@@ -127,7 +128,7 @@ function journeyCard(day){
   const list=['macedonia','lake','exile','ruth','rome','emmaus','exodus','promise','jacob','paul','elijah','crossing','jonah','child','witnesses','letters'];
   const chosen=JOURNEYS.find(j=>j.id===list[day%list.length])||JOURNEYS[0];
   const map='#/atlas?journey='+chosen.id;
-  return h('article.front-journey',artThumb(chosen.art),
+  return h('article.front-journey',artThumb(journeyArt(chosen)),
     h('div',cap('Atlas · '+chosen.stops.length+' stops','map'),h('h3',chosen.title),h('p',chosen.question),
       h('div.front-route-cta',h('a.front-map',{href:map},'Explore route',ic('arrow-r')),
       h('a.front-hear',{href:map+'&listen=1'},ic('headphones'),'Listen'))));

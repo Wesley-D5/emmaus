@@ -1,6 +1,7 @@
 import {h,clamp} from '../lib/dom.js';
 import {ic} from '../lib/school.js';
 import {parseRef,refHref} from '../lib/ref.js';
+import {castArt} from '../content/scene-paintings.js';
 import {painting,artThumb} from '../lib/painting.js';
 import {sceneText,partReader} from '../lib/part-reader.js';
 import {ensemble} from '../content/ensemble.js';
@@ -20,7 +21,7 @@ const section=s=>s.b>=17&&s.b<=21?'Poetry':s.b<39?'Israel’s story':s.b<=42?'Th
 
 function lobby(){
   const latest=ensemble.slice().filter(s=>state.performances[s.id]?.at&&!finish(s)).sort((a,b)=>state.performances[b.id].t-state.performances[a.id].t)[0]||ensemble[0];
-  const art=painting(latest.art,{seed:'together'});
+  const art=painting(castArt(latest),{seed:'together'});
   const filters=['All scenes',...new Set(ensemble.map(section)),'Finished'];
   const count=h('span.tg-count');
   const list=h('div.tg-scenes');
@@ -47,7 +48,7 @@ function lobby(){
       const played=state.performances[s.id];
       const copy=h('div',h('b',s.title),h('small',s.ref,' · ',describe(s)));
       return h('a.tg-card',{href:where(s)},
-        h('div.tg-still',artThumb(s.art),h('i',ic(finish(s)?'check':'play')),
+        h('div.tg-still',artThumb(castArt(s)),h('i',ic(finish(s)?'check':'play')),
           played&&(played.at||played.done)?h('span',finish(s)?'Finished':'Line '+(played.at+1)):null),
         copy);
     }));
@@ -71,7 +72,7 @@ function perform(scene,cues,query){
   const usable=old?.key===scene.key;
   const initial=!assignment&&usable&&Number.isInteger(old.at)&&!old.finished?clamp(old.at,0,cues.length-1):0;
   const part=assignment?choice:usable&&Number.isInteger(old.part)?clamp(old.part,-1,scene.cast.length-1):-1;
-  const art=painting(scene.art,{seed:'parts-'+scene.id});
+  const art=painting(castArt(scene),{seed:'parts-'+scene.id});
   const menu=makePopover();
   let over=0,origin=0,here=-1,frame=0,free=false,ready=false,closed=false,lastMode='',lastPart=-2,scrollY=0;
   const role=h('select',{'aria-label':'Choose your part',onchange:()=>{free=false;engine.take(+role.value);focusLine()}},

@@ -22,6 +22,7 @@ export const COURSE_IDS = [
   'read-greek',
   'words',
   'judges',
+  'samuel',
   'david',
   'isaiah',
   'amos',
