@@ -26,6 +26,7 @@ export const COURSE_IDS = [
   'samuel',
   'david',
   'isaiah',
+  'jeremiah',
   'amos',
   'promised-king',
   'advent',

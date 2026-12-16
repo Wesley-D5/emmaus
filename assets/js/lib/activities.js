@@ -547,7 +547,114 @@ function seasons(b) {
   return host;
 }
 
-export const activities={seasons,ledger,measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
+// Jeremiah 32. The written amount is the mass on the left. Each small
+// piece on the right represents one shekel by weight, with no coin values.
+function deed(b){
+  const price=17,placed=[],selected=new Set();
+  const marker=h('strong'),reading=h('span'),status=h('div.deed-total',{role:'status','aria-atomic':'true'},marker,reading);
+  const label=h('div.deed-labels',h('span','Agreed price'),h('span','Silver paid'));
+  const pan=(name,body)=>'<g class="deed-'+name+'">'+
+    '<path d="M-66 115L0 2L66 115M0 3V100" fill="none" stroke="#c79251" stroke-width="1.9"/>'+
+    '<circle r="5" fill="#12262e" stroke="#ffda95" stroke-width="3"/>'+
+    '<path d="M-68 108Q0 85 68 108V115Q0 135-68 115Z" fill="#80512e" stroke="#d9a763" stroke-width="2"/>'+body+
+    '<path d="M-69 108Q0 126 69 108Q60 125 27 129H-27Q-60 125-69 108Z" fill="#ba7741" stroke="#f5cc88" stroke-width="2.5"/>'+
+    '<path d="M-50 118Q-10 129 39 121" fill="none" stroke="#814322" stroke-width="2.8"/></g>';
+  const bits=Array.from({length:28},(_,i)=>{
+    const col=[0,-1,1,-2,2,-3,3][i%7],y=Math.floor(i/7);
+    return '<g class="silver-bit" transform="translate('+(col*14+(y%2)*4)+' '+(102-y*12)+') rotate('+((i*7)%21-10)+')">'+
+      '<path d="M-7-2L-3-8L6-6L8 1L3 6L-6 4Z" stroke="#49586a" stroke-width="1" fill="#c0ccd3"/>'+
+      '<path d="M-6-2L-2-7L5-5L0-2Z" fill="#fffdf2"/><path d="M8 1L3 6L-6 4L0 1Z" fill="#768791"/></g>';
+  }).join('');
+  const view=h('div.deed-drawing',{'aria-hidden':'true',html:
+    '<svg viewBox="0 0 500 250" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+    '<circle cx="250" cy="61" r="117" stroke="#edd399" stroke-opacity=".08"/>'+
+    '<circle cx="250" cy="61" r="98" stroke="#edd399" stroke-opacity=".13"/>'+
+    '<ellipse cx="250" cy="231" rx="119" ry="9" fill="#06101c" fill-opacity=".45"/>'+
+    '<path d="M237 215L244 37Q250 12 256 37L263 215L314 218L326 229H174L186 218Z" fill="#815237" stroke="#cf9c5a" stroke-width="2"/>'+
+    '<path d="M244 211L248 42M190 219H310" stroke="#ffda95" stroke-width="3" stroke-linecap="round"/>'+
+    '<path d="M250 13V22M231 17L236 25M269 17L264 25" stroke="#ffe0a4" stroke-width="2.3" stroke-linecap="round"/>'+
+    '<g class="deed-beam"><path d="M-145-3L-32-7L0-12L32-7L145-3V3L32 7L0 12L-32 7L-145 3Z" fill="#ae6c3c" stroke="#f5c780" stroke-width="2.2"/>'+
+    '<path d="M-141-1L-20-3M20-3L141-1" stroke="#ffe4a5" stroke-width="2.4" stroke-linecap="round"/>'+
+    '<path d="M-3-9L0-38L3-9Z" fill="#ffe7ac"/><circle r="11" fill="#152c37" stroke="#ffcd76" stroke-width="3"/><circle r="4" fill="#ffddac"/></g>'+
+    pan('weight','<path d="M-31 107C-33 51 29 51 32 107Q-4 118-31 107Z" fill="#c79062" stroke="#684a38" stroke-width="2"/>'+
+      '<path d="M-26 99C-23 78-9 69 6 72" stroke="#f3cb8d" stroke-width="4" stroke-linecap="round"/>'+
+      '<path d="M-10 90L0 84L10 90L0 96Z" stroke="#633e2b" stroke-width="2"/>')+
+    pan('paid',bits)+'</svg>'});
+  const beam=$('.deed-beam',view),left=$('.deed-weight',view),right=$('.deed-paid',view);
+  const pieces=[...view.querySelectorAll('.silver-bit')];
+  let current=-11,target=-11,speed=0,last=0,handle=0;
+  function angle(deg){
+    const a=deg*Math.PI/180,dx=145*Math.cos(a),dy=145*Math.sin(a);
+    beam.setAttribute('transform','translate(250 62) rotate('+deg+')');
+    left.setAttribute('transform','translate('+(250-dx)+' '+(62-dy)+')');
+    right.setAttribute('transform','translate('+(250+dx)+' '+(62+dy)+')');
+  }
+  function tick(t){
+    handle=0;
+    if(!host.isConnected||reduced()){current=target;speed=0;angle(target);return;}
+    let left=Math.min(.06,(t-last)/1000);last=t;
+    while(left>0){
+      const step=Math.min(.008,left);
+      speed+=(190*(target-current)-16*speed)*step;
+      current+=speed*step;
+      left-=step;
+    }
+    if(Math.abs(current-target)+Math.abs(speed)<.025){current=target;speed=0;}
+    else handle=requestAnimationFrame(tick);
+    angle(current);
+  }
+  function move(n){
+    target=11*Math.tanh((n-price)/6);
+    if(!host.isConnected||reduced()){
+      cancelAnimationFrame(handle);handle=0;current=target;speed=0;angle(target);return;
+    }
+    if(!handle){last=performance.now();handle=requestAnimationFrame(tick);}
+  }
+  const add=[1,2,5,10].map(weight=>h('button.deed-add',{type:'button',
+    'aria-label':'Add '+weight+(weight===1?' shekel':' shekels'),onclick:()=>{placed.push(weight);weigh();}},'+'+weight));
+  const undo=button('Undo',()=>{placed.pop();weigh();},'arrow-l');
+  const restart=button('Reset',()=>{placed.length=0;proof.open=false;weigh();add[0].focus({preventScroll:true});},'refresh');
+  const hint=button('Balance for me',()=>{placed.splice(0,placed.length,10,5,2);weigh();copies[0].focus({preventScroll:true});},'eye');
+  const result=h('div.deed-result',{role:'status','aria-atomic':'true'});
+  const copies=['Sealed copy','Open copy'].map((name,i)=>h('button.deed-paper',{type:'button','aria-pressed':'false',onclick:()=>{
+    if(selected.has(i))selected.delete(i);else selected.add(i);
+    copies[i].setAttribute('aria-pressed',String(selected.has(i)));
+    result.textContent='';
+    jar.dataset.filled='false';
+  }},glyph(i?'scroll':'key'),name,glyph('check')));
+  const store=h('button.btn.btn-accent',{type:'button',onclick:()=>{
+    if(selected.size!==2){result.textContent=selected.size?'Check verse 14 again. Is there another document to keep?':'Select what goes into the jar first.';return;}
+    if(jar.dataset.filled!=='true'&&!reduced())burstFrom(store);
+    jar.dataset.filled='true';
+    result.textContent='Both copies are in the jar. What might a future buyer need to check?';
+    proof.open=true;
+    changed(host);
+  }},'Put in the jar');
+  const jar=h('div.deed-jar',h('h4','What should Baruch keep?'),h('div.deed-options',copies),store,result);
+  const proof=h('details.ms-proof',h('summary','What belongs in the jar?'),h('div.act-solution.act-sum',prose(b.note)));
+  const panel=h('div.ms-shop.deed-shop',h('div.deed-stage',view,label),status,
+    h('div.deed-weights',{role:'group','aria-label':'Add silver by weight in shekels'},add),
+    h('div.act-bottom',undo,restart,hint),jar);
+  const host=h('section.b-deed.card.act-box',heading(b,'Weigh the silver','scroll'),ref(b.ref),prose(b.task),panel,proof);
+  function weigh(){
+    const total=placed.reduce((a,b)=>a+b,0),balanced=total===price;
+    pieces.forEach((node,i)=>node.style.visibility=i<total?'visible':'hidden');
+    marker.textContent=total+(total===1?' shekel':' shekels');
+    status.dataset.exact=String(balanced);
+    reading.textContent=balanced?'Balanced. Choose the documents below.':
+      (total>price?'Too much silver. Undo a portion.':total?'The price is still heavier.':'How much does verse 9 name?');
+    for(const [i,amount]of [1,2,5,10].entries())add[i].disabled=total+amount>pieces.length;
+    undo.disabled=!placed.length;hint.disabled=balanced;
+    jar.hidden=!balanced;
+    jar.dataset.filled='false';selected.clear();result.textContent='';
+    copies.forEach(e=>e.setAttribute('aria-pressed','false'));
+    move(total);changed(host);
+  }
+  weigh();
+  return host;
+}
+
+export const activities={deed,seasons,ledger,measure,trace,voices,arrange,evidence,decision,observe,journey,gallery,lyre:refrain};
 
 function evidence(b) {
   const choices={stated:'Stated',open:'Left open',out:'Ruled out'};

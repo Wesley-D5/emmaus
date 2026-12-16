@@ -66,6 +66,11 @@ export const startingPoints=[
     ['peter','breakfast','Follow Peter into the water on the way to breakfast. Where have you smelled a fire like this one?'],
     ['peter','love','Hear three questions on a beach. Test a popular explanation of two Greek words for love.']
   ],'1pe 2pe'],
+  ['prophet','A prophet’s world','Can a warning change the ending?','scribe','jeremiah',[
+    ['jeremiah','winter','Follow one scroll through three audiences. Listen for the first person who reacts to what it says.'],
+    ['jeremiah','clay','Put a lump of wet clay beside a broken jar. Which future can still change shape?'],
+    ['jeremiah','silver','Weigh out the price of a field while an army surrounds the city. Decide what belongs in the jar.']
+  ],'jer'],
   ['women','Women in Acts','Whose words make a difference?','gate','women-acts',[
     ['women-acts','gate','Step inside a house full of people praying. Decide whose voice to trust when there is a knock at the gate.'],
     ['women-acts','clothes','Pick up a piece of clothing and ask what it can tell you about a disciple in Joppa.'],
@@ -120,7 +125,7 @@ export const startingPoints=[
     ['isaiah','case','A crowd has brought everything it needs for worship. Someone else is still waiting to be heard.'],
     ['corinth','empty-plate','Look around a crowded table. How can one person leave hungry while another has too much?'],
     ['romans','table','Make room at a meal for two people who disagree about what they can eat.']
-  ],'isa jer hos jol oba mic nam zep hag mal'],
+  ],'isa hos jol oba mic nam zep hag mal'],
   ['questions','Hard questions','What about the passages that trouble me?','whirlwind','wisdom',[
     ['wisdom','wild','Listen to the questions God asks a suffering man. How much do the answers explain?'],
     ['psalms','how-long','Make room for a prayer that ends in darkness.'],

@@ -4,6 +4,33 @@ import {plain} from './spelling.js';
 // occurrences when both the ordered match and the expected count agree.
 // Numbers always refer to the token's position among uses of that lemma.
 const highlights={
+  'H0877 Jeremiah 2:13':[
+    [/cracked cisterns/giu,[[0,1]],['NLT']],
+    [/cisterns|wells/giu,[[0],[1]]]
+  ],
+  'H3925G Jeremiah 9:20':[
+    [/teach(?= your daughters)/giu,[[0]],['NIV','NLT']]
+  ],
+  'H1692 Jeremiah 13:11':[
+    [/clings?|cleaveth|cleave|fastened|bound/giu,[[0],[1]]]
+  ],
+  'H0784 Jeremiah 20:9':[
+    [/like a fire(?=\.)/giu,[[0]],['NLT']]
+  ],
+  'H7965I Jeremiah 29:7':[
+    [/peace and prosperity|well-being|prosperity|prospers?|thrives?|peace|welfare/giu,[[0],[1],[2]]]
+  ],
+  'H6780 Jeremiah 33:15':[
+    [/shoot(?= of righteousness)/giu,[[0]],['YLT']]
+  ],
+  'H1865 Jeremiah 34:17':[
+    [/freedom(?= for you|, each)/giu,[[0],[1]],['BSB']],
+    [/freedom(?= to your|’ for you)|release(?= to your| to you)/giu,[[0],[1]],['NIV','NRSV']],
+    [/freedom|liberty|release|free/giu,[[0],[1]]]
+  ],
+  'H3196 Jeremiah 35:6':[
+    [/wine/giu,[[0],[1]]]
+  ],
   'G0057 Acts 17:23':[
     [/unknown(?= god)/giu,[[0]]]
   ],
@@ -180,6 +207,18 @@ export function alignedTerms(id,ref,tr,verse,n){
 // Only add a translation clue where the reader could otherwise draw a false
 // one-to-one link. Do not label an English phrase if the detail is implicit.
 const wording={
+  'H0877 Jeremiah 2:13 NLT':'The Hebrew says cisterns twice. The NLT folds the two descriptions into one phrase.',
+  'H3925G Jeremiah 9:20 NIV':'The Hebrew verb appears once. The NIV repeats it to make the second group of learners clear.',
+  'H3925G Jeremiah 9:20 NLT':'The Hebrew has one command to teach. The NLT repeats it in the second half.',
+  'H3871 Jeremiah 17:1 NLT':'This translation describes stony hearts. Compare the writing tablets in the BSB to see the Hebrew picture.',
+  'H5162H Jeremiah 18:8 NLT':'The NLT tells you the result. God will spare the nation. Compare the BSB for the verb describing the change of course.',
+  'H0784 Jeremiah 20:9 NLT':'The NLT repeats the picture for the heart and bones. The Hebrew names the fire once.',
+  'H8254 Jeremiah 32:9 NLT':'The NLT speaks of paying. Compare the next verse for how the silver was measured.',
+  'H3976 Jeremiah 32:10 NLT':'The NLT mentions weighing the silver and leaves the instrument unstated. The BSB names the scales.',
+  'H1865 Jeremiah 34:17 BSB':'The final “freedom” in this translation explains the previous one. The Hebrew has two uses.',
+  'H1865 Jeremiah 34:17 NIV':'The final “freedom” explains the previous one. The Hebrew uses the word twice.',
+  'H1865 Jeremiah 34:17 NRSV':'The final “release” explains the second use of the Hebrew noun.',
+  'H2940 Jeremiah 48:11 NLT':'The NLT describes the result as smooth. The Hebrew names the flavor and says it has stayed the same.',
   'H5518A Ecclesiastes 7:6 NLT':'The NLT keeps the sound of the fire and leaves out the pot. Compare the BSB to see the second half of the Hebrew wordplay.',
   'H2142 Ecclesiastes 9:15 NLT':'The NLT makes the failure to remember concrete. Nobody thinks to thank the rescuer.',
   'H2142 Ecclesiastes 12:1 NLT':'The Hebrew gives a positive command to remember. The NLT expresses it as a warning against forgetting.',

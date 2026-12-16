@@ -120,6 +120,11 @@ const BLOCKS = {
       inText('a time '+left+' and a time '+right,source,'seasons');
     }
   },
+  deed(b){
+    for(const key of ['title','task','note'])need(b,key);
+    if(b.ref!=='Jeremiah 32:9–14')err('The scale follows Jeremiah 32:9–14');
+    inText('seventeen shekels',passageText(b.ref),'transaction');
+  },
   ledger(b){
     for(const key of ['title','task','note'])need(b,key);
     if(b.ref!=='Luke 16:5–7')err('The two bills exercise uses Luke 16:5–7');

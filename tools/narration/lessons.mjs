@@ -74,7 +74,7 @@ const phrase=(...pieces)=>pieces.flat(6).map(plain).filter(Boolean).map(sentence
 const labelsByType={text:'Teaching',heading:'Part',scripture:'Scripture',callout:'Observation',word:'Word study',chiasm:'Mirror pattern',
   parallel:'Poetry',timeline:'Timeline',thread:'Follow the thread',compare:'Compare',pairs:'Pairs',steps:'Steps',cards:'Review cards',
   quiz:'Check yourself',reflect:'Reflection',practice:'Practice',structure:'Structure',layers:'Layers',quote:'Consider',scene:'Interlude',
-  stats:'Numbers',journey:'Map',arrange:'Put in order',observe:'Close reading',decision:'At a crossroads',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',measure:'Market experiment',seasons:'Find the pair',ledger:'Rewrite the bills',lyre:'Play a refrain',voices:'Read together'};
+  stats:'Numbers',journey:'Map',arrange:'Put in order',observe:'Close reading',decision:'At a crossroads',evidence:'Weigh the evidence',gallery:'Illustration',trace:'Find the word',measure:'Market experiment',seasons:'Find the pair',deed:'Weigh the silver',ledger:'Rewrite the bills',lyre:'Play a refrain',voices:'Read together'};
 const short=(s,max=64)=>s.length<=max?s:s.slice(0,max-1).replace(/\s+\S*$/,'')+'…';
 
 // Lexicon glosses use compact dictionary conventions. Give the spoken
@@ -211,6 +211,9 @@ function compile(c,lesson,number) {
         add('Pair '+(n+1)+' · Answer',make('And a time '+right,question),{part:n,kind:'answer',pause:true});
       });
       add('After the last pair',make(b.note),{kind:'answer'});break;
+    case 'deed':
+      add(label,make(header,where(b.ref),passage(b.ref),b.task),{kind:'prompt'});
+      add('What belongs in the jar?',make(b.note),{pause:true,kind:'answer'});break;
     case 'ledger':
       add(label,make(header,where(b.ref),passage(b.ref),b.task),{kind:'prompt'});
       add('Whose share was it?',make(b.note),{pause:true,kind:'answer'});break;

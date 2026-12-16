@@ -66,6 +66,7 @@ export const castCovers={
   "david-ittai":"wilderness"
 };
 export const journeyCovers={
+  "ink":"jer-36",
   "promise":"gen-12",
   "camp":"num-2",
   "crossing":"jos-3",

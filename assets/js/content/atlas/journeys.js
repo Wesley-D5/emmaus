@@ -92,6 +92,24 @@ export const JOURNEYS = [
     ],
   },
   {
+    id: 'ink', title: 'Jeremiah’s scattered readers', art: 'scribe', book: 'Jeremiah 1–52',
+    question: 'Where do the words go when the people are scattered?',
+    note: 'This is a map of scenes, including a place remembered in a warning and a voice heard in a poem. It follows the book’s order. The pin at Anathoth shows a proposed location for the town. The exact field is unknown.',
+    stops: [
+      ['anathoth', 'Jeremiah 1:1–3', 'A place for the first line', 'A book that will address nations begins by locating a family in one small town. Listen for the names of kings that stretch the first sentence across a lifetime.'],
+      ['jerusalem', 'Jeremiah 7:1–7', 'One gate, two kinds of traffic', 'People are on their way into the temple. Ask what is happening to people they might have passed on the way there.'],
+      ['shiloh', 'Jeremiah 7:12–14', 'Go and see', 'The speaker asks people in Jerusalem to consider an older place of worship. What assumption about the security of their own city is at stake?'],
+      ['babylon-1', 'Jeremiah 29:4–7', 'An address for a letter', 'Place yourself at the receiving end. The prophet asks you to build, plant and pray for the city where you have been forcibly resettled. Which of these instructions would take the most time?'],
+      ['ramah-1', 'Jeremiah 31:15–17', 'A mother’s voice', 'The poem lets us hear Rachel weeping for absent children. Listen for the word that changes an empty road into a possible way home.'],
+      ['anathoth', 'Jeremiah 32:6–9', 'A field beyond the walls', 'Jeremiah is confined in Jerusalem. The field he buys is here, in his hometown. How can a transaction in one place affect the future of another?'],
+      ['jerusalem', 'Jeremiah 36:8–10', 'A reader in a doorway', 'Baruch reads a scroll aloud where people from many towns can hear him. Think of the number of places one reading might reach.'],
+      ['mizpah-3', 'Jeremiah 40:5–6', 'The people left in the land', 'After the fall of Jerusalem, Jeremiah joins a community under a new governor. Notice how few words it takes to describe the decision to stay.'],
+      ['bethlehem-1', 'Jeremiah 41:16–18', 'A pause near Bethlehem', 'The group stops nearby, at a place called Geruth Chimham. A governor has been killed. Who do the survivors fear will be held responsible?'],
+      ['tahpanhes', 'Jeremiah 43:5–8', 'Crossing into Egypt', 'Find the prophet and the scribe among the people taken to Egypt. Even here, the familiar opening of a message sounds again.'],
+      ['babylon-1', 'Jeremiah 52:31–34', 'A seat in a foreign city', 'The scene shifts to a royal table in Babylon. A prisoner changes clothes. Listen for what he receives every day, and ask what he has yet to get back.',false]
+    ],
+  },
+  {
     id: 'camp', title: 'When the camp moves', art: 'wilderness', book: 'Numbers 1–33',
     question: 'What can a map tell us about a wait, a disagreement and an unfinished journey?',
     note: 'These are selected scenes in reading order. The scouts travel ahead of the camp. Several sites are uncertain, and the wilderness itinerary cannot be traced on the ground with confidence.',

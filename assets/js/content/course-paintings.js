@@ -12,6 +12,7 @@ export const COURSE_PAINTINGS={
   "luke":{"cover":"luk-9","village":"luk-9","pairs":"mat-10","sisters":"jhn-12","barns":"luk-12","year":"mrk-11","fox":"mat-23","tower":"luk-14","coin":"luk-15","bills":"rom-13","gate":"luk-16","turn":"luk-17","roadside":"mrk-10","tears":"mat-21"},
   "ecclesiastes":{"cover":"ecc-3","river":"ecc-1","keys":"ecc-2","time":"ecc-3","rope":"ecc-4","threshold":"ecc-5","appetite":"ecc-6","name":"ecc-7","roofs":"ecc-8","runner":"ecc-9","flask":"ecc-10","waters":"ecc-11","spring":"ecc-12"},
   "women-acts":{"cover":"act-12","gate":"act-12","breath":"act-2","price":"act-4","clothes":"act-6","purple":"act-16","names":"act-17","seams":"act-18","daughters":"act-21","hearings":"act-24","house":"act-28"},
+  "jeremiah":{"cover":"jer-36","winter":"jer-36","branch":"jer-1","trial":"jer-26","clay":"jer-18","yoke":"jer-28","garden":"jer-29","heart":"jer-31","silver":"jer-32","liberty":"jer-34","ropes":"jer-38","cakes":"jer-44","scribe":"jer-45"},
   "numbers":{"cover":"num-13","camp":"num-2","cloud":"num-9","meat":"num-11","miriam":"num-12","scouts":"num-13","rock":"num-20","donkey":"num-22","sisters":"num-27","stages":"num-33"},
   "sabbath":{"cover":"psa-92","seventh":"gen-2","manna":"exo-16","house":"deu-5","field":"neh-10","gates":"neh-13","delight":"psa-92","hands":"mrk-3","release":"luk-13","today":"heb-4"},
   "galatians":{"cover":"gal-2","letter":"gal-1","roads":"gal-1","seat":"gal-2","faith":"gal-2","stars":"gal-3","child":"gal-4","women":"gen-21","freedom":"gal-5","loads":"gal-6"},

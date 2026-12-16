@@ -399,3 +399,38 @@
   .season-needle {transition:transform .55s cubic-bezier(.22,.8,.2,1);}
   .season-replies button {transition:background-color .2s;}
 }
+
+/* The purchase at Anathoth. The pans stay level as the beam tilts. */
+.deed-stage { position:relative; color:#ffe9bc; background:radial-gradient(ellipse at 50% 12%,#3e5457,#1b3541 65%,#122934); border-radius:19px; overflow:hidden; padding-bottom:15px; }
+.deed-drawing,.deed-labels { max-width:590px;width:100%;margin:auto; }
+.deed-drawing svg { width:100%;height:auto;display:block; }
+.deed-labels { display:grid;grid-template-columns:42% 42%;justify-content:space-between;text-align:center;font-size:clamp(12px,3.3cqi,17px);font-weight:600; }
+.deed-total { display:flex; align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;min-height:50px;padding:13px 0; }
+.deed-total strong,.deed-jar h4 { font:560 clamp(20px,5cqi,28px)/1.24 var(--font-display);letter-spacing:-.02em;}
+.deed-total strong { font-variant-numeric:tabular-nums;color:var(--text); }
+.deed-total span,.deed-result { font:500 clamp(14px,3.1cqi,17px)/1.45 var(--font-ui);color:var(--text-2); }
+.deed-total[data-exact=true] :is(strong,span),.deed-result { color:var(--accent); }
+.deed-weights,.deed-options { display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr)); }
+.deed-add,.deed-paper { display:flex;align-items:center;justify-content:center;min-height:48px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:14px;font:600 17px/1.25 var(--font-ui); }
+.deed-paper { gap:9px;padding:10px;font-size:16px; }
+.deed-paper i { color:var(--accent);flex:none; }
+.deed-paper svg { width:19px; height:19px; }
+.deed-paper i:last-child { visibility:hidden; }
+.deed-paper[aria-pressed=true] i:last-child { visibility:visible; }
+.deed-add:disabled { opacity:.45; }
+.deed-add:enabled:is(:hover,:focus-visible),.deed-paper:is(:hover,:focus-visible,[aria-pressed=true]) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,var(--surface)); }
+.deed-shop .act-bottom { gap:7px;margin-top:10px; }
+.deed-shop .act-bottom button { flex:1 auto;min-height:44px; }
+.deed-jar { border-top:1px solid var(--line-2);padding-top:20px;margin-top:18px; }
+.deed-jar h4 { margin:0 0 12px; }
+.deed-options { grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px; }
+.deed-jar>.btn { width:100%; }
+.deed-result:not(:empty) { padding-top:12px; }
+.deed-jar[data-filled=true] .deed-paper { color:var(--accent); }
+@container (max-width:417px) {
+  .deed-total { align-items:flex-start;flex-direction:column; }
+  .deed-options { grid-template-columns:1fr; }
+  .deed-paper { justify-content:flex-start; }
+  .deed-paper i:last-child { margin-left:auto; }
+  .deed-shop .act-bottom button { padding-inline:10px; }
+}

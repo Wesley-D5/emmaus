@@ -13,6 +13,7 @@ export const decision=(title,task,choices,note)=>({type:'decision',title,task,op
 export const arrange=(title,task,events,note)=>({type:'arrange',title,task,items:events.map(([title,ref,text])=>({title,ref,text})),note});
 export const journey=(route,step,title,task,note)=>({type:'journey',route,step,title,task,note});
 export const seasons=(title,ref,task,pairs,note)=>({type:'seasons',title,ref,task,pairs,note});
+export const deed=(title,ref,task,note)=>({type:'deed',title,ref,task,note});
 export const ledger=(title,ref,task,note)=>({type:'ledger',title,ref,task,note});
 export const measure=(title,ref,task,note)=>({type:'measure',title,ref,task,note});
 export const lyre=(title,ref,task,pattern,note)=>({type:'lyre',title,ref,task,pattern,note});

@@ -50,7 +50,7 @@ function home(query){
       small('compass','Surprise me','Mix five chapters','#/practice/mix','sky'),
     hasRecent?small('book','Recent reading','Practice what you read','#/practice/recent','violet'):
       small('path','Pick a book','Work through one at a time','#/practice?tab=books','violet'),
-    small('target','Find the place','39 map challenges','#/atlas?game=all','sky')
+    small('target','Find the place','40 map challenges','#/atlas?game=all','sky')
   ];
   const totals=h('div.pt-totals',h('div',h('b',String(p.done)),h('span',' of '+p.all.toLocaleString()+' chapters explored')),
     h('div.pt-total-strip',p.sections.map(s=>h('span',{title:s.name+' · '+s.done+' / '+s.all,'data-color':s.color,style:{flexGrow:Math.sqrt(s.all)}},tick(s.done,s.all)))));
