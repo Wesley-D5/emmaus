@@ -16,6 +16,8 @@ Emmaus is a free Bible reader and school. Open a passage, ask a question about a
 
 ## Living paintings
 
+[Download the offline field guide, painting index and short film](https://github.com/Wesley-D5/emmaus/releases/tag/living-paintings-2026.12).
+
 Open [Night skies](https://wesley-d5.github.io/emmaus/#/gallery/gen/15?collection=night) and choose **View collection**. Watch for a shooting star, or try **Breeze** on a landscape. Swipe or use the arrow keys to move between paintings. In the enlarged view, press 1, 2 or 3 to explore a detail, 0 to see the whole scene, or use **Original** to compare the still painting.
 
 The 1,189 chapters, 83 additional paintings and their previews use small scene files downloaded as needed. Each scene describes how light, water, fabric and plants respond to the weather. The 56 night scenes have individual paths for shooting stars. Six terrain maps use a separate lighting effect beneath the place names. The app respects reduced motion. Devices without WebGL 2 use simpler lighting and particles. Save paintings in Downloads to take the scenes offline.

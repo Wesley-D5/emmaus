@@ -13,7 +13,7 @@ import {paintingFiles,themes,themedArt} from '../lib/gallery-sets.js';
 import {storyArt} from '../lib/story-art.js';
 import {ic,lessonHref} from '../lib/school.js';
 import {artOf,artThumb} from '../lib/painting.js';
-import {staticHost,recordingAddress,publicTimings} from '../lib/distribution.js';
+import {staticHost,releaseRoot,recordingAddress,publicTimings} from '../lib/distribution.js';
 import {cedarReady,forgetCedar} from '../lib/cedar.js';
 import {bibleTracks} from '../lib/audio.js';
 import {toast} from '../lib/ui.js';
@@ -67,6 +67,16 @@ export default async function view({query}){
   const el=h('div.preferences.downloads',heading,h('div.download-grid',
     h('section.card.set-card',h('h2','Save for offline use'),tabs,fields,result,status,help),
     h('section.card.set-card',h('h2','On this device'),meter,savedRows)));
+
+  if(staticHost){
+    const base=releaseRoot+'living-paintings-2026.12/Emmaus-';
+    el.append(h('section.card.set-card',h('h2','Living paintings'),
+      h('p.download-tip','Save the field guide and open it in your browser to read the Berean Standard Bible and explore 1,272 paintings offline.'),
+      h('div.download-fields',
+        h('a.front-more',{href:base+'field-guide.html'},'Field guide · 69 MB'),
+        h('a.front-more',{href:base+'paintings.csv'},'Painting index · CSV'),
+        h('a.front-more',{href:base+'wildflowers-to-stars.mp4'},'From wildflowers to stars · MP4 · 76 MB'))));
+  }
 
   function bookFields(){
     fields.append(select('Book',BOOKS.map((book,i)=>[i,book.name]),b,id=>{b=+id;c=0;draw()}),
