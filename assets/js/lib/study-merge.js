@@ -61,7 +61,7 @@ export function joinStudy(old,left,right,refKey){
   const local=structuredClone(left),remote=structuredClone(right);
   if(old){
     const x=local.data,y=remote.data,z=old.data;
-    const resolve={courses:course,plans:plan};
+    const resolve={courses:course,plans:plan,excerpts:newer};
     for(const k of fields(x,y)){
       if(['guide','history','memory','streak','practice','settings'].includes(k))continue;
       align(z[k],x[k]||={},y[k]||={},resolve[k]);

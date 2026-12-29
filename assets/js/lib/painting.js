@@ -1,6 +1,7 @@
 // Full paintings, small prints and the illustrated reader share one set
 // of scene coordinates. Keep the original image in place for print, still
 // mode, offline fallbacks and browsers without WebGL 2.
+import {endTurn} from './scene-turn.js';
 import {centers} from '../content/portrait-centers.js';
 import {paintingId} from './art-motion.js';
 import {storyFiles} from '../content/story-files.js';
@@ -860,7 +861,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       size();
     },
     destroy(){
-      closed=true;living.destroy();run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
+      closed=true;endTurn(el);living.destroy();run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
       mq.removeEventListener('change',run);document.removeEventListener('visibilitychange',run);
       sky.width=sky.height=0;
     },

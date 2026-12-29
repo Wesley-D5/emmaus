@@ -1,3 +1,7 @@
+import {chooseText,cancelText} from '../lib/text-marks.js';
+import {immerseBadge} from '../lib/immersive-controls.js';
+import {holdScene,revealScene} from '../lib/scene-turn.js';
+import {navPair} from '../lib/navigation.js';
 import {verseRail,verseScroller,enterChapter} from '../lib/verse-rail.js';
 import {chapterSwipe} from '../lib/page-turn.js';
 import {phraseLabel,senseInVerse} from '../lib/word-meaning.js';
@@ -76,7 +80,7 @@ export default async function reader(ctx) {
   const moreBtn = h('button.tool-btn.read-more', { 'aria-label':'More reading tools', html:icon('sliders'), onclick:e=>readerTools(e.currentTarget) });
   parBtn.classList.add('tool-compare'); ilBtn.classList.add('tool-words'); panelBtn.classList.add('tool-study');
   const searchBtn=h('button.tool-btn.find-text',{'aria-label':'Search and commands',title:'Search',html:icon('search'),onclick:()=>openPalette()});
-  const exit=h('button.tool-btn.reader-back',{'aria-label':'Back',title:'Back',html:icon('back'),onclick:()=>$('.nav .back-btn')?.click()});
+  const exit=navPair(true);
   listenBtn.classList.add('reader-audio');
   const bar = h('header.reader-bar',exit,
     h('button.tool-btn.nav-arrow', { 'aria-label': 'Previous chapter', html: icon('chev-l'), onclick: () => step(-1) }),
@@ -142,7 +146,7 @@ export default async function reader(ctx) {
 
   let readingHash=location.hash;
   async function load(cx, initial = false) {
-    readingHash=location.hash;
+    cancelText();readingHash=location.hash;
     const [bid, ch, v1, v2] = cx.params;
     if (!bid) { const l = lastRead(); location.replace(refHref(chRef(l ? l.b : 42, l ? l.c : 1))); return; }
     const nb = bookIndex(bid);
@@ -198,7 +202,7 @@ export default async function reader(ctx) {
       activeWord=null;
     }
     el.removeAttribute('aria-busy');
-    render();
+    render(dir);
     if(!same&&!initial)enterChapter(chapterEl,dir,false);
     if(!same)pushHistory(b,c);
     loadedAt=Date.now();
@@ -222,7 +226,7 @@ export default async function reader(ctx) {
       history.replaceState(history.state,'',path+(query.size?'?'+query:''));
     }
     readingHash=location.hash;
-    if (fv && fv <= verses.length) {
+    if (fv && fv <= verses.length&&!cx.readerReturn) {
       const to = clamp(+v2 || fv, fv, verses.length);
       sel=new Set(linkedVerses(cx.query.get('verses'),fv,to,verses.length));
       active = fv; paintSelection(); renderPanel(); renderSelBar();
@@ -289,6 +293,8 @@ export default async function reader(ctx) {
     }
     if(!art){
       art=painting(storyArt(b,c),{seed:BOOKS[b].id+c});
+    }
+    if(art.el.parentElement!==target){
       target.replaceChildren(art.el);
       stopLooking=peek(target.closest('.ch-head'),art,$('.ch-tilt',chapterEl),$('.ch-moving',chapterEl));
       if(mounted)art.mount();
@@ -305,10 +311,12 @@ export default async function reader(ctx) {
     const study=$('.ch-question',chapterEl);
     study?.classList.toggle('answered',!!state.discoveries[b+'.'+c]);
   }
-  function render() {
+  function render(dir=0) {
     const bk = BOOKS[b];
     const greek = b >= 39;
-    removeArt();
+    const sameArt=art?.el.dataset.art===storyArt(b,c);
+    const held=!sameArt&&!cinema?holdScene(art):null;
+    if(!sameArt)removeArt();else{stopLooking?.();stopLooking=null}
     const sub=storyTitle(b,c)||outlineAt(b,c)?.label||'';
     const version=translation(settings.translation).name+(settings.parallel?' · '+translation(settings.parallel).name:'');
     const text=h('div.ch-name',
@@ -319,8 +327,8 @@ export default async function reader(ctx) {
       h('button.ch-guide-open',{onclick:showChapterStudy,title:'Chapter study','aria-label':'Study this chapter'},symbol('target'),h('span','Study')),
       h('a.ch-map-open',{href:chapterMap(b,c),title:'Open in the atlas','aria-label':'Open in the atlas'},symbol('map'),h('span','Map')));
     const illustration={title:title(),caption:sub,seed:bk.id+c,readAlong:openVerseView};
-    const along=h('button.ch-along.art-expand',{type:'button',title:'Read along in full screen',
-      'aria-label':'Read along in full screen',onclick:openVerseView},symbol('quote'),h('span','Read along'));
+    const along=h('button.ch-along.art-expand',{type:'button',title:'Immerse · Listen with the words and artwork in full screen',
+      'aria-label':'Immerse · Read along in full screen',onclick:openVerseView},immerseBadge(),h('span','Immerse'));
     const panorama=h('button.ch-world.art-expand',{title:'Full screen panorama','aria-label':'Explore chapter panorama',type:'button',
       onclick:e=>openArt(storyArt(b,c),{...illustration,immersive:true,opener:e.currentTarget})},symbol('compass'),h('span','Panorama'));
     const tilt=h('button.ch-tilt.art-expand',{type:'button',hidden:true},symbol('tilt'));
@@ -371,9 +379,13 @@ export default async function reader(ctx) {
       if(label)$('div',a).append(h('span.ch-next-title',label));
     });
     chapterEl.replaceChildren(head, ...(queue?[queueBanner(queue)]:[]), body, foot);
-    updateArt();paintProgress();rail.reset();
+    updateArt();revealScene(art,held,dir);paintProgress();rail.reset();
     if (second && !interlinear) {
       $$('.vcell',body).forEach(node=>{node.dataset.edition=node.classList.contains('alt')?settings.parallel:settings.translation;});
+    }
+    for(const part of $$('.v .vt',body)){
+      const tr=part.closest('.vcell')?.dataset.edition||settings.translation;
+      part.dataset.scripture=[b,c,part.closest('.v').dataset.v,tr].join('.');
     }
     document.title = `${title()} · Emmaus`;
     observeEnd(foot);
@@ -391,6 +403,7 @@ export default async function reader(ctx) {
   }
 
   // ---------------------------------------------------------------- selection
+  let alternateText=false;
   function paintSelection() {
     $$('.v', chapterEl).forEach((n) => { const v = +n.dataset.v; n.className = n.className.replace(/\b(hl(-\w+)?|has-note|has-mark|sel|active)\b/g, '').replace(/\s+/g, ' ').trim(); const extra = verseClasses(v); if (extra) n.className += ` ${extra}`; if (v === active) n.classList.add('active'); });
   }
@@ -400,6 +413,7 @@ export default async function reader(ctx) {
     if (!vn || e.target.closest('a')) return;
     if (window.getSelection()?.toString().length > 1) return;
     const v = +vn.dataset.v;
+    alternateText=!!e.target.closest('.vcell.alt');
     if (w) { sel = new Set([v]); active = v; tab = 'words'; activeWord = +w.dataset.w; openPanel(); }
     else if (sel.has(v) && active === v) { sel.delete(v); active = sel.size ? [...sel].pop() : null; }
     else { if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !matchMedia('(hover: none)').matches) sel = new Set(); sel.add(v); active = v; activeWord = null; }
@@ -417,6 +431,50 @@ export default async function reader(ctx) {
   function shareVerses(list){
     shareSelection({b,c,list,tr:settings.translation,verses,key:passageArt(selectionRef())});
   }
+  function moreVerses(anchor,list){
+    const start=active||list.at(-1);
+    const explicit=new Set(list);
+    let individual=false;
+    const heading=h('div.menu-title',title());
+    const hint=h('p.step-help');
+    const mode=h('button.range-mode',{type:'button',onclick:()=>{individual=!individual;update()}});
+    const grid=h('div.vv-picker.more-verse-grid',verses.map((line,i)=>h('button',{type:'button',
+      disabled:!line,'aria-label':'Verse '+(i+1),onclick:()=>{
+        const n=i+1;
+        if(individual){
+          if(explicit.has(n))explicit.delete(n);else explicit.add(n);
+          update();return;
+        }
+        for(let v=Math.min(start,n);v<=Math.max(start,n);v++)if(verses[v-1])explicit.add(v);
+        commit(n);
+      }
+    },String(i+1))));
+    function commit(n){
+      if(!explicit.size)return;
+      closeMenu();sel=new Set(explicit);active=n||[...sel].at(-1);activeWord=null;
+      paintSelection();renderSelBar();renderPanel();rail.indicate(active);
+    }
+    const done=h('button.btn.range-apply',{onclick:()=>commit()},'Apply');
+    function update(){
+      hint.textContent=individual?'Tap to add or remove individual verses.':'Choose the other end of your range from verse '+start+'.';
+      mode.textContent=individual?'Select a range':'Pick individually';
+      done.disabled=!explicit.size;done.textContent='Use '+explicit.size+(explicit.size===1?' verse':' verses');
+      for(const [i,button] of [...grid.children].entries())button.setAttribute('aria-pressed',String(explicit.has(i+1)));
+    }
+    update();
+    popMenu(anchor,[heading,hint,grid,h('div.range-footer',mode,done)]);
+    requestAnimationFrame(()=>grid.children[start-1]?.scrollIntoView({block:'nearest',behavior:'instant'}));
+  }
+  function textSelection(list){
+    const targets=list.map(v=>{
+      const row=$('.v[data-v="'+v+'"]',chapterEl);
+      return row&&(alternateText&&$('.vcell.alt .vt',row)||$('.vt',row));
+    }).filter(Boolean);
+    chooseText(targets,{onDone:commit=>{
+      if(!commit||!mounted)return;
+      sel.clear();active=null;paintSelection();renderSelBar();renderPanel();
+    }});
+  }
   function renderSelBar() {
     const list = selectedList();
     selBar.classList.toggle('show', list.length > 0);
@@ -426,6 +484,10 @@ export default async function reader(ctx) {
     const clip=list.length>1&&list.at(-1)-list[0]===list.length-1;
     const playTitle='Listen from verse '+list[0]+(clip?' or play selection':'');
     selBar.replaceChildren(
+      h('div.sel-mode-row',
+        h('span.sel-count',list.length>1?list.length+' verses':'Verse '+list[0]),
+        h('button.sel-more',{type:'button',onclick:e=>moreVerses(e.currentTarget,list)},'More verses'),
+        h('button.sel-text',{type:'button',onclick:()=>textSelection(list)},'Select text')),
       h('span.sel-label', list.length === 1 ? formatRef(selectionRef(), { short: true }) : `${list.length} verses`),
       h('div.sel-colors', HL_COLORS.map((col) => h(`button.dot.dot-${col}`, { 'aria-label': `Highlight ${col}`, onclick: (e) => { gs.forEach((g) => setHighlight(g, col)); burstFrom(e.currentTarget, { count: 14, power: 0.45 }); } })),
         h('button.dot.dot-none', { 'aria-label': 'Remove highlight', html: icon('x'), onclick: () => gs.forEach((g) => setHighlight(g, null)) })),
@@ -651,7 +713,7 @@ export default async function reader(ctx) {
     const option = (symbol,name,action) => h('button.menu-item', {onclick:()=>{closeMenu();action();}},
       h('b',{html:icon(symbol)}),h('span',h('strong',name)));
     popMenu(anchor,[h('div.menu-title','Reading tools'),
-      option('expand','Verse view',openVerseView),
+      option('expand','Immerse',openVerseView),
       option('list',sel.size?'Add selection to playlist':'Add chapter to playlist',addSelection),
       option('volume','Choose narrator',()=>player.voices(anchor)),
       option('columns',settings.parallel?'Compare with '+settings.parallel:'Compare translations',()=>trMenu(anchor,true)),
@@ -676,7 +738,7 @@ export default async function reader(ctx) {
           if(!parallel){
             const [base,raw]=location.hash.split('?');
             const query=new URLSearchParams(raw);
-            query.set('t',t.id);history.replaceState(history.state,'',base+'?'+query);
+            query.set('t',t.id);history.replaceState(history.state,'',base+'?'+query);readingHash=location.hash;
           }
           if (parallel && interlinear) setInterlinear(false); else reload();
         },
@@ -885,10 +947,27 @@ export default async function reader(ctx) {
   }});
   $('.spacer',bar).append(rail.el);
   const stopSwipe=chapterSwipe({host:main,reader:el,chapter:chapterEl,step,
-    blocked:()=>!!cinema||el.classList.contains('sheet-up')||viewingArt()||menu.isOpen||player.menuOpen,
+    blocked:()=>!!cinema||document.body.classList.contains('excerpt-open')||el.classList.contains('sheet-up')||viewingArt()||menu.isOpen||player.menuOpen,
     destination:d=>{const n=destination(d);return n?formatRef(chRef(n.b,n.c)):null}
   });
-  const back=readingPlace();
+  function readingSnapshot(){
+    if(!mounted||!verses.length||el.hasAttribute('aria-busy'))return null;
+    const here=recordPlace();
+    return {b,c,tr:currentEdition,hash:readingHash,selected:selectedList(),active,
+      ...(scrollY>20?here:null),focus:here?.v||active||null};
+  }
+  function restoreVisit(back){
+    if(!back||b!==back.b||c!==back.c)return;
+    const map=v=>renumber(b,c,v,back.tr,currentEdition);
+    sel=new Set(back.selected.map(map).filter(v=>verses[v-1]));
+    active=map(back.active);if(!sel.has(active))active=[...sel][0]||null;
+    paintSelection();renderSelBar();renderPanel();
+    if(back.v){
+      scroller.cancel();rail.indicate(map(back.v));
+      anchor.pin({...back,y:back.y*innerHeight/(back.height||innerHeight)})();
+    }else if(!cinema)window.scrollTo({top:0,behavior:'instant'});
+  }
+  const back=ctx.readerReturn||readingPlace();
   const saved=rememberedVerse();
   // Explicit references and playlist links always win. Only a Continue
   // action can opt in to the on-device bookmark across visits.
@@ -898,7 +977,7 @@ export default async function reader(ctx) {
   const sameChapter=back&&ctx.params[0]===BOOKS[back.b].id&&+ctx.params[1]===back.c;
   const resume=back&&(!ctx.params[0]||sameChapter&&(!ctx.params[2]||back.hash===location.hash))
     &&!['listen','study','view','range','queue'].some(k=>ctx.query.has(k));
-  if(resume){
+  if(resume&&!ctx.readerReturn){
     const query=new URLSearchParams(ctx.query);
     if(back.hash===location.hash)query.delete('t');
     query.delete('verses');query.delete('resume');
@@ -916,11 +995,7 @@ export default async function reader(ctx) {
   leaveReadingAt(null);
   await load(ctx, true);
   if(resume){
-    const map=v=>renumber(b,c,v,back.tr,currentEdition);
-    sel=new Set(back.selected.map(map).filter(v=>verses[v-1]));
-    active=map(back.active);if(!sel.has(active))active=[...sel][0]||null;
-    if(sel.size){paintSelection();renderSelBar();renderPanel()}
-    if(back.v)afterMount=()=>{rail.indicate(map(back.v));anchor.pin(back)()};
+    afterMount=()=>restoreVisit(back);
   }else if(continueHere&&saved.v>1&&verses.length){
     const v=renumber(b,c,saved.v,saved.tr,currentEdition);
     if(v&&v<=verses.length)afterMount=()=>{
@@ -941,7 +1016,11 @@ export default async function reader(ctx) {
       queuePlace();
     },
     get title() { return title(); },
-    update: (cx) => load(cx, false),
+    async update(cx){
+      const id=loadToken+1;
+      await load(cx,false);
+      if(id===loadToken&&mounted&&cx.readerReturn)restoreVisit(cx.readerReturn);
+    },
     key(e) {
       if (menu.isOpen || player.menuOpen || cinema || e.defaultPrevented) return;
       if(e.key==='Escape'&&el.classList.contains('sheet-up')){hideSheet();return}
@@ -958,12 +1037,8 @@ export default async function reader(ctx) {
       else if (e.key.toLowerCase() === 's') togglePanel();
       else if (e.key === 'Escape' && sel.size) { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); }
     },
-    beforeLeave(){
-      if(!mounted||!verses.length)return;
-      const here=recordPlace();
-      leaveReadingAt({b,c,tr:currentEdition,hash:readingHash,selected:selectedList(),active,...(scrollY>20?here:null),
-        focus:here?.v||active||null});
-    },
+    readingSnapshot,
+    beforeLeave(){leaveReadingAt(readingSnapshot())},
     destroy() {
       removeEventListener('resize',reflowPage);
       removeEventListener('scroll',queuePlace);

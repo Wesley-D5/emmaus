@@ -1,3 +1,5 @@
+import {attachTextSelection} from './lib/text-marks.js';
+import {navPair,trackVisit,labelVisit,installedTravel} from './lib/navigation.js';
 import {setupReturnPlaces,saveReturn,getReturn,resumeReturn} from './lib/return-place.js';
 import {arrive,containKeys,markCurrent,routeDirection,setupExperience,swipeSheet} from './lib/experience.js';
 import {restoreStudyEdition} from './lib/study-url.js';
@@ -113,7 +115,7 @@ function buildShell() {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const links = h('div.nav-links', h('i.nav-pill'), NAV.map((n) => h('a', { href: n.href, 'data-nav': n.key, html: `${icon(n.icon)}<span>${n.label}</span>` })));
   const nav = h('nav.nav', { 'aria-label': 'Main' },
-    h('button.icon-btn.back-btn', { 'aria-label': 'Back', title: 'Back', hidden: true, onclick: goBack, html: icon('back') }),
+    navPair(),
     h('a.brand', { href: '#/', 'aria-label': `${CONFIG.name} home`, html: `${LOGO}<span>${CONFIG.name}</span>` }),
     links,
     h('div.nav-tools',
@@ -205,8 +207,9 @@ let depth = 0, tracked = false;
 let stale = false;                    // a newer version has taken over; see “updates” below
 function trackEntry() {
   const i = history.state?.i;
-  if (typeof i === 'number') depth = i;
-  else { depth = tracked ? depth + 1 : 0; try { history.replaceState({ ...(history.state || {}), i: depth }, ''); } catch { /* ignore */ } }
+  const known=Number.isSafeInteger(i)&&i>=0;
+  depth=known?i:tracked?depth+1:0;
+  trackVisit(depth,known);
   tracked = true;
 }
 /** Where "up" leads from a page, for when there is nothing behind it to go back to. */
@@ -220,15 +223,10 @@ function parentOf(path) {
   for (const [re, to] of [[/^\/(practice\/.|cards)/, '#/practice'], [/^\/learn\/./, '#/learn'], [/^\/library\/./, '#/library'], [/^\/notes\/./, '#/notes'], [/^\/plans\/./, '#/plans'], [/^\/(word\/|words\/)/, '#/words'], [/^\/(words|search|context)\b/, '#/read']]) if (re.test(path)) return to;
   return '#/';
 }
-function goBack() {
-  if (depth > 0) { history.back(); return; }
-  history.replaceState(history.state, '', parentOf(parseHash().path));     // nothing behind this page: go up a level, in place
-  navigate();
-}
-function paintBack() {
-  const btn = $('.back-btn');
-  if (btn) btn.hidden = depth <= 0 && /^\/(read|listen|learn|library|atlas|explore|notes|practice)?\/?$/.test(parseHash().path);   // a tab's own front page, with nothing behind it
-}
+document.addEventListener('emmaus:up',()=>{
+  const parent=parentOf(parseHash().path);
+  if(parent!==location.hash)location.hash=parent;
+});
 
 const restoreTools = trackToolbars(settings, modalOpen);
 
@@ -246,8 +244,9 @@ async function navigate() {
   const { path, query, raw } = parseHash();
   const token = ++navToken;
   const priorDepth=depth,historyVisit=typeof history.state?.i==='number';
-  saveReturn(view,current,priorDepth);
-  trackEntry(); paintBack();
+  if(!departure||departure.visit!==current||departure.depth!==priorDepth||performance.now()-departure.at>1500)saveReturn(view,current,priorDepth);
+  departure=null;
+  trackEntry(); labelVisit();
   try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
   if (!route) { history.replaceState(history.state, '', '#/'); return navigate(); }
@@ -257,6 +256,8 @@ async function navigate() {
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
   const backPlace=getReturn(ctx,depth,historyVisit);
+  if(backPlace?.reading)ctx.readerReturn=backPlace.reading;
+  if(backPlace?.stage)ctx.stageReturn=backPlace.stage;
   const bar = $('.route-bar'); bar?.classList.add('on');
   restoreTools();
   let loaded = false;
@@ -270,7 +271,8 @@ async function navigate() {
       await updating.instance.update(ctx);
       if(token!==navToken||updating!==current)return;
       current.path=path;
-      resumeReturn(view,backPlace);
+      if(!backPlace?.reading)resumeReturn(view,backPlace);
+      labelVisit(current.instance.title);
       setActiveNav(route.nav); document.title = titleOf(current.instance);
       return;
     }
@@ -286,13 +288,13 @@ async function navigate() {
       endReveals();old?.instance?.destroy?.();
       view.replaceChildren(instance.el);
       if(!restoreStudyEdition(view,location.hash)&&!resumeReturn(view,backPlace))window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      setActiveNav(route.nav);
-    }, !!old);
+      labelVisit(instance.title);setActiveNav(route.nav);
+    }, !!old&&!STANDALONE);
     if (token !== navToken) return;   // a newer view took over while the animation was playing
     document.title = titleOf(instance);
     instance.mounted?.();
     reveal(view); hydrateWords(view); arrive(view);
-    if (!document.startViewTransition) view.firstElementChild?.classList.add('view-enter');
+    if (!document.startViewTransition||STANDALONE) view.firstElementChild?.classList.add('view-enter');
   } catch (e) {
     console.error(e);
     if (token !== navToken) return;
@@ -341,9 +343,25 @@ function tapAgain(e){
   }
 }
 buildShell();
+attachTextSelection();
 applyMotionPreference();
 setupExperience();
 setupReturnPlaces();
+// WebKit may already have reset the vertical position by the time it
+// delivers hashchange. Snapshot the departing view before traversal.
+let departure=null;
+function rememberDeparture(){
+  if(!current)return;
+  saveReturn(view,current,depth);
+  departure={visit:current,depth,at:performance.now()};
+}
+document.addEventListener('emmaus:leaving',rememberDeparture);
+addEventListener('popstate',()=>{
+  if(!departure&&current&&typeof history.state?.i==='number'&&history.state.i!==depth)rememberDeparture();
+});
+addEventListener('pagehide',rememberDeparture);
+addEventListener('pageshow',()=>{departure=null});
+if(STANDALONE)installedTravel();
 for(const nav of $$('.tabbar,.nav-links'))nav.addEventListener('click',tapAgain);
 matchMedia('(min-width:861px)').addEventListener?.('change',e=>{if(e.matches)closeSheet()});
 initPopovers();

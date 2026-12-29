@@ -107,7 +107,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     embedded.hidden=!isEmbed();
     row.classList.toggle('minimal',isEmbed()||failed);
     label.disabled=failed||isEmbed();
-    label.title=item?.verseView&&!dock.closest('dialog')?'Open verse view':'Return to the reading';
+    label.title=item?.verseView&&!dock.closest('dialog')?'Open Immerse':'Return to the reading';
     focus.hidden=!item?.verseView;
     play.disabled=loading&&(!state.canSeek||paused);
     prev.disabled=next.disabled=loading&&!state.canSeek;
@@ -498,7 +498,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       speak?h('button',{onclick:()=>chooseTrack(deviceTrack())},'Use device voice'):null);
     notify();
   }
-  function start(from=null,{fresh=false,alternative=null,silent=false,clip=null}={}){
+  function start(from=null,{fresh=false,alternative=null,silent=false,clip=null,positionAt=null}={}){
     if(!item||closed)return;
     const bookmark=!fresh&&from==null&&!clip?saved():null;
     if(active&&!passage&&clip)remember(true);
@@ -515,6 +515,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       if(bookmark.voice===track.id)point=bookmark.pos;
       else from=Math.max(0,bookmark.cue);
     }
+    if(Number.isFinite(positionAt)&&positionAt>=0)point=positionAt;
     if(from!=null)from=clamp(from,0,item.lines.length-1);
     seekingTo=from;
     const version=token;
@@ -646,7 +647,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     menu.open(anchor,[
       h('div.menu-title','Speed'),
       picks(RATES,v=>v+'×',setRate,v=>rate()===v),
-      item?.verseView&&!dock.closest('dialog')?option('expand','Verse view','Full screen with optional word highlighting',item.verseView):null,
+      item?.verseView&&!dock.closest('dialog')?option('expand','Immerse','Full screen with optional word highlighting',item.verseView):null,
       option('target',gallery?'Follow the paintings':'Follow the reading',following?(gallery?'Show the painting as it plays':'Scroll with the narration'):'Keep my place on screen',()=>setFollow(!following),following),
       item?.queue?option('skip-next','Continue to next reading',playOn?'Play automatically':'Stop after this reading',()=>setSetting(continueKey,!playOn),playOn):
       passage?option('book','Hear the whole chapter','Keep listening from this verse',()=>start(Math.max(passage.first,index),{fresh:true})):
@@ -654,6 +655,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       gallery?option('pause','Pause after each painting','Give me time to explore the picture',()=>setSetting('galleryPause',!settings.galleryPause),settings.galleryPause):
       lesson&&!journey?option('pause','Pause for activities','Wait for me before explanations and answers',()=>setSetting('lessonPause',!settings.lessonPause),settings.lessonPause):null,
       option('refresh','Start over','Return to the beginning',()=>start(passage?.first??null,{fresh:true,clip:passage})),
+      dock.closest('dialog.verse-view')?option('x','Stop listening','Keep this page open',()=>stop()):null,
       h('div.menu-title',sleepUntil?'Sleep timer · '+Math.ceil((sleepUntil-Date.now())/60000)+' min left':'Sleep timer'),
       picks([0,10,20,30,45,60],v=>v?v+' min':'Off',timer,v=>!v&&!sleepUntil)
     ]);
@@ -734,6 +736,11 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     start(first,{fresh:true});
   }
   return {dock,strip,excerpt,fromVerse,configure,refresh:notify,toggle,stop,start,jump,skip,pause,voices,chooseTrack,
+    cueProgress(i){
+      if(!active||!duration||!info||i<0||marks[i]==null)return null;
+      const seconds=time(),span=(marks[i+1]??duration)-marks[i];
+      return {seconds,fraction:clamp((seconds-marks[i])/Math.max(.04,span),0,1)};
+    },
     get sync(){return sync();},closeMenu:()=>menu.close(),
     get wordTiming(){return !!info?.w;},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},

@@ -69,6 +69,14 @@ export function combineBackup(raw,current,positions,refKey){
     ensure(verse(+key)&&['gold','rose','teal','lapis','violet'].includes(color));
     out.highlights[key]??=color;
   }
+  for(const [id,x] of Object.entries(input.excerpts||{})){
+    ensure(safeId(id)&&record(x)&&stamp(x.t)&&text(x.label)&&text(x.href)&&/^#\//.test(x.href)
+      &&['gold','rose','teal','lapis','violet'].includes(x.color)&&Array.isArray(x.parts)&&x.parts.length>0);
+    for(const p of x.parts)ensure(record(p)&&text(p.key)&&text(p.text)&&Number.isSafeInteger(p.a)&&p.a>=0
+      &&Number.isSafeInteger(p.z)&&p.z>p.a&&p.z-p.a===p.text.length);
+    out.excerpts??={};
+    if(!out.excerpts[id]||out.excerpts[id].t<x.t)out.excerpts[id]=x;
+  }
   for(const [key,d] of Object.entries(input.docs||{})){
     ensure(safeId(key)&&record(d)&&text(d.title)&&text(d.body)&&Array.isArray(d.verses)&&d.verses.every(verse));
     const local=out.docs[key];

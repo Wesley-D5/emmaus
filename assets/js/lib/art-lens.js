@@ -89,8 +89,8 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       if(/^[a-z0-9-]+$/.test(key))params.set('painting',key);
       window.location.hash=base+'?'+params;
     }:null);
-    const sing=startReading?h('button.world-follow',{type:'button','aria-label':'Read along',title:'Read along',
-      onclick:()=>{finish();startReading()}},glyph('quote'),h('span','Read along')):null;
+    const sing=startReading?h('button.world-follow',{type:'button','aria-label':'Immerse',title:'Immerse',
+      onclick:()=>{finish();startReading()}},glyph('quote'),h('span','Immerse')):null;
     const bar=h('div.world-buttons',sing,canTilt?tilt:null,pause,home,leave);
     const ui=h('div.world-controls',bar,hint);
     if(key==='dragon'||key==='dreamer')ui.classList.add('left-tools');

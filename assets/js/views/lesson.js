@@ -96,7 +96,7 @@ export default async function view(ctx) {
 
   let stop = null;
   return {
-    el, key:tools.key, title: `${lesson.title} · ${course.title}`,
+    el, key:tools.key,stageSnapshot:tools.stageSnapshot, title: `${lesson.title} · ${course.title}`,
     mounted() {
       art.mount();tools.mount();
       blocks.mounted();

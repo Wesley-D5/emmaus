@@ -5,7 +5,7 @@ import { h, plural, debounce } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { formatRef, refHref, fromGv, gv, parseRef, expandRef } from '../lib/ref.js';
 import { getVerseText, localId } from '../lib/bible.js';
-import { state, setHighlight, setNote, toggleBookmark, setReflection, exportData, importData, subscribe,
+import { state, setExcerpt, setHighlight, setNote, toggleBookmark, setReflection, exportData, importData, subscribe,
   docList, createDoc, updateDoc, deleteDoc, addToDoc, removeFromDoc } from '../lib/store.js';
 import { toast, openModal, copyText } from '../lib/ui.js';
 import { addToNote, groupVerses, groupRef, docTitle } from '../lib/notebook.js';
@@ -155,7 +155,7 @@ function lists(ctx) {
     }},'Clear filter'));
   const search = h('input', { type: 'search', placeholder: 'Filter…', 'aria-label': 'Filter' });
   search.addEventListener('input', () => { filter = search.value.toLowerCase(); render(); });
-  const counts = () => ({ mine: Object.keys(state.docs).length, notes: Object.keys(state.notes).length, highlights: Object.keys(state.highlights).length, bookmarks: Object.keys(state.bookmarks).length, reflections: Object.keys(state.reflections).length });
+  const counts = () => ({ mine: Object.keys(state.docs).length, notes: Object.keys(state.notes).length, highlights: Object.keys(state.highlights).length+Object.keys(state.excerpts).length, bookmarks: Object.keys(state.bookmarks).length, reflections: Object.keys(state.reflections).length });
   const newNote = () => { location.hash = `#/notes/${createDoc('')}`; };
 
   function verseItem(g, { color, note, t, onDelete }) {
@@ -202,7 +202,16 @@ function lists(ctx) {
       const docs = docList().filter((d) => !filter || `${d.title} ${d.body}`.toLowerCase().includes(filter));
       items=docs.map(docCard);
     } else if (tab === 'notes') items = Object.entries(state.notes).sort((a, b) => b[1].t - a[1].t).map(([g, n]) => verseItem(g, { color: state.highlights[g], note: n.text, t: n.t, onDelete: () => setNote(+g, '') }));
-    else if (tab === 'highlights') items = Object.entries(state.highlights).sort((a, b) => a[0] - b[0]).map(([g, color]) => verseItem(g, { color, note: state.notes[g]?.text, onDelete: () => setHighlight(+g, null) }));
+    else if (tab === 'highlights') {
+      const clips=Object.entries(state.excerpts).sort((a,b)=>b[1].t-a[1].t)
+        .filter(([,x])=>!filter||[x.label,...x.parts.map(p=>p.text)].join(' ').toLowerCase().includes(filter));
+      const quotes=clips.map(([id,x])=>h('article.card.note-item.excerpt-item',{style:{'--hl-c':'var(--c-'+x.color+')'}},
+        h('header',h('a',{href:x.href},x.label),h('time',when(x.t)),
+          h('button.del',{'aria-label':'Remove text highlight',title:'Remove text highlight',onclick:()=>setExcerpt(id,null),html:icon('trash')})),
+        h('p.serif',x.parts.map(p=>p.text).join(' '))));
+      items=quotes.concat(Object.entries(state.highlights).sort((a,b)=>a[0]-b[0]).map(([g,color])=>
+        verseItem(g,{color,note:state.notes[g]?.text,onDelete:()=>setHighlight(+g,null)})));
+    }
     else if (tab === 'bookmarks') items = Object.entries(state.bookmarks).sort((a, b) => b[1] - a[1]).map(([g, t]) => verseItem(g, { t, onDelete: () => toggleBookmark(+g) }));
     else {
       const entries = Object.entries(state.reflections);
@@ -260,7 +269,7 @@ function lists(ctx) {
     list,noMatch,
     h('div.note-storage',{html:icon('check')},h('span','Available offline on this device. Back up to keep a separate copy.')));
 
-  const offs = [subscribe('marks', () => render()), subscribe('docs', () => render())];
+  const offs = [subscribe('marks', () => render()),subscribe('excerpts', () => render()), subscribe('docs', () => render())];
   return { el, title: 'Notes', ready: render(), select:choose, destroy() { ticket++;offs.forEach((off) => off()); } };
 }
 

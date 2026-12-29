@@ -1,6 +1,8 @@
 // The same lesson can be read, heard, or worked through. Navigation between
 // the three uses stable block and cue numbers, independent of the viewport.
 import {h, $, $$} from './dom.js';
+import {lessonStage} from './lesson-stage.js';
+import {immerseBadge} from './immersive-controls.js';
 import {lessonTranscript} from './lesson-transcript.js';
 import {icon} from './icons.js';
 import {openModal} from './ui.js';
@@ -71,7 +73,7 @@ export function lessonReferences(refs,close=()=>{}) {
     getPassage(r,tr.value).then(vs=>{
       if(stamp!==version)return;
       const items=vs.slice(0,24).filter(v=>v.text);
-      const text=items.map(v=>h('span',h('sup',r.c===r.ce?v.v:v.c+':'+v.v),v.text+' '));
+      const text=items.map(v=>h('span',h('sup',r.c===r.ce?v.v:v.c+':'+v.v),h('span',{dataset:{scripture:[r.b,v.c,v.v,tr.value].join('.')}},v.text),' '));
       if(!items.length)text.push(h('span','This verse is absent from the chosen edition.'));
       if(vs.length>24)text.push(h('a.ref',{href,onclick:close},'Continue reading'));
       body.replaceChildren(...text);
@@ -156,7 +158,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   const refs=lessonPassages(lesson);
   const tracks=lessonTracks(course.id,lesson.id,['olive','cedar']);
   let openWindow=null,current=-1,last=-1,visible=0,queued=false,marked=null,sub=null,alive=true;
-  let transcript=null,trackInfo=null,narrator='';
+  let stage=null,transcript=null,trackInfo=null,narrator='';
   const titles=lesson.blocks.map((b,i)=> b.title||formatRef(b.ref||'')||script?.map[script.starts[i]]?.l||TYPE[b.type]);
   const indexRows=lesson.blocks.map((b,i)=>h('button.ls-outline-item',{class:b.type==='heading'?'part':'',onclick:()=>move(i)},h('i',String(i+1).padStart(2,'0')),h('span',titles[i])));
   const outline=h('nav.ls-outline',{'aria-label':'Lesson sections'},h('div.ls-side-label','In this lesson'),h('div.ls-outline-list',indexRows));
@@ -168,6 +170,9 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   const sections=h('button.section-at',{'aria-label':'Lesson outline',title:'Lesson outline',onclick:()=>openSheet('outline')},
     h('span',sectionNumber,' / '+nodes.length),h('small','Outline'));
   const pager=h('div.section-pager',{role:'group','aria-label':'Lesson sections'},previous,sections,forward);
+  const immerse=h('button.ls-immerse',{type:'button',title:'Listen with pictures and a scrolling transcript',onclick:()=>openStage()},immerseBadge(),'Immerse');
+  const openHere=action('Immerse from here','expand',()=>openStage('here'),'ls-full');
+  openHere.replaceChildren(immerseBadge(),h('span','Immerse'));
   const mini=action('Listen here','play',()=>player.jump(script.starts[visible]),'ls-listen-here');
   const tools=h('div.ls-tools',h('div.ls-tools-in',
     h('a.ls-course-up',{title:course.title,href:base.slice(0,-1),'aria-label':'Back to course'},glyph('chev-l')),
@@ -175,7 +180,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
     refs.length?action('Passages','book',()=>openSheet('refs'),'ls-open-refs'):null,
     script?action('Transcript','volume',()=>openSheet('script'),'ls-script'):null,
     action('Reading comfort','type',e=>details.open(e.currentTarget,[readingControls(()=>applyReading(el),true,'lesson')]),'ls-type'),
-    script?mini:null));
+    script?mini:null,script?openHere:null));
   const instruments=$$('.strings',blocks);
   blocks.addEventListener('emmaus:instrument',e=>{
     if(!player.state.paused)player.pause();
@@ -187,20 +192,20 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       marked?.classList.remove('spoken');sub?.classList.remove('ls-sub-cue');
       marked=null;sub=null;
       current=i;
-      transcript?.cue(i);
+      transcript?.cue(i);stage?.cue(i,follow,force);
       if(i<0||!script)return;
       const cue=script.map[i],n=cue?.b??-1;
-      if(n<0){if(follow&&force&&!viewingArt())hero.scrollIntoView({behavior:behavior()});return;}
+      if(n<0){if(follow&&force&&!viewingArt()&&!stage)hero.scrollIntoView({behavior:behavior()});return;}
       marked=nodes[n];
       if(!marked)return;
       marked.classList.add('spoken');
       marked.classList.add('in');
       sub=syncBlock(marked,lesson.blocks[n],cue);
       sub?.classList.add('ls-sub-cue');
-      if(!follow||openWindow||viewingArt())return;
+      if(!follow||openWindow||viewingArt()||stage)return;
       const node=sub||marked;
       requestAnimationFrame(()=>{
-        if(!alive||current!==i||!node.isConnected)return;
+        if(!alive||stage||current!==i||!node.isConnected)return;
         const box=node.getBoundingClientRect();
         const top=innerHeight<520?99:154;
         const bottom=innerHeight-(innerWidth>860?138:210);
@@ -211,7 +216,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       });
     },
     onChange(state) {
-      transcript?.state(state);
+      transcript?.state(state);stage?.change();
       mini.hidden=state.active;
       if(state.active&&!state.paused)for(const instrument of instruments)instrument.dispatchEvent(new Event('emmaus:hush'));
       if(state.track?.id && narrator!==state.track.id){
@@ -226,14 +231,41 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       }
     },
     onEnd(advance) {
-      const upcoming=advance&&!path?nextRecording(course,next):null;
-      if(advance&&path?.nextAudio)location.hash=path.nextAudio;
-      else if(upcoming)location.hash=base+upcoming.id+'?listen=1';
+      const arrival=advance?following():null;
+      if(arrival)location.hash=arrival;
+      else if(stage)stage.end();
       else if(advance&&!path&&course.care?.[next?.id])el.querySelector('.ls-care-next')?.scrollIntoView({block:'center',behavior:behavior()});
       else if(settings.audioFollow)el.querySelector('.ls-end')?.scrollIntoView({behavior:behavior()});
     },
   });
 
+  function following(immersive=!!stage){
+    const up=path?null:nextRecording(course,next);
+    const link=path?.nextAudio||(up?base+up.id+'?listen=1':null);
+    return link&&immersive?link+(link.includes('?')?'&':'?')+'view=immerse':link;
+  }
+  function openStage(how=null,back=null){
+    if(!script||stage||!alive)return;
+    const owner=document.activeElement;
+    details.close();player.closeMenu();openWindow?.close();
+    const start=back?.at??(how==='here'?script.starts[visible]:current>=0?current:0);
+    stage=lessonStage({course,lesson,player,script,titles,types:TYPE,first:start,finished:following(true),
+      refresh:()=>applyReading(el),
+      done(restore,index,practice){
+        stage=null;
+        if(!restore||!alive)return;
+        if(owner?.isConnected)owner.focus({preventScroll:true});
+        const node=nodes[index]||hero;
+        node.scrollIntoView({behavior:'instant',block:'start'});
+        if(practice&&node!==hero)node.focus({preventScroll:true});
+      }
+    });
+    if(back){
+      if(back.active)player.start(start,{fresh:true,silent:true,positionAt:back.voice===player.state.track?.id?back.seconds:null});
+    }else if(how==='here')player.jump(start);
+    else if(!player.state.active)player.start(null,{fresh:how==='fresh'});
+    player.refresh();
+  }
   function move(i) {
     const node=nodes[i];if(!node)return;
     if(script&&player.state.active)player.jump(script.starts[i],!player.state.paused);
@@ -309,25 +341,31 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   function configure() {
     if(!script)return;
     player.configure({id:'lessons/'+course.id+'/'+lesson.id,title:lesson.title,edition:'',key:script.key,href,
-      lines:script.lines,tracks,preferred:settings.lessonVoice,checkpoints:script.checkpoints,select:t=>{
+      verseView:()=>openStage(),lines:script.lines,tracks,preferred:settings.lessonVoice,checkpoints:script.checkpoints,select:t=>{
         if(t.kind==='ai')setSetting('lessonVoice',t.id);
       },cueLabel:i=>script.map[i]?.l,
         sectionLabel:i=>script.map[i]?.b>=0?'Section '+(script.map[i].b+1)+' of '+nodes.length:'Introduction'},false);
     const listen=qs.get('listen');
-    if(listen){
+    if(ctx.stageReturn?.type==='lesson'&&ctx.stageReturn.id===script.key){
+      openStage(null,ctx.stageReturn);
+    }else if(qs.get('view')==='immerse'){
+      history.replaceState(history.state,'',href);
+      openStage(listen==='resume'?null:'fresh');
+    }else if(listen){
       history.replaceState(history.state,'',href);
       if(listen==='resume')player.start();
       else player.start(null,{fresh:true});
     }
   }
   applyReading(el);
-  return {outline,scripture,tools,strip:script?player.strip:h('p.ls-recording-note','Open online once to load the narration index.'),
+  return {outline,scripture,tools,stageSnapshot:()=>stage?.snapshot(),strip:script?h('div.ls-playback',immerse,player.strip):h('p.ls-recording-note','Open online once to load the narration index.'),
     key(e){
-      if(e.defaultPrevented||openWindow||player.menuOpen||details.isOpen||viewingArt())return;
+      if(e.defaultPrevented||stage||openWindow||player.menuOpen||details.isOpen||viewingArt())return;
       const key=e.key.toLowerCase();
       if(key==='j'||key==='k')move(visible+(key==='j'?1:-1));
       else if(key==='o')openSheet('outline');
       else if(key==='t'&&script)openSheet('script');
+      else if(key==='f'&&script)openStage('here');
       else if(key===' '&&script&&!e.target.closest?.('button,a,[role=button]')){
         if(player.state.active||visible===0)player.toggle();
         else player.jump(script.starts[visible]);
@@ -350,7 +388,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       removeEventListener('scroll',schedule);
       removeEventListener('resize',schedule);
       openWindow?.close();
-      details.close();player.destroy();
+      stage?.close(false);details.close();player.destroy();
     }
   };
 }

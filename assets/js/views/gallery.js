@@ -1,3 +1,4 @@
+import {holdScene,revealScene} from '../lib/scene-turn.js';
 // Browsing begins with one book. Load a preview for nearby cards and a
 // single full painting for the plate on display, even in a very long book.
 import {h} from '../lib/dom.js';
@@ -243,6 +244,7 @@ export default function view(ctx){
     collection=requested;
     if(current===item){if(changed)chooseBook(item,true);return}
     const {b,c,book,art:p,key,label}=item;
+    const held=holdScene(art),dir=current?item.b-current.b||item.c-current.c:1;
     const bookSwitched=current&&item.b!==current.b;
     const focusCard=document.activeElement?.closest('.plate-card');
     current=item;
@@ -265,6 +267,7 @@ export default function view(ctx){
     frame.append(motionControls(art));
     stage.title='Enlarge '+label;stage.setAttribute('aria-label','Enlarge '+label+'. '+p.alt);
     if(started)art.mount();
+    revealScene(art,held,dir);
     info.replaceChildren(h('span',label),h('h2',sub));
     const reader='#/read/'+book.id+'/'+c;
     const links=h('div.plate-links',

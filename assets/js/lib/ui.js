@@ -55,8 +55,8 @@ export function openModal(build, { wide = false, label = 'Dialog', onClose = nul
   build(modal, close);
   document.body.append(scrim, modal);
   openModals++;
+  addEventListener('hashchange',leave,{once:true});
   if(modal.matches('.passage-browser,.command-search,.shortcuts,.ls-dialog')){
-    addEventListener('hashchange',leave,{once:true});
     const handle=h('div.dialog-handle',{'aria-hidden':'true'},h('i'));
     modal.prepend(handle);
     swipeSheet(handle,modal,close);
@@ -154,7 +154,8 @@ export function initPopovers() {
     if (!a) { hidePop(); return; }
     const r = parseRef(a.dataset.ref);
     if (!r) return;
-    if (pointer !== 'mouse' && popFor !== a) { e.preventDefault(); showPop(a); return; }
+    // Mouse hover previews remain available. Touch activation follows the link on the first tap.
+    if(e.defaultPrevented)return;
     if (!a.getAttribute('href')) { e.preventDefault(); location.hash = refHref(r); }
     hidePop();
   });

@@ -36,7 +36,7 @@ function span(r) {
  * Passage HTML with phrases wrapped in <mark data-k="n">. Phrases may cross verse boundaries.
  * classOf(k) picks the mark class; numbers adds verse numbers.
  */
-function passageHTML(verses, phrases = [], { numbers = true, cls = 'hl', colors = false, first = false } = {}) {
+function passageHTML(verses, phrases = [], { numbers = true, cls = 'hl', colors = false, first = false, selectBook = null } = {}) {
   let full = ''; const starts = [];
   verses.forEach((v, i) => { if (i) full += ' '; starts.push(full.length); full += v.text; });
   const low = full.toLowerCase();
@@ -57,12 +57,14 @@ function passageHTML(verses, phrases = [], { numbers = true, cls = 'hl', colors 
   for (let i = 0; i < pts.length - 1; i++) {
     const p = pts[i], q = pts[i + 1];
     const vi = starts.indexOf(p);
+    if(selectBook!=null&&vi>0)html+='</span>';
     if (numbers && vi >= 0 && verses.length > 1) html += `<sup>${multiChapter ? `${verses[vi].c}:` : ''}${verses[vi].v}</sup>`;
+    if(selectBook!=null&&vi>=0)html+='<span data-scripture="'+selectBook+'.'+verses[vi].c+'.'+verses[vi].v+'.'+TR+'">';
     const seg = esc(full.slice(p, q));
     const r = keep.find((x) => x[0] <= p && x[1] >= q);
     html += r ? `<mark class="${cls}" data-k="${r[2]}"${colors ? ` data-color="${LINK_COLORS[r[2] % LINK_COLORS.length]}"` : ''} style="--n:${n++}">${seg}</mark>` : seg;
   }
-  return html;
+  return html+(selectBook!=null&&verses.length?'</span>':'');
 }
 
 /**
@@ -142,7 +144,7 @@ B.scripture = (b, env) => {
     h('div.scr-head', h('span', { html: icon('book') }), refA(b.ref, r ? formatRef(r) : b.ref), h('span.spacer'), h('small', TR)),
     body, b.caption ? h('figcaption', { html: R(b.caption) }) : null);
   if (r) getPassage(r, TR).then((vs) => {
-    body.innerHTML = passageHTML(vs, b.highlight || []);
+    body.innerHTML = passageHTML(vs, b.highlight || [],{selectBook:r.b});
     env.visible(el, () => el.classList.add('lit'));
   }).catch(() => { body.textContent = 'This passage needs a connection the first time it is opened.'; });
   return el;

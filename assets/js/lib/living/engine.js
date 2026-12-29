@@ -23,7 +23,7 @@ const manager=typeof IntersectionObserver==='function'?new IntersectionObserver(
 },{threshold:[0,.001]}):null;
 let rack,frame=0,starting=0,disabled=false,turn=0,modal=null;
 function update(){
-  modal=document.querySelector('dialog.art-lens[open]');
+  modal=document.querySelector('dialog.art-lens[open]')||document.querySelector('dialog.verse-view[open]');
   for(const item of active.values())item.apply();
   wake();
 }
@@ -152,7 +152,7 @@ export class Living {
       host.addEventListener('pointerenter',this.enter);
       host.addEventListener('pointerleave',this.leave);
     }
-    if(host.closest('.art-lens'))update();
+    if(host.closest('.art-lens,.verse-view'))update();
     else this.apply();
   }
   enhance(){

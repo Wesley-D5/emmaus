@@ -1,6 +1,8 @@
 // Verse view shares a single media element, transport, bookmarks and passage
 // limits with the reader. It can be opened or closed without a seek or a restart.
 import {h} from './dom.js';
+import {holdScene,revealScene} from './scene-turn.js';
+import {stageInputs,jumpButton,jumpPosition} from './immersive-controls.js';
 import {peek} from './living/peek.js';
 import {verseScroll} from './verse-scroll.js';
 import {icon} from './icons.js';
@@ -21,7 +23,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   const {dock}=player,home=dock.parentElement,oldLabel=dock.querySelector('.sound-label');
   const menu=makePopover();
   const ctl=new AbortController(),{signal}=ctl;
-  const dlg=h('dialog.verse-view',{'aria-label':'Verse view'});
+  const dlg=h('dialog.verse-view',{'aria-label':'Immerse'});
   let unit,art,rows=[],words=[],current=-1,lit=null,frame=0,last=0,closed=false,asleep=false;
   let away=settings.audioFollow===false,queued=null,pointed=-1;
   let observing=0,stopLooking;
@@ -46,6 +48,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     onStudy(v);
   },'Study verse');
   const list=h('a.vv-queue',{hidden:true},glyph('list'));
+  const jump=jumpButton('Choose a verse',e=>pickVerse(e.currentTarget));
   const actions=h('div.vv-actions',back,list,h('div.vv-step',prev,next));
   const artwork=h('div.vv-cover',artBox,actions,caption);
   const tilt=tool('tilt','Tilt your phone to look around','tilt',null);
@@ -73,6 +76,23 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   const wake=h('button.vv-listen',{onclick:()=>current>=0&&!unit?.queue?hear(current):player.toggle()},glyph('play'),'Listen');
   const standBy=h('div.vv-idle',wake);
   const bottom=h('div.vv-bottom',standBy);
+  const unitButtons=h('div.vv-picker');
+  function pickVerse(target){
+    unitButtons.replaceChildren(...rows.map((row,i)=>row?h('button',{
+      type:'button','aria-label':'Verse '+(i+1),'aria-current':i===current?'true':null,
+      onclick:()=>{menu.close(true);hear(i,player.state.active&&!player.state.paused)}
+    },String(i+1)):null).filter(Boolean));
+    menu.open(target,[h('div.menu-title',unit.ref),h('p.step-help','Swipe left or right to change verses. Scroll to move through the reading.'),unitButtons]);
+    requestAnimationFrame(()=>unitButtons.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
+  }
+  function stepVerse(dir){
+    if(!unit||player.state.embedded)return;
+    let i=(queued?.index??current)+dir;
+    while(i>=0&&i<rows.length&&!rows[i])i+=dir;
+    if(!rows[i])return;
+    hear(i,player.state.active&&!player.state.paused);
+  }
+  stageInputs({dialog:dlg,surface:lines,signal,step:stepVerse,play:()=>player.toggle(),move:onStep,close:()=>close()});
   dlg.append(artwork,buttons,canvas,bottom);
 
   function applyStyle(){
@@ -167,6 +187,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     if(moved){
       rows[current]?.removeAttribute('aria-current');
       current=verse;
+      jumpPosition(jump,verse,rows.length);
       rows[verse].setAttribute('aria-current','true');
       updateBookmark();returnButton();
     }
@@ -250,7 +271,8 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   }
   function chapter(data){
     if(closed)return;
-    travel.stop();preview(-1);queued=null;
+    menu.close();player.closeMenu();travel.stop();preview(-1);queued=null;
+    const dir=unit?data.b-unit.b||data.c-unit.c:0;
     unit=data;applyStyle();
     const {b,c,ref,edition,verses,first,queue}=unit;
     list.hidden=!queue;
@@ -259,15 +281,19 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       button.title=dir+(queue?' reading':' chapter');
       button.setAttribute('aria-label',button.title);
     }
-    stopLooking?.();art?.destroy();
-    art=painting(unit.picture||storyArt(b,c),{seed:BOOKS[b].id+c});
-    artBox.replaceChildren(art.el);
+    const key=unit.picture||storyArt(b,c);
+    if(key!==art?.el.dataset.art){
+      const held=holdScene(art);
+      stopLooking?.();stopLooking=null;art?.destroy();
+      art=painting(key,{seed:BOOKS[b].id+c});
+      artBox.replaceChildren(art.el);revealScene(art,held,dir);
+    }
     chapterLabel.textContent=ref+'  ·  '+edition;
     title.textContent=storyTitle(b,c)||BOOKS[b].name;
     title.classList.toggle('vv-long',title.textContent.length>35);
     prev.disabled=queue?!queue.at:!prevChapter(b,c);
     next.disabled=queue?!queue.items[queue.at+1]:!nextChapter(b,c);
-    dlg.setAttribute('aria-label',ref+' · '+edition+' · Verse view');
+    dlg.setAttribute('aria-label',ref+' · '+edition+' · Immerse');
     dlg.classList.remove('vv-compact');
     words=[];lit=null;current=-1;
     away=settings.audioFollow===false;
@@ -297,10 +323,11 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       // Moving a playing media iframe would reload its document. Audio files
       // themselves live outside the dock and are never reparented.
       bottom.append(dock);
+      dock.querySelector('.sound-row').prepend(jump);
       dlg.focus({preventScroll:true});
     }
     art.mount();
-    stopLooking=peek(dlg,art,tilt,moving);
+    stopLooking??=peek(dlg,art,tilt,moving);
     const start=player.sync.verse;
     const initial=rows[start]?start:rows[first]?first:rows.findIndex(Boolean);
     mark(initial,-1,true);
@@ -316,8 +343,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();
       const direction=e.key==='ArrowLeft'?-1:1;
-      if(player.state.active){follow();player.skip(direction);center();}
-      else if(rows[current+direction])hear(current+direction);
+      if(e.shiftKey)onStep(direction);else stepVerse(direction);
       return;
     }
     if(e.key.toLowerCase()==='f'){e.preventDefault();close();return;}
@@ -344,8 +370,9 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     observer.disconnect();
     menu.close();player.closeMenu();
     stopLooking?.();art?.destroy();
+    jump.remove();
     home.append(dock);
-    oldLabel.title='Open verse view';
+    oldLabel.title='Open Immerse';
     dlg.close();
     dlg.remove();
     onClose(restore,current);

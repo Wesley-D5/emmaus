@@ -180,7 +180,7 @@ export default async function view({query}){
     const listen=h('a.btn.school-primary',{href:trackHref()+'&listen=1'},ic('headphones'),'Listen');
     const pos=resumePosition('bible/'+tr+'/'+slug());
     if(pos)listen.replaceChildren(ic('play'),'Resume at '+fmtTime(pos.pos));
-    const tools=h('div.ear-start',listen,h('a.btn.school-secondary.ear-verse',{href:trackHref()+'&listen=1&view=verse'},ic('expand'),'Verse view'),h('a.btn.school-secondary.ear-text',{href:trackHref()},ic('book'),'Open text'));
+    const tools=h('div.ear-start',listen,h('a.btn.school-secondary.ear-verse',{href:trackHref()+'&listen=1&view=verse'},ic('expand'),'Immerse'),h('a.btn.school-secondary.ear-text',{href:trackHref()},ic('book'),'Open text'));
     stage.replaceChildren(label,h('h2',ref),h('div.ear-by',narrator,time),tools);
     art?.destroy();art=painting(storyArt(b,c),{seed:ref});frame.replaceChildren(art.el);if(mounted)art.mount();
     books.value=String(b);

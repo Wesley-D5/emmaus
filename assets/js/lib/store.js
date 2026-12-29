@@ -32,6 +32,7 @@ const DEFAULTS = {
     canonOrder: 'english',    // english | tanak
     accent: 'gold',           // highlight color of the whole app: gold | ember | rose | violet | lapis | teal | olive | sky | coral | magenta
   },
+  excerpts: {},              // exact text ranges, scoped to the edition or lesson
   highlights: {},             // gv -> color
   notes: {},                  // gv -> { text, t }
   bookmarks: {},              // gv -> t
@@ -112,6 +113,11 @@ export function setSetting(key, value) {
 
 // ---- highlights / notes / bookmarks ----------------------------------------
 export const HL_COLORS = ['gold', 'rose', 'teal', 'lapis', 'violet'];
+export function setExcerpt(id,value) {
+  if(value)state.excerpts[id]=value;
+  else delete state.excerpts[id];
+  save();emit('excerpts');
+}
 export function setHighlight(g, color) {
   if (color) state.highlights[g] = color; else delete state.highlights[g];
   save(); emit('marks');
@@ -359,7 +365,7 @@ function install(next,positions){
   }
   clearTimeout(timer);timer=0;
   Object.assign(state,next,{settings});
-  for(const topic of ['marks','courses','read','plans','docs','memory','practice','vocabulary'])emit(topic);
+  for(const topic of ['marks','excerpts','courses','read','plans','docs','memory','practice','vocabulary'])emit(topic);
 }
 export function importData(json) {
   const {out,listening,copies}=combineBackup(json,state,readPositions(),refKey);

@@ -175,7 +175,7 @@ function data(render) {
     const a = h('a', { href: URL.createObjectURL(new Blob([exportData()], { type: 'application/json' })), download: `emmaus-backup-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup saved');
   };
-  const n = Object.keys(state.docs).length + Object.keys(state.notes).length + Object.keys(state.highlights).length + Object.keys(state.bookmarks).length;
+  const n = Object.keys(state.docs).length + Object.keys(state.notes).length + Object.keys(state.highlights).length + Object.keys(state.excerpts).length + Object.keys(state.bookmarks).length;
   return h('section.card.set-card#backup', h('h2', 'Your data'),
     h('p', CONFIG.online?'A backup saves your notes, highlights, reading history and progress in a file you control. It leaves downloads on this device.':'Notes, highlights, reading history and course progress live in this browser. A backup keeps a copy of your study data. Downloaded media and imported Bibles stay on this device.'),
     row('Back up', `${n} notes, highlights and bookmarks, plus your progress.`, h('button.btn.btn-soft.btn-sm', { onclick: download, html: `${icon('download')}<span>Save a backup file</span>` })),
