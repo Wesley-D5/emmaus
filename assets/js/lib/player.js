@@ -135,7 +135,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     const short=!failed&&!loading&&!isEmbed()&&!parked&&(item?.verseView||lesson);
     label.classList.toggle('short-title',!!short);
     if(short)compactName.textContent=(item?.edition?item.edition+' · ':'')+
-      (lesson&&index>=0?'Section '+(index+1):info?.reader||track?.name||preferred?.name||'Audio');
+      (lesson&&index>=0?(item?.sectionLabel?.(index)||'Line '+(index+1)):info?.reader||track?.name||preferred?.name||'Audio');
     label.setAttribute('aria-label',label.title+' · '+trackName.textContent+' · '+sub.textContent);
   }
   function paintTime(){

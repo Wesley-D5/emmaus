@@ -17,9 +17,14 @@ function stop(){
   running.clear();
 }
 
-export function routeDirection(from,to,back){
+export function routeDirection(from,to,back,previous,next){
   const order=['home','read','listen','learn','atlas','cards','library','notes'];
-  const distance=order.indexOf(to)-order.indexOf(from);
+  let distance=order.indexOf(to)-order.indexOf(from);
+  if(from==='learn'&&to==='learn'){
+    const selected=el=>Array.from(el?.querySelectorAll('.school-head nav a')||[]).findIndex(a=>a.hasAttribute('aria-current'));
+    const a=selected(previous),b=selected(next);
+    if(a>=0&&b>=0)distance=b-a;
+  }
   const backwards=back||order.includes(from)&&order.includes(to)&&distance<0;
   document.documentElement.dataset.travel=backwards?'back':'next';
 }
@@ -59,6 +64,8 @@ export function arrive(view){
 // Tap feedback lives on the icon, leaving layout, native focus and the
 // pointer hit target unchanged. Vertical swipes cancel the press.
 export function setupExperience(){
+  document.addEventListener('click',glideChoice,true);
+  senseKeyboard();
   let contact;
   function release(e){
     if(!contact||e.pointerId!==contact.id)return;
@@ -143,4 +150,57 @@ export function containKeys(box,e){
     e.preventDefault();
     (list[e.shiftKey?list.length-1:0]||box).focus({preventScroll:false});
   }
+}
+
+// Move only the colored backing. Captions, focus rings and click targets
+// stay still even when successive choices have different widths.
+function glideChoice(event){
+  const hit=event.target.closest?.('button');
+  if(!hit||reduced()||event.defaultPrevented)return;
+  const group=hit.parentElement;
+  if(!group?.matches('.rc-choices,.lx-segments,.note-folders,.seg,.ear-tabs,.sound-picks'))return;
+  const active=group.querySelector(':scope>button:is([aria-pressed=true],.on)');
+  if(!active||active===hit)return;
+  const before=active.getBoundingClientRect(),local=group.getBoundingClientRect();
+  const origin=before.left-local.left+group.scrollLeft;
+  const top=before.top-local.top+group.scrollTop;
+  requestAnimationFrame(()=>{
+    if(!group.isConnected||reduced())return;
+    const next=group.querySelector(':scope>button:is([aria-pressed=true],.on)');
+    if(!next||active===next)return;
+    const rect=next.getBoundingClientRect(),area=group.getBoundingClientRect();
+    const x=origin-(rect.left-area.left+group.scrollLeft);
+    const y=top-(rect.top-area.top+group.scrollTop);
+    if(!rect.width||Math.abs(y)>rect.height*1.4||Math.abs(x)>area.width)return;
+    const props=next.style;
+    props.setProperty('--dx',x+'px');
+    props.setProperty('--dy',y+'px');
+    props.setProperty('--sx',String(before.width/rect.width));
+    group.querySelectorAll('.choice-arrives').forEach(el=>el.classList.remove('choice-arrives'));
+    next.classList.add('choice-arrives');
+    const clear=()=>next.classList.remove('choice-arrives');
+    setTimeout(clear,385);
+  });
+}
+
+// Safari's visual viewport follows the keyboard independently of page
+// layout. Release the lower safe area while a genuine text field is open.
+function senseKeyboard(){
+  const viewport=window.visualViewport;
+  if(!viewport)return;
+  let queued=false;
+  function apply(){
+    queued=false;
+    const field=document.activeElement;
+    const typing=field?.matches?.('input:not([type]),input:is([type=text],[type=number],[type=search],[type=email],[type=tel],[type=url],[type=password]),textarea,[contenteditable=true]');
+    const obscured=Math.max(0,innerHeight-viewport.height-viewport.offsetTop);
+    const open=!!typing&&viewport.scale<1.1&&innerHeight-viewport.height>115;
+    document.body.classList.toggle('keyboard-open',open);
+    if(open)document.body.style.setProperty('--keyboard',obscured+'px');
+    else document.body.style.removeProperty('--keyboard');
+  }
+  function queue(){if(!queued){queued=true;requestAnimationFrame(apply)}}
+  for(const e of ['focusin','focusout'])document.addEventListener(e,queue);
+  viewport.addEventListener('resize',queue);
+  viewport.addEventListener('scroll',queue);
 }

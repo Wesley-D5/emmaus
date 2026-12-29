@@ -1,3 +1,4 @@
+import {reduced} from '../lib/motion.js';
 // Notes: your own notebook pages (with any verses you attach), plus verse notes, highlights,
 // bookmarks and course reflections. Everything is stored on this device.
 import { h, plural, debounce } from '../lib/dom.js';
@@ -134,8 +135,24 @@ function editor(id) {
 function lists(ctx) {
   let tab = TABS.some((t) => t[0] === ctx.query.get('tab')) ? ctx.query.get('tab') : 'mine';
   let filter = '';
-  const seg = h('div.seg');
-  const list = h('div.note-list');
+  let ticket=0,previous='';
+  const names=['Notes','Verses','Highlights','Saved','Lessons'];
+  const symbols=['note','pen','marker','bookmark','cap'];
+  const folders=TABS.map(([id,label],i)=>h('button',{
+    'aria-label':label,title:label,
+    onclick:()=>choose(id)
+  },h('i',{html:icon(symbols[i])}),h('span.folder-wide',label),h('span.folder-short',names[i]),h('small')));
+  const seg=h('div.note-folders',{role:'group','aria-label':'Notebook folders'},folders);
+  function choose(id){
+    if(id===tab)return;
+    tab=id;filter='';search.value='';
+    history.replaceState(history.state,'','#/notes?tab='+id);
+    render();
+  }
+  const list=h('div.note-list'),noMatch=h('div.note-no-match',{hidden:true},
+    h('p','No matching entries.'),h('button.btn.btn-soft.btn-sm',{onclick:()=>{
+      search.value='';filter='';render();search.focus({preventScroll:true});
+    }},'Clear filter'));
   const search = h('input', { type: 'search', placeholder: 'Filter…', 'aria-label': 'Filter' });
   search.addEventListener('input', () => { filter = search.value.toLowerCase(); render(); });
   const counts = () => ({ mine: Object.keys(state.docs).length, notes: Object.keys(state.notes).length, highlights: Object.keys(state.highlights).length, bookmarks: Object.keys(state.bookmarks).length, reflections: Object.keys(state.reflections).length });
@@ -144,7 +161,13 @@ function lists(ctx) {
   function verseItem(g, { color, note, t, onDelete }) {
     const r = fromGv(+g);
     const text = h('p.serif.skeleton', ' ');
-    getVerseText(+g).then((v) => { text.classList.remove('skeleton'); text.textContent = v; if (filter && !(`${formatRef(r)} ${v} ${note || ''}`.toLowerCase().includes(filter))) item.hidden = true; }).catch(() => { text.textContent = ''; });
+    const turn=ticket;
+    getVerseText(+g).then(v=>{
+      text.classList.remove('skeleton');text.textContent=v;
+      if(turn!==ticket||!filter)return;
+      item.hidden=!((formatRef(r)+' '+v+' '+(note||'')).toLowerCase().includes(filter));
+      noMatch.hidden=!!list.querySelector('.note-item:not([hidden])');
+    }).catch(()=>{text.classList.remove('skeleton');text.textContent='Open passage to read this verse.'});
     const item = h('article.card.note-item', { style: color ? { '--hl-c': `var(--c-${color})` } : null },
       h('header', h('a', { href: refHref(r) }, formatRef(r)), h('span.muted', localId()), h('time', when(t)),
         h('button.del.add', { 'aria-label': `Add ${formatRef(r)} to a note`, title: 'Add to a note', onclick: () => addToNote([+g]), html: icon('note-add') }),
@@ -162,19 +185,30 @@ function lists(ctx) {
   }
 
   async function render() {
-    const c = counts();
-    seg.replaceChildren(...TABS.map(([id, label]) => h(`button${id === tab ? '.on' : ''}`, { onclick: () => { tab = id; history.replaceState(history.state, '', `#/notes?tab=${id}`); render(); } }, `${label}${c[id] ? ` · ${c[id]}` : ''}`)));
+    const turn=++ticket;
+    const c=counts();
+    noMatch.hidden=true;
+    for(const [i,button] of folders.entries()){
+      const [id,label]=TABS[i],count=c[id];
+      button.lastChild.textContent=count>99?'99+':String(count);
+      button.lastChild.hidden=!count;
+      button.setAttribute('aria-label',label+(count?', '+count:''));
+      button.setAttribute('aria-pressed',String(id===tab));
+    }
+    search.placeholder='Filter '+TABS.find(([id])=>id===tab)[1].toLowerCase();
     list.classList.toggle('doc-grid', tab === 'mine');
     let items = [];
     if (tab === 'mine') {
       const docs = docList().filter((d) => !filter || `${d.title} ${d.body}`.toLowerCase().includes(filter));
-      items = docs.length || filter ? [h('button.card.doc-card.doc-new', { onclick: newNote, html: icon('plus') }, h('h3', 'New note'), h('p', 'A blank page for anything.')), ...docs.map(docCard)] : [];
+      items=docs.map(docCard);
     } else if (tab === 'notes') items = Object.entries(state.notes).sort((a, b) => b[1].t - a[1].t).map(([g, n]) => verseItem(g, { color: state.highlights[g], note: n.text, t: n.t, onDelete: () => setNote(+g, '') }));
     else if (tab === 'highlights') items = Object.entries(state.highlights).sort((a, b) => a[0] - b[0]).map(([g, color]) => verseItem(g, { color, note: state.notes[g]?.text, onDelete: () => setHighlight(+g, null) }));
     else if (tab === 'bookmarks') items = Object.entries(state.bookmarks).sort((a, b) => b[1] - a[1]).map(([g, t]) => verseItem(g, { t, onDelete: () => toggleBookmark(+g) }));
     else {
       const entries = Object.entries(state.reflections);
-      const courses = Object.fromEntries((await Promise.all(COURSE_IDS.map(loadCourse))).filter(Boolean).map((x) => [x.id, x]));
+      const ids=[...new Set(entries.map(([key])=>key.split('/')[0]))].filter(id=>COURSE_IDS.includes(id));
+      const courses = Object.fromEntries((await Promise.all(ids.map(loadCourse))).filter(Boolean).map((x) => [x.id, x]));
+      if(turn!==ticket)return;
       items = entries.filter(([, text]) => !filter || text.toLowerCase().includes(filter)).map(([key, text]) => {
         const [cid, lid, idx] = key.split('/');
         const course = courses[cid], lesson = course?.lessons.find((l) => l.id === lid);
@@ -192,8 +226,19 @@ function lists(ctx) {
       bookmarks: ['bookmark', 'No bookmarks yet', 'Select a verse in the reader and tap the bookmark.'],
       reflections: ['cap', 'No reflections yet', 'Each lesson ends with a question. What you write there appears here.'],
     }[tab];
-    list.replaceChildren(...(items.length ? items : [h('div.empty', { html: icon(empty[0]) }, h('h3', empty[1]), h('p', empty[2]),
-      tab === 'mine' ? h('button.btn.btn-gold', { onclick: newNote, style: { marginTop: '18px' }, html: `${icon('plus')}<span>New note</span>` }) : null)]));
+    list.replaceChildren(...items);
+    if(!items.length){
+      if(filter)noMatch.hidden=false;
+      else list.append(h('div.empty.folder-empty',{html:icon(empty[0])},h('h3',empty[1]),h('p',empty[2]),
+        tab==='mine'?null:h('a.btn.btn-soft.btn-sm',{href:tab==='reflections'?'#/learn':'#/read'},
+          tab==='reflections'?'Explore lessons':'Open reader')));
+    }
+    if(previous!==tab&&previous&&list.isConnected&&!reduced()&&list.animate){
+      const index=id=>TABS.findIndex(([name])=>id===name);
+      list.animate([{translate:(index(tab)>index(previous)?13:-13)+'px 0',opacity:.3},
+        {translate:'0 0',opacity:1}],{duration:305,easing:'cubic-bezier(.2,.82,.22,1)'});
+    }
+    previous=tab;
   }
 
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
@@ -203,18 +248,20 @@ function lists(ctx) {
     file.value = '';
   });
 
-  const el = h('div.wrap',
-    h('header.page-head', h('div.kicker', 'Your study'), h('h1', 'Notes'),
-      h('p', 'Write your own notes and gather verses into them. Everything is saved on this device and works offline — save a backup now and then to keep a copy or move it to another device.')),
-    h('div.lib-tools.notes-tools', seg, h('span.spacer'),
-      h('button.btn.btn-gold.btn-sm', { onclick: newNote, html: `${icon('plus')}<span>New note</span>` }),
-      h('label.field', { style: { height: '38px', maxWidth: '200px' }, html: icon('search') }, search),
-      h('button.btn.btn-soft.btn-sm', { onclick: download, html: `${icon('download')}<span>Back up</span>` }),
-      h('button.btn.btn-ghost.btn-sm', { onclick: () => file.click(), html: `${icon('upload')}<span>Restore</span>` }), file),
-    list);
+  const el=h('div.wrap.notebook',
+    h('header.notebook-head',h('h1','Notes'),
+      h('button.btn.btn-gold',{onclick:newNote,html:icon('plus')},h('span','New note'))),
+    seg,
+    h('div.notebook-tools',
+      h('label.field',{html:icon('search')},search),
+      h('span.spacer'),
+      h('button.btn.btn-soft.btn-sm',{onclick:download,html:icon('download'),'aria-label':'Back up notes',title:'Back up notes'},h('span','Back up')),
+      h('button.btn.btn-ghost.btn-sm',{onclick:()=>file.click(),html:icon('upload'),'aria-label':'Restore backup',title:'Restore backup'},h('span','Restore')),file),
+    list,noMatch,
+    h('div.note-storage',{html:icon('check')},h('span','Available offline on this device. Back up to keep a separate copy.')));
 
   const offs = [subscribe('marks', () => render()), subscribe('docs', () => render())];
-  return { el, title: 'Notes', ready: render(), destroy() { offs.forEach((off) => off()); } };
+  return { el, title: 'Notes', ready: render(), select:choose, destroy() { ticket++;offs.forEach((off) => off()); } };
 }
 
 export default async function view(ctx) {
@@ -222,7 +269,11 @@ export default async function view(ctx) {
   let cur = null, shown;
   async function show(c) {
     const id = c.params[0] || '';
-    if (cur && id === shown && !id) return;                   // already on the lists
+    if(cur&&id===shown&&!id){
+      const name=c.query.get('tab');
+      cur.select(TABS.some(([id])=>id===name)?name:'mine');
+      return;
+    }
     cur?.destroy();
     cur = id ? editor(id) : lists(c);
     shown = id;

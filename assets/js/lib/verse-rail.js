@@ -3,8 +3,9 @@
 // new column breaks never turn a percentage into a nonexistent reference.
 import {h,clamp} from './dom.js';
 import {reduced} from './motion.js';
+import {icon} from './icons.js';
 
-export function verseRail({root,bar,title,playback,onGo}){
+export function verseRail({root,bar,title,playback,onGo,onPick}){
   const lifetime=new AbortController();
   const {signal}=lifetime;
   const watch=(target,event,fn,extra={})=>target.addEventListener(event,fn,{signal,...extra});
@@ -12,7 +13,8 @@ export function verseRail({root,bar,title,playback,onGo}){
   const thumb=h('div.rail-scale',{'aria-hidden':'true'},line,grip);
   const slider=h('input.rail-input',{type:'range',min:'0',max:'0',value:'0',step:'1',
     'aria-label':'Jump to verse','aria-keyshortcuts':'Home End ArrowLeft ArrowRight'});
-  const marker=h('span.rail-label',{'aria-hidden':'true'},h('span','Verse '),label,last);
+  const marker=h('button.rail-label',{type:'button',title:'Pick an exact verse','aria-haspopup':'dialog',
+    onclick:()=>onPick(rows[committed]?.v||1)},h('span','Verse '),label,last,h('i',{html:icon('chev-d')}));
   const name=h('strong'),quote=h('span'),mode=h('small');
   const preview=h('div.rail-preview',{'aria-hidden':'true'},h('div',name,mode),quote);
   const control=h('div.rail-control',thumb,slider);
@@ -34,6 +36,8 @@ export function verseRail({root,bar,title,playback,onGo}){
     const {v}=rows[i];
     el.style.setProperty('--rail',100*i/count()+'%');
     label.textContent=v;
+    if(root.dataset.place!==String(v))root.dataset.place=String(v);
+    marker.setAttribute('aria-label','Pick a verse in '+title()+'. Currently verse '+v);
     if(!paintOnly){
       slider.value=String(i);
       slider.setAttribute('aria-valuetext',title()+', verse '+v+' of '+rows.at(-1).v);
@@ -162,6 +166,7 @@ export function verseRail({root,bar,title,playback,onGo}){
   for(const event of ['wheel','touchmove','pointerdown','keydown']){
     watch(window,event,e=>{
       if(e.target===slider||e.type==='pointerdown'&&!root.contains(e.target))return;
+      if(e.target.closest?.('.menu,.modal,.reader-bar,.study,.sound-dock,.tabbar'))return;
       if(e.type==='keydown'&&!['PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes(e.key))return;
       if(holding!=null){holding=null;schedule()}
     },{capture:true,passive:true});
@@ -196,6 +201,11 @@ export function verseRail({root,bar,title,playback,onGo}){
     moveTo(clamp(committed+step,0,rows.length-1));
   }
   return {el,reset,schedule,relative,indicate,
+    jump(v){
+      const i=indexFor(v);
+      if(i<0||rows[i].v!==v)return false;
+      moveTo(i);return true;
+    },
     get pinned(){return holding==null?null:rows[holding]?.v},
     destroy(){lifetime.abort();io?.disconnect();visible.clear();cancelAnimationFrame(frame)}
   };

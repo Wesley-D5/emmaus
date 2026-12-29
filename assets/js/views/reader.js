@@ -666,10 +666,24 @@ export default async function reader(ctx) {
     popMenu(anchor, [h('div.menu-title', parallel ? 'Compare with' : 'Translation'), ...items]);
   }
   function typeMenu(anchor) {
-    popMenu(anchor, readingControls(applyType));
+    const v=rail.pinned||spot()?.v||1;
+    const example=h('div.comfort-sample',{'aria-hidden':'true'},
+      h('div.comfort-copy',verses[v-1]||verses.find(Boolean)||''));
+    const done=h('button.comfort-done',{onclick:()=>menu.close(true)},'Done');
+    const heading=h('div.comfort-heading',h('strong',title()+':'+v),done);
+    const controls=readingControls(()=>{applyType();applyReading(example)});
+    applyReading(example);
+    menu.open(anchor,[heading,example,controls],{comfort:true});
   }
   function pinPage(){
-    return mounted&&scrollY>20?anchor.pin(spot()):()=>{};
+    const place=mounted&&scrollY>20?spot():null;
+    if(!place)return ()=>{};
+    const restore=anchor.pin(place);
+    return ()=>{
+      if(!mounted||place.b!==b||place.c!==c)return;
+      rail.indicate(renumber(b,c,place.v,place.tr,currentEdition));
+      restore();
+    };
   }
   function applyType() {
     const restore=pinPage();
@@ -833,7 +847,13 @@ export default async function reader(ctx) {
     subscribe('marks', () => { paintSelection(); renderSelBar(); }),
   ];
 
-  rail=verseRail({root:chapterEl,bar,title,playback:()=>player.state,onGo:(v,node)=>{
+  function pickSpecific(at){
+    openPicker({b,c,at,initial:BOOKS[b].name+' '+c+':',onPick:(bi,ch,v,ve)=>{
+      if(bi===b&&ch===c&&v&&(!ve||v===ve)&&rail.jump(v))return;
+      go(bi,ch,v,ve);
+    }});
+  }
+  rail=verseRail({root:chapterEl,bar,title,playback:()=>player.state,onPick:pickSpecific,onGo:(v,node)=>{
     rememberVerse(b,c,v,currentEdition);
     const s=player.state;
     if(s.canSeek&&(!s.passage||v>s.passage.first&&v<=s.passage.last+1))player.jump(v-1,false);

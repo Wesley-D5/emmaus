@@ -1,18 +1,27 @@
 // A small, non-modal, keyboard-accessible menu anchored to a reader tool.
 // Use the visual viewport so that the keyboard and a rotating phone are safe.
 import { h, clamp } from './dom.js';
+import {swipeSheet} from './experience.js';
+import {reduced} from './motion.js';
 export function makePopover(className='reader-menu'){
   let box=null, owner=null, cleanup=null;
   function close(restore=false) {
     if (!box) return;
     const anchor=owner;
     cleanup?.abort();
-    box.remove();
+    if(box.matches('.comfort-popover.in')&&box.animate&&!reduced()&&matchMedia('(max-width:690px)').matches){
+      const closing=box;
+      closing.inert=true;closing.setAttribute('aria-hidden','true');
+      closing.classList.remove('reader-menu');
+      const out=closing.animate([{opacity:1},{opacity:0,translate:'0 25px'}],{duration:175,easing:'ease-out'});
+      out.onfinish=out.oncancel=()=>closing.remove();
+      setTimeout(()=>closing.remove(),250);
+    }else box.remove();
     anchor?.setAttribute('aria-expanded','false');
     box=null; owner=null;
     if(restore && anchor?.isConnected)anchor.focus({preventScroll:true});
   }
-  function open(anchor,content) {
+  function open(anchor,content,{comfort=false}={}) {
     const same=owner===anchor;
     close();
     if(same) return;
@@ -23,6 +32,12 @@ export function makePopover(className='reader-menu'){
     owner.setAttribute('aria-expanded','true');
     owner.setAttribute('aria-haspopup','dialog');
     box=h('div.menu',{class:className,role:'dialog','aria-label':label,tabindex:'-1'},content);
+    if(comfort){
+      box.classList.add('comfort-popover');
+      const handle=h('div.dialog-handle',{'aria-hidden':'true'},h('i'));
+      box.prepend(handle);
+      swipeSheet(handle,box,()=>close(true));
+    }
     (owner.closest('dialog')||document.body).append(box);
     const place=()=>{
       if(!box || !owner.isConnected)return close();

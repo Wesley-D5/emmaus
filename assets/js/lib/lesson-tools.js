@@ -1,6 +1,7 @@
 // The same lesson can be read, heard, or worked through. Navigation between
 // the three uses stable block and cue numbers, independent of the viewport.
-import {h, $, $$, esc, markTerms} from './dom.js';
+import {h, $, $$} from './dom.js';
+import {lessonTranscript} from './lesson-transcript.js';
 import {icon} from './icons.js';
 import {openModal} from './ui.js';
 import {viewingArt} from './art-lens.js';
@@ -155,17 +156,22 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   const refs=lessonPassages(lesson);
   const tracks=lessonTracks(course.id,lesson.id,['olive','cedar']);
   let openWindow=null,current=-1,last=-1,visible=0,queued=false,marked=null,sub=null,alive=true;
-  let cueRows=[],trackInfo=null,narrator='';
+  let transcript=null,trackInfo=null,narrator='';
   const titles=lesson.blocks.map((b,i)=> b.title||formatRef(b.ref||'')||script?.map[script.starts[i]]?.l||TYPE[b.type]);
   const indexRows=lesson.blocks.map((b,i)=>h('button.ls-outline-item',{class:b.type==='heading'?'part':'',onclick:()=>move(i)},h('i',String(i+1).padStart(2,'0')),h('span',titles[i])));
   const outline=h('nav.ls-outline',{'aria-label':'Lesson sections'},h('div.ls-side-label','In this lesson'),h('div.ls-outline-list',indexRows));
   const scripture=h('aside.ls-reference',{'aria-label':'Passages in this lesson'},refs.length?lessonReferences(refs):null);
   const currentTitle=h('span.ls-tool-name',lesson.title);
+  const previous=action('Previous section','chev-l',()=>move(visible-1),'section-direction');
+  const forward=action('Next section','chev-r',()=>move(visible+1),'section-direction');
+  const sectionNumber=h('strong','1');
+  const sections=h('button.section-at',{'aria-label':'Lesson outline',title:'Lesson outline',onclick:()=>openSheet('outline')},
+    h('span',sectionNumber,' / '+nodes.length),h('small','Outline'));
+  const pager=h('div.section-pager',{role:'group','aria-label':'Lesson sections'},previous,sections,forward);
   const mini=action('Listen here','play',()=>player.jump(script.starts[visible]),'ls-listen-here');
   const tools=h('div.ls-tools',h('div.ls-tools-in',
     h('a.ls-course-up',{title:course.title,href:base.slice(0,-1),'aria-label':'Back to course'},glyph('chev-l')),
-    currentTitle,
-    action('Outline','list',()=>openSheet('outline'),'ls-open-index'),
+    pager,currentTitle,
     refs.length?action('Passages','book',()=>openSheet('refs'),'ls-open-refs'):null,
     script?action('Transcript','volume',()=>openSheet('script'),'ls-script'):null,
     action('Reading comfort','type',e=>details.open(e.currentTarget,[readingControls(()=>applyReading(el),true,'lesson')]),'ls-type'),
@@ -181,7 +187,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       marked?.classList.remove('spoken');sub?.classList.remove('ls-sub-cue');
       marked=null;sub=null;
       current=i;
-      for(const [j,row] of cueRows.entries())row.setAttribute('aria-current',j===current?'true':'false');
+      transcript?.cue(i);
       if(i<0||!script)return;
       const cue=script.map[i],n=cue?.b??-1;
       if(n<0){if(follow&&force&&!viewingArt())hero.scrollIntoView({behavior:behavior()});return;}
@@ -205,6 +211,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
       });
     },
     onChange(state) {
+      transcript?.state(state);
       mini.hidden=state.active;
       if(state.active&&!state.paused)for(const instrument of instruments)instrument.dispatchEvent(new Event('emmaus:hush'));
       if(state.track?.id && narrator!==state.track.id){
@@ -214,7 +221,7 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
           if(!alive||narrator!==id||!script||!validTiming(data,script.lines.length,script.key,id))return;
           trackInfo=data;
           summary.textContent=fmtTime(data.d)+' audio';
-          cueRows.forEach((row,i)=>$('time',row).textContent=fmtTime(data.m[i]));
+          transcript?.times(data);
         });
       }
     },
@@ -236,13 +243,24 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   function updateVisible() {
     queued=false;
     if(!alive)return;
-    const point=innerHeight*.34;
+    const point=Math.max(Math.min(innerHeight*.52,175),innerHeight*.34);
     const hit=nodes.findIndex(node=>node.getBoundingClientRect().bottom>point);
     visible=hit<0?nodes.length-1:hit;
     if(visible===last)return;
     if(last>=0 && (visible>0||window.scrollY<20))savePlace(course.id,lesson.id,visible);
     last=visible;
-    currentTitle.textContent=visible?titles[visible]:lesson.title;
+    const caption=visible?(titles[visible]||('Section '+(visible+1))):lesson.title;
+    currentTitle.textContent=caption;
+    previous.disabled=visible===0;
+    forward.disabled=visible===nodes.length-1;
+    sectionNumber.textContent=String(visible+1);
+    sections.title='Section '+(visible+1)+' of '+nodes.length+' · '+caption;
+    sections.setAttribute('aria-label','Lesson outline · section '+(visible+1)+' of '+nodes.length);
+    pager.style.setProperty('--progress',((visible+1)/nodes.length).toFixed(4));
+    if(!reduced()&&currentTitle.animate&&currentTitle.isConnected){
+      currentTitle.animate([{opacity:.28,translate:'0 4px'},{opacity:1,translate:'0 0'}],
+        {duration:230,easing:'cubic-bezier(.16,.75,.24,1)'});
+    }
     for(const [i,node] of indexRows.entries())node.setAttribute('aria-current',i===visible?'step':'false');
     const row=indexRows[visible],list=row.parentElement;
     if(list.clientHeight && (row.offsetTop<list.scrollTop || row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight))
@@ -269,27 +287,18 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
         requestAnimationFrame(()=>{body.scrollTop=Math.max(0,(body.children[visible]?.offsetTop||0)-120);});
         return;
       }
-      const empty=h('p.muted',{hidden:true},'No passages match. Try a shorter phrase.');
-      cueRows=script.lines.map((line,i)=>{
-        const detail=script.map[i];
-        const target=h('button.ls-trans-row',{'aria-current':current===i?'true':'false',onclick:()=>{close();seek(i);}},
-          h('time',trackInfo?fmtTime(trackInfo.m[i]):String(i+1)),
-          h('span',h('b',detail.l),h('span',line)));
-        return target;
-      });
       const here=current<0?(visible?script.starts[visible]:0):current;
-      body.append(h('p.ls-sheet-hint','Choose a passage to hear it. The transcript includes the answers.'),empty,...cueRows);
-      requestAnimationFrame(()=>{if(visible||current>0)body.scrollTop=Math.max(0,cueRows[here]?.offsetTop-100);});
-      search.addEventListener('input',()=>{
-        const query=search.value.trim().toLowerCase();
-        let count=0;
-        cueRows.forEach((row,i)=>{
-          row.hidden=Boolean(query&&!script.lines[i].toLowerCase().includes(query));
-          if(!row.hidden){count++;$('span span',row).innerHTML=markTerms(esc(script.lines[i]),[query]);}
+      transcript=lessonTranscript({modal,body,search,script,player,timing:trackInfo,here,title:lesson.title});
+    },{label:caption,wide:kind==='script',focus:kind!=='script'||innerWidth>740,onClose:()=>{
+      openWindow=null;
+      if(transcript){
+        transcript.destroy();transcript=null;
+        const node=marked;
+        if(node&&alive&&settings.audioFollow&&player.state.active)requestAnimationFrame(()=>{
+          if(node.isConnected&&!openWindow&&alive)node.scrollIntoView({block:'start',behavior:behavior()});
         });
-        empty.hidden=count>0;body.scrollTop=0;
-      });
-    },{label:caption,wide:kind==='script',focus:kind!=='script'||innerWidth>740,onClose:()=>{openWindow=null;cueRows=[];}});
+      }
+    }});
   }
   nodes.forEach((node,i)=>{
     node.tabIndex=-1;
@@ -302,7 +311,8 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
     player.configure({id:'lessons/'+course.id+'/'+lesson.id,title:lesson.title,edition:'',key:script.key,href,
       lines:script.lines,tracks,preferred:settings.lessonVoice,checkpoints:script.checkpoints,select:t=>{
         if(t.kind==='ai')setSetting('lessonVoice',t.id);
-      },cueLabel:i=>script.map[i]?.l},false);
+      },cueLabel:i=>script.map[i]?.l,
+        sectionLabel:i=>script.map[i]?.b>=0?'Section '+(script.map[i].b+1)+' of '+nodes.length:'Introduction'},false);
     const listen=qs.get('listen');
     if(listen){
       history.replaceState(history.state,'',href);
@@ -312,6 +322,19 @@ export function lessonTools({el,hero,blocks,course,lesson,next,path,script,title
   }
   applyReading(el);
   return {outline,scripture,tools,strip:script?player.strip:h('p.ls-recording-note','Open online once to load the narration index.'),
+    key(e){
+      if(e.defaultPrevented||openWindow||player.menuOpen||details.isOpen||viewingArt())return;
+      const key=e.key.toLowerCase();
+      if(key==='j'||key==='k')move(visible+(key==='j'?1:-1));
+      else if(key==='o')openSheet('outline');
+      else if(key==='t'&&script)openSheet('script');
+      else if(key===' '&&script&&!e.target.closest?.('button,a,[role=button]')){
+        if(player.state.active||visible===0)player.toggle();
+        else player.jump(script.starts[visible]);
+      }else if((key==='['||key===']')&&player.state.active)player.skip(key==='['?-1:1);
+      else return;
+      e.preventDefault();
+    },
     mount(){
       configure();
       addEventListener('scroll',schedule,{passive:true});

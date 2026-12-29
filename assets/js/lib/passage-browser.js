@@ -5,7 +5,7 @@ import {isRead,state} from './store.js';
 import {localId,getPassage} from './bible.js';
 import {matchingBooks,passageEntry} from './passage-entry.js';
 
-export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,initial=''}){
+export function passageBrowser(modal,close,{b:current=0,c:currentChapter,at,onPick,initial=''}){
   modal.classList.add('passage-browser');
   const input=h('input',{placeholder:'Book, chapter or verse','aria-label':'Passage',autocomplete:'off',spellcheck:'false',enterkeyhint:'go',autocapitalize:'words'});
   const body=h('div.modal-body.picker');
@@ -115,7 +115,7 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
     const grid=h('div.picker-chapters',{'data-color':color,'aria-label':selecting?'Verses':'Chapters'});
     for(let i=1;i<=count;i++){
       const sel=selecting?ref?.v<=i&&i<=ref?.ve:i===c;
-      const here=!selecting&&b===current&&i===currentChapter;
+      const here=b===current&&(selecting?c===currentChapter&&i===at:i===currentChapter);
       grid.append(h('button'+(sel?'.picked':!selecting&&isRead(b,i)?'.read':''),
         {'aria-label':(selecting?'Verse ':'Chapter ')+i,'aria-current':here?'location':null,onclick:()=>selecting?pick(b,c,i):pick(b,i)},String(i)));
     }
@@ -164,5 +164,11 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
   };
   viewport?.addEventListener('resize',fit);viewport?.addEventListener('scroll',fit);
   fit();input.value=initial;sync();
+  if(at)requestAnimationFrame(()=>{
+    const button=body.querySelector('button[aria-current=location]');
+    if(!button||!modal.isConnected)return;
+    const bounds=button.getBoundingClientRect(),area=body.getBoundingClientRect();
+    if(bounds.bottom>area.bottom-9)body.scrollTop+=bounds.top-area.top-area.height*.4;
+  });
   return ()=>{serial++;viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)};
 }

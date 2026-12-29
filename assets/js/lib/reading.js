@@ -75,7 +75,8 @@ export function readingLayout(root) {
     const focus=document.activeElement;
     const note=$('.numbering-note',body);
     const anchor=body===oldBody && !root.classList.contains('preview-sheet') && body.getBoundingClientRect().top<0 ?
-      nodes.find(v=>v.getBoundingClientRect().bottom>innerHeight*.34) : null;
+      nodes.find(v=>v.dataset.v===root.dataset.place&&v.getBoundingClientRect().bottom>=0&&v.getBoundingClientRect().top<=innerHeight)
+        ||nodes.find(v=>v.getBoundingClientRect().bottom>innerHeight*.34) : null;
     const y=anchor?.getBoundingClientRect().top;
     oldBody=body; last=key;
     const auto=settings.readColumns==='auto';
@@ -141,10 +142,40 @@ export function readingLayout(root) {
 export function readingControls(change, compact=true, mode="bible") {
   const lesson=mode!=="bible";
   const group=h('div.read-controls');
+  let previous=null;
+  const styles=[
+    ['Book',{readerFace:'book',fontSize:19,readHeight:1.78,readWeight:370,readSpacing:0,layout:'paragraph'}],
+    ['Study',{readerFace:'sans',fontSize:19,readHeight:1.66,readWeight:430,readSpacing:.01,layout:'lines'}],
+    ['Large print',{readerFace:'clear',fontSize:26,readHeight:1.82,readWeight:470,readSpacing:.02,layout:'lines'}]
+  ];
+  function styleValues(values){
+    return Object.entries(values).filter(([key])=>!lesson||key!=='layout');
+  }
+  function paintStyles(){
+    $$('.rc-style',group).forEach((el,i)=>{
+      const selected=styleValues(styles[i][1]).every(([key,n])=>settings[key]===n);
+      el.setAttribute('aria-pressed',String(selected));
+    });
+  }
+  function applyStyle(values,index){
+    const entries=styleValues(values);
+    previous=index<0?null:Object.fromEntries(entries.map(([key])=>[key,settings[key]]));
+    for(const [key,value] of entries)if(settings[key]!==value)setSetting(key,value);
+    change('preset');
+    render();
+    const next=$$('.rc-style',group)[Math.max(0,index)];
+    next?.focus({preventScroll:true});
+  }
+  function styleSwitch(){
+    return h('div.rc-styles',{role:'group','aria-label':'Reading styles'},styles.map(([name,values],i)=>
+      h('button.rc-style',{'aria-label':name,onclick:()=>applyStyle(values,i)},
+        h('b',{style:{fontFamily:faces[values.readerFace]},'aria-hidden':'true'},'Aa'),
+        h('span',name))));
+  }
   function set(k,v) {
     setSetting(k,v);
     if (k==='compactBars' && !v) document.body.classList.remove('nav-hidden');
-    change(k);
+    change(k);paintStyles();
   }
   const section=t=>h('div.menu-title',t);
   const choice=(label,key,items)=>{
@@ -180,7 +211,9 @@ export function readingControls(change, compact=true, mode="bible") {
   function render(){
     group.replaceChildren(...[
       h('div.rc-head',h('strong',compact?'Reading comfort':'Customize the reader'),
-        h('button', {onclick:()=>{for(const [key,value] of Object.entries(READING))setSetting(key,value);change('reset');render();}},'Reset')),
+        h('span.rc-actions',previous?h('button',{onclick:()=>applyStyle(previous,-1)},'Undo style'):null,
+          h('button',{onclick:()=>{previous=null;for(const [key,value] of Object.entries(READING))setSetting(key,value);change('reset');render();}},'Reset'))),
+      styleSwitch(),
       choice('Typeface','readerFace',[['book','Literata'],['clear','Atkinson'],['sans','Inter']]),
       scale('Text size','fontSize',14,38,1,v=>v+' px'),
       mode==='verse' && choice('View','verseScene',[['cinema','Full picture'],['split','Side by side']]),
@@ -210,6 +243,7 @@ export function readingControls(change, compact=true, mode="bible") {
       !lesson && toggle('Occasional shooting stars','shootingStars','Turn off for twinkling stars only. You can still send one by hand.'),
       toggle('Reduce motion','reduceMotion')
     ].filter(Boolean));
+    paintStyles();
   }
   render();
   return group;

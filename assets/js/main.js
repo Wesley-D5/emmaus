@@ -1,3 +1,4 @@
+import {setupReturnPlaces,saveReturn,getReturn,resumeReturn} from './lib/return-place.js';
 import {arrive,containKeys,markCurrent,routeDirection,setupExperience,swipeSheet} from './lib/experience.js';
 import {restoreStudyEdition} from './lib/study-url.js';
 import { trackToolbars } from './lib/toolbar.js';
@@ -137,7 +138,7 @@ function setActiveNav(key) {
   $$('[data-nav]').forEach((a) => markCurrent(a,a.dataset.nav === key));
   const pill = $('.nav-pill'); const on = $(`.nav-links [data-nav="${key}"]`);
   if (pill) {
-    if (!on) pill.style.opacity = '0';
+    if (!on||!on.offsetWidth) {pill.style.opacity='0';pill.style.transform='none';pill.style.width='0px'}
     else { pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`; }
   }
   paintDock(key);
@@ -156,7 +157,7 @@ function paintDock(key) {
   $$('.sheet-tile[data-dock]').forEach(el=>markCurrent(el,el.dataset.dock===(page==='practice'?'cards':page)));
   const pill = $('.tab-pill'); const on = $(`.tabbar [data-dock="${dk}"]`);
   if (!pill) return;
-  if (!on || !on.offsetWidth) { pill.style.opacity = '0'; return; }
+  if (!on || !on.offsetWidth) { pill.style.opacity='0';pill.style.transform='none';pill.style.width='0px';return; }
   pill.style.opacity = '1'; pill.style.width = `${on.offsetWidth}px`; pill.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 let sheet = null, sheetBackdrop = null, sheetLastFocus = null, sheetOrigin = null;
@@ -244,7 +245,8 @@ function parseHash() {
 async function navigate() {
   const { path, query, raw } = parseHash();
   const token = ++navToken;
-  const priorDepth=depth;
+  const priorDepth=depth,historyVisit=typeof history.state?.i==='number';
+  saveReturn(view,current,priorDepth);
   trackEntry(); paintBack();
   try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
@@ -254,6 +256,7 @@ async function navigate() {
   if(current&&current.route!==route)current.instance?.beforeLeave?.();
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
+  const backPlace=getReturn(ctx,depth,historyVisit);
   const bar = $('.route-bar'); bar?.classList.add('on');
   restoreTools();
   let loaded = false;
@@ -263,7 +266,11 @@ async function navigate() {
     if (token !== navToken) return;
     // same view can update in place (reader chapter changes keep their panel and animate themselves)
     if (current && current.mod === mod && current.instance?.update) {
-      await current.instance.update(ctx);
+      const updating=current;
+      await updating.instance.update(ctx);
+      if(token!==navToken||updating!==current)return;
+      current.path=path;
+      resumeReturn(view,backPlace);
       setActiveNav(route.nav); document.title = titleOf(current.instance);
       return;
     }
@@ -273,12 +280,12 @@ async function navigate() {
     // Commit the new view before the animation plays: a navigation that arrives mid-transition
     // must see this view as current, not the one being animated out, or it takes the in-place
     // update path against a detached instance and the screen never changes.
-    if(old)routeDirection(old.route.nav,route.nav,depth<priorDepth);
-    current = { route, mod, instance };
+    if(old)routeDirection(old.route.nav,route.nav,depth<priorDepth,old.instance.el,instance.el);
+    current = { route, mod, instance, path };
     await viewTransition(() => {
       old?.instance?.destroy?.();
       view.replaceChildren(instance.el);
-      if(!restoreStudyEdition(view,location.hash))window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      if(!restoreStudyEdition(view,location.hash)&&!resumeReturn(view,backPlace))window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       setActiveNav(route.nav);
     }, !!old);
     if (token !== navToken) return;   // a newer view took over while the animation was playing
@@ -336,6 +343,7 @@ function tapAgain(e){
 buildShell();
 applyMotionPreference();
 setupExperience();
+setupReturnPlaces();
 for(const nav of $$('.tabbar,.nav-links'))nav.addEventListener('click',tapAgain);
 matchMedia('(min-width:861px)').addEventListener?.('change',e=>{if(e.matches)closeSheet()});
 initPopovers();

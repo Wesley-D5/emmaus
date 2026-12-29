@@ -55,7 +55,7 @@ export function openModal(build, { wide = false, label = 'Dialog', onClose = nul
   build(modal, close);
   document.body.append(scrim, modal);
   openModals++;
-  if(modal.matches('.passage-browser,.command-search,.shortcuts')){
+  if(modal.matches('.passage-browser,.command-search,.shortcuts,.ls-dialog')){
     addEventListener('hashchange',leave,{once:true});
     const handle=h('div.dialog-handle',{'aria-hidden':'true'},h('i'));
     modal.prepend(handle);
@@ -163,9 +163,9 @@ export function initPopovers() {
 }
 
 // ---------------------------------------------------------------- passage picker
-export function openPicker({b=lastRead()?.b??0,c,onPick,initial=''}={}){
+export function openPicker({b=lastRead()?.b??0,c,at,onPick,initial=''}={}){
   let dispose;
-  return openModal((box,close)=>{dispose=passageBrowser(box,close,{b,c,onPick,initial})},
+  return openModal((box,close)=>{dispose=passageBrowser(box,close,{b,c,at,onPick,initial})},
     {wide:true,label:'Choose a passage',focus:!matchMedia('(pointer:coarse)').matches,onClose:()=>dispose?.()});
 }
 
@@ -298,6 +298,10 @@ export function openShortcuts(){
       ['Choose a passage','G'],['Enter a chapter','0–9'],['Previous or next chapter','←','→'],
       ['Previous or next verse','K','J'],['Play or pause','Space'],['Step through audio','[',']'],
       ['Reading focus','F'],['Open or close study','S'],['Original words','I']
+    ]],
+    ['In a lesson',[
+      ['Previous or next section','K','J'],['Outline','O'],['Transcript','T'],
+      ['Play or pause','Space'],['Step through audio','[',']']
     ]]
   ];
   return openModal((modal,close)=>{

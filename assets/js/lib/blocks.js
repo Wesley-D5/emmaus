@@ -303,7 +303,7 @@ B.pairs = (b, env) => {
     b.rows.map((r, i) => h('div.pr-row', { style: { '--n': i } }, cell(r.left, 'l'), h('i.pr-join', { html: icon('link') }), cell(r.right, 'r'),
       r.link ? h('p.pr-link', { html: T(r.link) }) : null)),
     b.note ? h('div.prose.blk-note', { html: R(b.note) }) : null);
-  el.querySelectorAll('.pr-row').forEach((row) => env.visible(row, () => row.classList.add('lit'), 0.35));
+  el.querySelectorAll('.pr-row').forEach((row) => env.visible(row, () => row.classList.add('lit'), 0.08));
   return el;
 };
 
@@ -508,9 +508,9 @@ B.scene = (b, env) => {
 
 B.stats = (b, env) => {
   const el = h('section.b-stats', b.items.map((s, i) => {
-    const m = /^(\D*?)([\d,]+)(\D*)$/.exec(String(s.value));
-    const num = h('b', m ? `${m[1]}0${m[3]}` : s.value);
-    if (m) env.visible(num, () => countUp(num, parseInt(m[2].replace(/,/g, ''), 10), { dur: 1300, format: (v) => `${m[1]}${Math.round(v).toLocaleString('en-US')}${m[3]}` }), 0.5);
+    // A learner should see the correct fact even during the entrance.
+    const num=h('b',String(s.value));
+    env.visible(num,()=>num.classList.add('fact-in'),.32);
     return h('div.sts', { style: { '--n': i } }, num, h('span', s.label), s.note ? h('small', s.note) : null);
   }));
   return el;
