@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {voiceScript,phrases,writtenParts} from '../../data/voice/script.mjs';
+import {timeline} from '../../data/voice/reader.mjs';
 import {BOOKS,TRANSLATIONS} from '../../assets/js/lib/books.js';
 import {cleanBook,editionKey} from '../../assets/js/lib/edition-text.js';
 
@@ -21,7 +22,7 @@ if(checks) {
   }
 }
 const verified=new Set();
-let lines=0,parts=0,max=0,forms=0;
+let lines=0,parts=0,max=0,forms=0,shortened=0;
 for(const tr of TRANSLATIONS){
   for(const {id,v} of BOOKS){
     const meta=data('exceptions/'+tr+'/'+id);
@@ -37,6 +38,30 @@ for(const tr of TRANSLATIONS){
         assert.deepEqual(script.verses,expected,name);
       }
       assert.equal(script.verses.length,v[i]);
+      // Materialize exactly the queue an installed reader plays. The faster
+      // opening must preserve every sound and every existing resume offset.
+      const rate=['psa','sng','lam','job'].includes(id)?.915:.94;
+      const {jobs,marks,d}=timeline(script,rate);
+      assert.equal(jobs[0].ps,script.title,name);
+      const estimate=(ps,pause)=>(Array.from(ps).filter(c=>!'ˌˈ'.includes(c)).length*.071+pause+.1)*.94/rate;
+      let seconds=estimate(script.title,.68),count=1,pointer=1;
+      script.verses.forEach((line,verse)=>{
+        const original=phrases(line,count<7);
+        const live=[];
+        if(line)assert(Math.abs(marks[verse]-seconds)<1e-6,name+' bookmark '+(verse+1));
+        else assert.equal(marks[verse],null,name);
+        for(const {ps,pause} of original){seconds+=estimate(ps,pause);count++;}
+        while(jobs[pointer]?.verse===verse){
+          const job=jobs[pointer++];
+          assert(job.ps.length>0&&job.ps.length<=215&&job.d>0&&job.pause>=0,name);
+          assert.equal(job.n,pointer-1,name);
+          live.push(job.ps);
+        }
+        if(live.length>original.length)shortened++;
+        assert.equal(live.join(' '),line,name+' voice '+(verse+1));
+      });
+      assert.equal(pointer,jobs.length,name);
+      assert(Math.abs(seconds-d)<1e-6,name+' duration');
       verified.add(name);
       lines+=items.length;
       for(const line of items)forms+=writtenParts(line).length;
@@ -58,4 +83,4 @@ for(const tr of TRANSLATIONS){
 }
 assert.equal(verified.size,TRANSLATIONS.length*1189);
 if(checks)assert.equal(checks.size,verified.size);
-console.log('PASS',verified.size,'chapters',lines,'verses',forms,'words',parts,'parts, longest',max);
+console.log('PASS',verified.size,'chapters',lines,'verses',forms,'words',parts,'parts, longest',max,'earlier first breath',shortened);

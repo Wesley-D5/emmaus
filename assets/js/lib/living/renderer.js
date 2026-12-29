@@ -1,4 +1,5 @@
 import {W,H,mw,mh,materials,surfaceWakes} from './surfaces.js';
+import {makePlanes} from './planes.js';
 import {depthField} from './depth.js';
 import {Weather,stream} from './weather.js';
 import {environment} from './water.js';
@@ -107,14 +108,14 @@ export class Painter {
   const gl=this.gl;gl.bindVertexArray(null);
   if(this.air){this.air.destroy();this.air=null}
   while(this.disk.length)this.disk.pop()();
-  this.weather=null;this.meshes=[];
+  this.weather=null;this.meshes=[];this.planes=null;
  }
  set(s){
   this.clear();
   const gl=this.gl;
   this.id=s.id;
   this.scene=s.info?-1:names.indexOf(s.id);
-  this.weather=new Weather(s.id,s.pieces,s.info);
+  this.weather=new Weather(s.id,s.cut?[]:s.pieces,s.info);
   this.depth=null;
   this.range=null;
   if(!s.preview){
@@ -132,10 +133,11 @@ export class Painter {
   this.stationary=new Set();
   if(s.info){
     s.pieces.forEach((p,i)=>{
-      if(['branch','stem','meadow','flower'].includes(p.material))this.stationary.add(i);
+      if(s.cut||['branch','stem','meadow','flower'].includes(p.material))this.stationary.add(i);
     });
     this.plate=this.atlas=this.texture(s.art,W,H);
-    this.map=this.texture(s.controls,mw,mh,4,false);
+    this.map=s.cut?this.texture(s.cut.field,W,H,4,false):this.texture(s.controls,mw,mh,4,false);
+    if(s.cut)this.planes=makePlanes(this,s.cut);
     // Broad vegetation labels can encompass hills, tree trunks and stone.
     // Give only discrete, anchored cutouts permission to move.
     const masked=s.fiber.slice();
@@ -199,11 +201,14 @@ export class Painter {
   this.bind(2,this.noise,u.grain);
   this.bind(3,this.fiber,u.fibers);
   this.bind(5,this.reflection||this.map,u.reflection);
+  this.bind(6,this.planes?.under||this.plate,u.underpaint);
+  gl.uniform1i(u.separated,Number(!!this.planes));
   gl.uniform1i(u.hasReflection,Number(!!this.reflection));
   gl.uniform4fv(u.wake,this.wake);
   gl.bindVertexArray(this.rect.vao);gl.drawElements(gl.TRIANGLES,this.rect.n,gl.UNSIGNED_SHORT,0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  if(this.planes)this.planes.draw();
   u=this.common(this.natural);
   this.bind(0,this.atlas,u.surface);
   this.bind(1,this.map,u.mask);

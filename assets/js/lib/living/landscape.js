@@ -115,6 +115,8 @@ in float wet;
 in vec3 crest;
 in float sparkle;
 uniform sampler2D paint;
+uniform sampler2D underpaint;
+uniform bool separated;
 uniform sampler2D fibers;
 uniform sampler2D map;
 uniform vec4 lake;
@@ -405,6 +407,15 @@ void main(){
  vec3 before=c;
  vec4 properties=texture(map,uv);
  if(scene<0){
+   if(separated){
+     // Reconstruct the entire back plane before its reflection, lighting
+     // and the visible foreground are sampled at different coordinates.
+     float covered=sm(.001,.115,properties.b);
+     vec3 repaired=texture(underpaint,uv).rgb;
+     vec3 base=mix(c,repaired,covered);
+     frag=vec4(daylight(base,p,properties),1.);
+     return;
+   }
    // Test the *destination* of every fragment as well. A choppy wave
    // must never carry a pixel onto a foot, even on the coarsest mesh.
    vec2 screen=gl_FragCoord.xy/uFrame;

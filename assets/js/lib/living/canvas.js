@@ -3,6 +3,7 @@
 // and timing as the 3D renderer. The full-resolution art remains untouched.
 import {W,H,mw,mh,panels,materialMap,clamp,ease} from './surfaces.js';
 import {stream,Weather} from './weather.js';
+import {canvasPlanes} from './canvas-planes.js';
 import {CanvasWater} from './water-canvas.js';
 import {NightSky} from './meteors.js';
 
@@ -37,7 +38,8 @@ function train(ctx,track,now){
 }
 
 export class CanvasPainter {
-  constructor(ctx,img,info,ids,preview){
+  constructor(ctx,img,info,ids,preview,planes){
+    this.planes=planes;
     this.ctx=ctx;this.img=img;this.info=info;
     this.paint=layer();this.shield=null;
     this.weather=new Weather(info.id,panels(info),info);
@@ -53,7 +55,8 @@ export class CanvasPainter {
     this.points=[];this.fibers=[];this.water=null;this.rain=[];
     const [light]=info.light;
     if(ids){
-      if(ids.includes(3)||ids.includes(4))this.water=new CanvasWater(layer(),img,info,ids,preview);
+      const surface=planes?.surface||ids;
+      if(surface.includes(3)||surface.includes(4))this.water=new CanvasWater(layer(),planes?.background||img,info,surface,preview);
       const g=this.shield=layer(),mask=g.createImageData(mw,mh);
       // Slightly inset the luminous wash around faces and hands. Keep
       // the edges of the source painting at native resolution.
@@ -71,10 +74,12 @@ export class CanvasPainter {
     }
     for(let i=0;i<(preview?14:36);i++)this.points.push([rnd()*W,H*rnd(),rnd(),rnd()]);
   }
-  static async make(ctx,img,info,preview){
+  static async make(ctx,img,info,preview,key,signal){
     // Older embedded browsers may have plain canvas but no zlib streams.
     const ids=await materialMap(info).catch(()=>null);
-    return new CanvasPainter(ctx,img,info,ids,preview);
+    const planes=preview||!ids?null:await canvasPlanes(key,info,img,signal).catch(()=>null);
+    if(signal.aborted){planes?.dispose();signal.throwIfAborted()}
+    return new CanvasPainter(ctx,img,info,ids,preview,planes);
   }
   draw(dt){
     const {ctx:g,paint:c,weather,info,img}=this;
@@ -160,11 +165,13 @@ export class CanvasPainter {
       c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';
       c.globalAlpha=1;c.drawImage(this.shield.canvas,0,0);
     }
-    g.globalCompositeOperation='source-over';g.drawImage(img,0,0,width,height);
+    g.globalCompositeOperation='source-over';g.drawImage(this.planes?.background||img,0,0,width,height);
     this.water?.draw(g,t,this.motionScale??1);
     g.globalCompositeOperation='lighter';g.drawImage(c.canvas,0,0,width,height);
+    this.planes?.draw(g,width,height,this.look);
   }
   dispose(){
+    this.planes?.dispose();
     this.water?.dispose();
     for(const c of [this.paint,this.shield])if(c)c.canvas.width=c.canvas.height=1;
   }

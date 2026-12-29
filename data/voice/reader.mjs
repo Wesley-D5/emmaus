@@ -17,18 +17,33 @@ function parallelism() {
   return cores>=8?3:2;
 }
 
-function timeline(script,speed) {
+export function timeline(script,speed) {
   const jobs=[],marks=[];
   let d=0;
-  const add=(ps,pause,verse)=>{
-    const duration=(Array.from(ps).filter(c=>!'ˌˈ'.includes(c)).length*.071+pause+.1)*.94/speed;
+  const length=(ps,pause)=>(Array.from(ps).filter(c=>!'ˌˈ'.includes(c)).length*.071+pause+.1)*.94/speed;
+  const add=(ps,pause,verse,duration=length(ps,pause))=>{
     jobs.push({n:jobs.length,ps,pause,verse,speed,start:d,d:duration});
     d+=duration;
   };
   add(script.title,.68,-1);
   script.verses.forEach((line,v)=>{
     marks.push(line?d:null);
-    for(const {ps,pause} of phrases(line,jobs.length<7))add(ps,pause,v);
+    // A seek should reach the first breath quickly. Preserve the original
+    // verse timeline so bookmarks survive upgrades. Only split a long
+    // opening at a genuine punctuation boundary in this edition.
+    const group=phrases(line,jobs.length<7);
+    if(group.length&&group[0].ps.length>107){
+      const {ps,pause}=group[0],pair=phrases(ps,true);
+      if(pair.length===2&&/[.?!…,;:—]$/u.test(pair[0].ps)){
+        const [a,b]=pair,whole=length(ps,pause);
+        const first=length(a.ps,a.pause),last=length(b.ps,pause);
+        const split=whole*first/(first+last);
+        add(a.ps,a.pause,v,split);
+        add(b.ps,pause,v,whole-split);
+        group.shift();
+      }
+    }
+    for(const {ps,pause} of group)add(ps,pause,v);
   });
   jobs.at(-1).pause=.8;
   return {jobs,marks,d};
@@ -59,6 +74,7 @@ class Reader extends EventTarget {
     this.seeking=false;
     this._wait=false;
     this._opened=false;
+    this._selected=options.at!==options.first||options.at>0;
     this._errors=0;
     this.events=new AbortController();
     options.signal.addEventListener('abort',()=>this.dispose(),{once:true});
@@ -104,7 +120,8 @@ class Reader extends EventTarget {
       return;
     }
     this.unlink();
-    this.i=i;this.fraction=f;this.finished=false;
+    this._selected=true;
+    this.i=i;this.fraction=f;this.finished=false;this._wait=false;
     this.schedule();
     this.tryNext();
     this.emit('seeked');
@@ -121,6 +138,7 @@ class Reader extends EventTarget {
     if(this.dead||this.paused)return;
     this.paused=true;
     this.playing=false;
+    this._wait=false;
     this.media.pause();
     this.emit('pause');
   }
@@ -212,8 +230,16 @@ class Reader extends EventTarget {
     }
     // Retain the recent lines for replay. A long Psalm never needs a chapter
     // of uncompressed audio in memory.
-    for(const n of this.ready.keys())if(n<this.i-4||n>this.i+25)this.ready.delete(n);
-    const end=this.jobs[this.i].start+75;
+    // Keep a small replay window across seeks. In particular, scrolling
+    // back to a recently heard verse should not run the model again.
+    let extra=0;
+    const room=this.capacity===1?3*1024*1024:7*1024*1024;
+    for(const n of [...this.ready.keys()].reverse()){
+      if(n>=this.i-2&&n<=this.i+25)continue;
+      extra+=this.ready.get(n).size;
+      if(extra>room)this.ready.delete(n);
+    }
+    const end=this.jobs[this.i].start+(this.paused?15:75);
     const pending=new Set(this.workers.map(w=>w.busy));
     for(const w of this.workers){
       if(!w.loaded||w.busy!=null)continue;
@@ -227,7 +253,7 @@ class Reader extends EventTarget {
   }
   tryNext(){
     if(this.dead||this.paused||this.playing||this.finished)return;
-    if(!this.ready.has(this.i)||!this._opened&&this.i<this.last&&!this.ready.has(this.i+1)) {
+    if(!this.ready.has(this.i)||!this._opened&&!this._selected&&this.i<this.last&&!this.ready.has(this.i+1)) {
       if(!this._wait){
         this._wait=true;
         this.progress(this._opened?'Preparing the next line…':this.workers.some(w=>w.loaded)?'Preparing the first lines…':'Starting Cedar on this device…');

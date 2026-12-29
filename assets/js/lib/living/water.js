@@ -13,6 +13,8 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 here;
 uniform sampler2D original;
+uniform sampler2D behind;
+uniform bool separated;
 uniform sampler2D zones;
 uniform vec4 span;
 uniform vec2 radius;
@@ -40,6 +42,10 @@ void main(){
    vec2 q=at+stepSize*vec2(centre*.52,k/11.);
    float w=(1.-.89*k*k/121.)*smoothstep(.11,.94,coverage(q));
    vec3 line=textureLod(original,q,falling?.35:radius.y<10.?.64:1.2).rgb;
+   if(separated){
+     float occluded=smoothstep(.001,.098,textureLod(zones,q,0.).b);
+     line=mix(line,textureLod(behind,q,.63).rgb,occluded);
+   }
    float l=dot(line,vec3(.26,.59,.15));
    sum+=w*line;square+=l*l*w;weights+=w;
  }
@@ -77,6 +83,8 @@ export function environment(painter,s){
    gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
    gl.bindVertexArray(null);
    painter.bind(0,painter.plate,u.original);painter.bind(1,painter.map,u.zones);
+   painter.bind(2,painter.planes?.under||painter.plate,u.behind);
+   gl.uniform1i(u.separated,Number(!!painter.planes));
    gl.uniform4fv(u.span,sea);
    const surf=scene===3||painter.conditions[1]>=2;
    const range=s.info?.shallow?4.45:surf?7.3:Math.max(8,Math.min(27,(sea[3]-sea[1])*.105));

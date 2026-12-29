@@ -206,7 +206,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   function change(){
     if(!unit||closed)return;
     controls();
-    if(queued&&!player.state.loading){
+    if(queued&&(!player.state.loading||player.state.canSeek)){
       const pending=queued;queued=null;
       if(player.state.active&&!player.state.failed&&!player.state.embedded){
         queueMicrotask(()=>{if(!closed&&unit===pending.unit&&!travel.moving)hear(pending.index,pending.play)});
@@ -232,7 +232,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       hint.hidden=false;hint.textContent='Choose Cedar to start at a verse';
       player.voices(voice);return;
     }
-    if(s.loading){
+    if(s.loading&&!s.canSeek){
       queued={unit,index:i,play};
       preview(i);
       return;

@@ -4,6 +4,7 @@
 import {reduced} from '../motion.js';
 import {subscribe,settings as preferences} from '../store.js';
 import {Painter,Studio,settings} from './renderer.js';
+import {edition,resolvePrint} from './editions.js';
 import {surfaces} from './surfaces.js';
 import {CanvasPainter} from './canvas.js';
 import {effectsFor,getRig} from '../art-motion.js';
@@ -154,6 +155,23 @@ export class Living {
     if(host.closest('.art-lens'))update();
     else this.apply();
   }
+  enhance(){
+    if(this.preview||this.printJob||!this.inView||document.hidden||!this.host.isConnected||
+      navigator.connection?.saveData||this.img.dataset.substitute)return;
+    const source=edition(this.key);
+    if(!source)return;
+    const ctrl=this.printAbort=new AbortController();
+    const full=!!this.host.closest('.art-lens,.verse-view')||
+      Math.max(this.img.offsetWidth,this.host.clientWidth)*(devicePixelRatio||1)>2112;
+    this.printJob=resolvePrint(source,full,ctrl.signal).then(async src=>{
+      if(!src)return;
+      if(ctrl.signal.aborted||!this.alive){URL.revokeObjectURL(src);return}
+      this.printURL=src;
+      this.img.src=src;
+      await this.img.decode();
+      if(this.alive)this.host.dataset.print=full?'full':'reader';
+    }).catch(()=>{});
+  }
   wanted(){
     return this.alive&&this.inView&&this.host.isConnected&&!this.host.classList.contains('art-backup')&&
       !document.hidden&&(!modal||modal.contains(this.host))&&!reduced()&&
@@ -165,6 +183,7 @@ export class Living {
   apply(){
     if(!this.alive)return;
     clearTimeout(this.linger);
+    this.enhance();
     if(!this.wanted()){
       this.last=0;
       if(reduced()||this.img.dataset.substitute||!this.host.isConnected||this.host.classList.contains('art-backup')){
@@ -209,13 +228,18 @@ export class Living {
     const {img,key,preview}=this;
     const stale=()=>token.signal.aborted||!this.wanted();
     try{
+      if(this.printJob)await this.printJob;
+      if(stale())return;
       if(img.decode)await img.decode().catch(()=>{if(!img.naturalWidth)throw Error('No artwork')});
       if(stale())return;
       if(!disabled&&!this.restoring&&!this.safe){
         try{
           const info=await surfaces(key,img,token.signal,preview);
-          if(stale())return;
-          this.setup(info);
+          try{
+            if(stale())return;
+            this.setup(info);
+            if(info.cut&&this.artist)this.host.dataset.plates=String(2+info.cut.meta.bones.length);
+          }finally{info.cut?.release()}
         }catch{
           if(stale())return;
           this.discard();
@@ -226,13 +250,14 @@ export class Living {
         if(stale())return;
         this.gpu={software:true,shared:preview};
         this.canvas2D(preview?480:4,preview?200:2);
-        const brush=await CanvasPainter.make(this.ctx,img,info,preview);
+        const brush=await CanvasPainter.make(this.ctx,img,info,preview,key,token.signal);
         if(stale()){
           brush.dispose();
           if(this.job===token)this.discard();
           return;
         }
         this.artist=brush;
+        if(brush.planes)this.host.dataset.plates='2';
       }
       const artist=this.artist;
       this.canvas.hidden=true;
@@ -260,7 +285,8 @@ export class Living {
     const ratio=img.naturalWidth/img.naturalHeight||2.4;
     const lens=this.host.closest('.lens-canvas');
     const samples=lens?img.naturalWidth:width;
-    const target=Math.round(Math.max(288,Math.min(2048,img.naturalWidth,samples*(lens?1:Math.min(2,devicePixelRatio||1)))));
+    const resolution=this.printURL?(weak()?2600:3884):2048;
+    const target=Math.round(Math.max(288,Math.min(resolution,img.naturalWidth,samples*(lens?1:Math.min(2,devicePixelRatio||1)))));
     if(canvas.width!==target||canvas.height!==Math.round(target/ratio)){
       canvas.width=target;canvas.height=Math.round(target/ratio);
       if(redraw&&this.artist)this.draw(performance.now(),true);
@@ -327,7 +353,7 @@ export class Living {
   }
   discard(){
     this.artist?.dispose();this.artist=null;
-    delete this.host.dataset.living;
+    delete this.host.dataset.living;delete this.host.dataset.plates;
     if(this.canvas){
       this.canvas.remove();
       if(this.gpu?.shared||this.gpu?.software)this.canvas.width=this.canvas.height=1;
@@ -339,6 +365,9 @@ export class Living {
   destroy(){
     if(!this.alive)return;
     this.alive=false;clearTimeout(this.linger);
+    this.printAbort?.abort();
+    if(this.printURL){URL.revokeObjectURL(this.printURL);this.printURL=null;}
+    this.printJob=null;delete this.host.dataset.print;
     this.onPaint=null;
     active.delete(this.host);manager?.unobserve(this.host);
     this.img.removeEventListener('load',this.ready);

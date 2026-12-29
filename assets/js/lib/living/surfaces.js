@@ -1,3 +1,4 @@
+import {edition,opening,transferSky} from './editions.js';
 import {decodeDepth} from './depth.js';
 import {getRig} from '../art-motion.js';
 
@@ -224,7 +225,8 @@ async function distancesForCamera(info,preview){
   catch{return null}
 }
 export async function surfaces(key,img,signal,preview=false){
-  const detail=!preview&&img.naturalWidth===W;
+  const enhanced=!preview&&!!edition(key);
+  const detail=!enhanced&&!preview&&img.naturalWidth===W;
   let info;
   try{info=await getRig(key,detail,preview)}
   catch(e){
@@ -244,6 +246,11 @@ export async function surfaces(key,img,signal,preview=false){
   const [ids,camera]=await Promise.all([materialMap(info),distancesForCamera(info,preview)]);
   signal?.throwIfAborted();
   const shape=surfacesFromMap(info,img,ids,preview);
+  if(enhanced){
+    const cut=await opening(key,info,signal).catch(()=>null);
+    signal?.throwIfAborted();
+    if(cut){transferSky(cut,shape.controls);shape.cut=cut}
+  }
   shape.camera=camera;
   return shape;
 }

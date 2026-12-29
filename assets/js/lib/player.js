@@ -79,7 +79,10 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   const isEmbed=()=>track?.kind==='embed';
   const subtitle=()=>track?.kind==='device'?track.name:(info?.reader||track?.name||preferred?.name||'')+' · '+trackType(track||preferred);
   const saved=()=>item&&resumePosition(item.id);
-  const status=()=>({active,paused,loading,failed,index,track:track||preferred,position,duration,embedded:isEmbed(),passage});
+  // While Cedar is still voicing a line we already have exact seek
+  // targets. Keep controls responsive and abandon the previous request.
+  const readyToSeek=()=>!!(active&&!failed&&!isEmbed()&&duration&&marks.length&&(!loading||track?.onDevice&&audio!==element));
+  const status=()=>({active,paused,loading,canSeek:readyToSeek(),failed,index,track:track||preferred,position,duration,embedded:isEmbed(),passage});
   function notify(){
     if(closed)return;
     const state=status();
@@ -94,8 +97,8 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     label.disabled=failed||isEmbed();
     label.title=item?.verseView&&!dock.closest('dialog')?'Open verse view':'Return to the reading';
     focus.hidden=!item?.verseView;
-    play.disabled=loading;
-    prev.disabled=next.disabled=loading;
+    play.disabled=loading&&(!state.canSeek||paused);
+    prev.disabled=next.disabled=loading&&!state.canSeek;
     const action=active?(failed?'Retry':isEmbed()?'Close audio':paused?'Play':'Pause'):'Play';
     rename(play,action);
     showIcon(play,paused?'play':'pause');
@@ -119,7 +122,8 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     }
   }
   function updateCueLabel(){
-    sub.textContent=failed?'Choose another voice or retry':loading?(voiceMessage||'Opening recording…'):isEmbed()?'Press play in the ESV.org player':
+    const waiting=track?.onDevice&&readyToSeek()&&index>=0?'Preparing '+unit+' '+(index+1)+'…':voiceMessage;
+    sub.textContent=failed?'Choose another voice or retry':loading?(waiting||'Opening recording…'):isEmbed()?'Press play in the ESV.org player':
       (parked&&paused?(gallery?'Paused for a closer look':'Your turn · Play to continue'): (item?.edition ? item.edition+' · ' : '')+
       subtitle()+(index>=0?' · '+(item?.cueLabel?.(index)||(unit+' '+(index+1))):''));
   }
@@ -361,7 +365,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     listen('loadedmetadata',begin);
     listen('play',()=>{paused=false;parked=false;notify();});
     listen('playing',()=>{voiceMessage='';loading=false;paused=false;notify();});
-    listen('pause',()=>{if(track.onDevice&&loading){voiceMessage='Press play to continue';announcement.textContent=voiceMessage}paused=true;loading=false;remember(true);notify();});
+    listen('pause',()=>{if(track.onDevice&&loading&&!paused){voiceMessage='Press play to continue';announcement.textContent=voiceMessage}paused=true;loading=false;remember(true);notify();});
     listen('timeupdate',tick);
     listen('seeked',()=>{if(!loading)tick();});
     listen('ratechange',()=>{if(!loading)tick();});
@@ -574,7 +578,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       return start(item?.startAt?.()??null);
     }
     if(isEmbed())return stop();
-    if(loading)return;
+    if(loading&&!readyToSeek())return;
     paused?resume():pause();
   }
   function seekTo(value){
@@ -598,7 +602,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     if(paused&&playNow)resume();
   }
   function skip(direction){
-    if(!active||loading||!marks.length)return;
+    if(!readyToSeek())return;
     const n=cueIndex(marks,index+direction,direction);
     if(n>=0)jump(n,false);
     else if(direction<0)seekTo(0);
