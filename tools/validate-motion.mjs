@@ -14,6 +14,7 @@ import {storyShelf,themes,themedArt,paintingFiles} from '../assets/js/lib/galler
 import {detailsFor} from '../assets/js/lib/living/details.js';
 import {NightSky} from '../assets/js/lib/living/meteors.js';
 import {Weather} from '../assets/js/lib/living/weather.js';
+import {depthField,decodeDepth} from '../assets/js/lib/living/depth.js';
 import {pose,parallax} from '../assets/js/lib/living/tilt.js';
 import {W,H,mw,mh,panels} from '../assets/js/lib/living/surfaces.js';
 
@@ -65,7 +66,7 @@ const all=[...illustrated,...storyShelf.map(item=>item.art)];
 assert.deepEqual(storyShelf.map(s=>s.art.key).sort(),Object.keys(storyFiles).sort());
 assert.deepEqual(all.map(s=>paintingId(s.key)).sort(),Object.keys(motionFiles).sort());
 const totals={chapters:illustrated.length,previews:0,stories:storyShelf.length,maps:0,
-  files:0,details:0,stars:0,paths:0,simulated:0,parts:0,bytes:0};
+  files:0,cameras:0,details:0,stars:0,paths:0,simulated:0,parts:0,bytes:0};
 const validPoint=([x,y])=>x>=0&&x<=W&&y>=0&&y<=H;
 function checkStars(scene,mask,view){
   const {routes,id,seed}=scene;
@@ -135,6 +136,31 @@ const landmarks={
   'psa-139':{fixed:[[431,184],[511,194]],water:[[132,159]]},
   'base-dragon':{fixed:[[437,62]],cloth:[[218,96]]}
 };
+function checkCamera(scene){
+  const {id,camera}=scene;
+  assert(camera,id+' is missing its depth field');
+  const grid=decodeDepth(inflateSync(Buffer.from(camera,'base64')));
+  const {width,height,sample}=depthField({camera:grid});
+  let lo=255,hi=0;
+  for(let i=0;i<grid.length;i++){
+    lo=Math.min(lo,grid[i]);hi=Math.max(hi,grid[i]);
+    const dx=i%width?Math.abs(grid[i]-grid[i-1]):0;
+    const dy=i>=width?Math.abs(grid[i]-grid[i-width]):0;
+    // A gesture can move a plane by 55 x 25 pixels in painting space.
+    // Keep both axes monotone and check the diagonal at full travel.
+    const shift=(55*dx*width/W+25*dy*height/H)/255;
+    assert(shift<=.205,id+' unsafe camera slope at '+i);
+  }
+  assert(hi-lo>=18,id+' no separation of near and far planes');
+  if(id==='base-exile'){
+    const z=(x,y)=>sample(x/864,y/360);
+    assert(Math.abs(z(330,86)-z(330,145))<.035,'The lyre stretches under tilt');
+    assert(Math.abs(z(427,175)-z(460,269))<.045,'The seated figure stretches under tilt');
+    assert(z(85,160)-z(647,152)>.45,'The willow and city need distinct depth');
+    assert(z(703,298)>z(716,219),'The near river must be closer than the far shore');
+  }
+  totals.cameras++;
+}
 function checkEdges(scene,mask){
   const {id,streams,parts}=scene;
   for(const [area,points]of Object.entries(landmarks[id]||{})){
@@ -145,6 +171,15 @@ function checkEdges(scene,mask){
     }
   }
   if(id==='base-exile'){
+    const at=(x,y)=>mask[Math.floor(y*mh/270)*mw+Math.floor(x*mw/648)];
+    for(const xy of [[117,145],[118,151],[121,159],[245,102],[240,116],[354,171],[358,205],[136,193]]){
+      assert.equal(at(...xy),1,'Moving root, lyre or joint at '+xy);
+    }
+    for(const xy of [[111,131],[103,159],[105,136],[194,143]])assert.equal(parts[at(...xy)-8]?.[0],0,'Willow missing '+xy);
+    for(const xy of [[115,240],[197,231]])assert.equal(parts[at(...xy)-8]?.[0],2,'Poppy missing '+xy);
+    for(const xy of [[245,155],[226,174]])assert.equal(at(...xy),3,'Still water below lyre '+xy);
+    assert.equal(at(103,159),at(111,131),'Broken willow joint');
+    assert(at(283,162)!==at(305,197),'The cloak must follow separate folds');
     assert(parts.filter(p=>p[0]===0&&p[8]>p[6]).length>=16,'Willow sprays missing');
   }
   if(mask.includes(4))assert(streams?.length,id+' has no flow direction');
@@ -175,7 +210,7 @@ for(const art of all){
   assert.equal(flags.includes('a'),!!scene.parts.length,note);
   const mask=inflateSync(Buffer.from(scene.mask,'base64'));
   assert.equal(mask.length,mw*mh,note);
-  checkEdges(scene,mask);
+  checkCamera(scene);checkEdges(scene,mask);
   const used=new Uint32Array(256);
   for(const i of mask)used[i]++;
   for(let i=6;i<256;i++)if(used[i])assert(i>=8&&i<8+scene.parts.length,note+' unknown material '+i);
@@ -200,6 +235,7 @@ for(const art of all){
   if(extra){
     const s=data(extra);
     assert.equal(s.id,id,note);assert.equal(s.hash,expected,note);
+    assert.equal(s.camera,scene.camera,id+' camera changed in the detail view');
     const raw=inflateSync(Buffer.from(s.detail,'base64'));
     const meta=JSON.parse(raw.subarray(4,4+raw.readUInt32LE()).toString());
     assert(meta.id===id&&meta.width===W&&meta.height===H,note+' cloth geometry');
@@ -216,6 +252,7 @@ for(const name of readdirSync(url('../assets/art/atlas/')).filter(f=>f.endsWith(
   totals.maps++;
 }
 assert.equal(totals.maps,6);
+assert.equal(totals.cameras,all.length);
 const files=readdirSync(url('../assets/art/'),{recursive:true});
 for(const file of files.filter(f=>f.endsWith('.webp')||f.startsWith('motion/')&&f.endsWith('.json'))){
   assert(verified.has(decodeURIComponent(url('../assets/art/'+file).pathname)),'Unknown artwork or scene '+file);

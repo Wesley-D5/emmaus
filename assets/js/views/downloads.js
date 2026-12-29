@@ -68,15 +68,21 @@ export default async function view({query}){
     h('section.card.set-card',h('h2','Save for offline use'),tabs,fields,result,status,help),
     h('section.card.set-card',h('h2','On this device'),meter,savedRows)));
 
-  if(staticHost){
-    const base=releaseRoot+'living-paintings-2026.12/Emmaus-';
-    el.append(h('section.card.set-card',h('h2','Living paintings'),
-      h('p.download-tip','Save the field guide and open it in your browser to read the Berean Standard Bible and explore 1,272 paintings offline.'),
-      h('div.download-fields',
-        h('a.front-more',{href:base+'field-guide.html'},'Field guide · 69 MB'),
-        h('a.front-more',{href:base+'paintings.csv'},'Painting index · CSV'),
-        h('a.front-more',{href:base+'wildflowers-to-stars.mp4'},'From wildflowers to stars · MP4 · 76 MB'))));
-  }
+  const extras=releaseRoot+'living-paintings-2026.12.29/Emmaus-';
+  const fileLink=(path,title,note)=>h('a.guide-file',{href:extras+path,rel:'noreferrer'},
+    ic('download'),h('span',h('strong',title),h('small',note)));
+  el.append(h('section.card.set-card.portable-gallery',
+    h('a.gallery-window',{href:'#/gallery/psa/137?collection=story&painting=exile',
+      'aria-label':'Explore A silent lyre in the gallery'},
+      artThumb('exile'),h('span','Psalm 137',ic('arrow-r'))),
+    h('div',h('h2','Living paintings'),
+      h('p','Open the field guide in your browser to explore 1,272 illustrations, read the full Berean Standard Bible and answer chapter questions offline.'),
+      h('div.guide-files',
+        fileLink('field-guide.html','Field guide','HTML · 76 MB'),
+        fileLink('paintings.csv','Painting index','CSV · 363 KB'),
+        fileLink('silent-lyre.mp4','A silent lyre','MP4 · 21 MB · 18s')),
+      h('a.front-more.guide-archive',{href:releaseRoot+'living-paintings-2026.12/Emmaus-wildflowers-to-stars.mp4',rel:'noreferrer'},
+        'Earlier film · From wildflowers to stars',ic('download'),h('small','76 MB')))));
 
   function bookFields(){
     fields.append(select('Book',BOOKS.map((book,i)=>[i,book.name]),b,id=>{b=+id;c=0;draw()}),

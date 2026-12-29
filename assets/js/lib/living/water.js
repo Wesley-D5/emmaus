@@ -47,7 +47,11 @@ void main(){
  vec3 mean=sum/weights;
  float gray=dot(mean,vec3(.26,.59,.15));
  float rms=sqrt(max(0.,square/max(weights,.0001)-gray*gray));
- layer=vec4(mean,.15+min(.84,rms*3.3));
+ // Empty texels are transparent. Premultiply by the stored weight
+ // so bilinear filtering cannot pull black from outside the shoreline.
+ // The top third of this channel carries reflected contrast.
+ float weight=.70+min(.30,rms*1.1785714);
+ layer=vec4(mean*weight,weight);
 }`;
 
 // Use a reduced-resolution material texture. This pass is run at load,
@@ -105,13 +109,18 @@ vec2 facet(vec2 q,vec2 d,float t,float speed,float scale){
  float a=dot(d,q)*scale-speed*t;
  return d*(sin(a)+.17*sin(2.*a+.72));
 }
-vec4 pool(vec2 q,vec4 base){
+vec4 reflectedLight(vec2 q){
  vec4 v=textureLod(reflection,q/size,0.);
+ float contrast=.15+.84*clamp((v.a-.70)/.30,0.,1.);
+ return vec4(v.rgb/max(v.a,.01),contrast*sm(.23,.69,v.a));
+}
+vec4 pool(vec2 q,vec4 base){
+ vec4 v=reflectedLight(q);
  return mix(base,v,sm(.135,.15,v.w));
 }
 vec3 openWater(vec3 painted,vec2 p,float amount){
  if(amount<.002||!hasReflection)return painted;
- vec4 base=textureLod(reflection,p/size,0.);
+ vec4 base=reflectedLight(p);
  if(base.w<.123)return painted;
  float storm=(scene==3||conditions.y>=1.5)?1.:0.;
  float direction=conditions.z;
@@ -199,6 +208,21 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
  float lit=sm(.15,.8,lum0);
  vec3 tint=mix(normalize(base.rgb+.0001)*1.55,mix(vec3(1.,.893,.68),silver,source.z),.39);
  float glints=band*(.006+shine*.107+.186*sunlight*lit+spread*.25)+lip*(.046+.068*shine+.084*sunlight*lit+.137*spread);
+ // Narrow streaks break up the long reflection into individual facets.
+ // Their tangent follows the moving surface, with the nearest facets
+ // resolving into finer broken lines in the enlarged view.
+ if(!puddle&&storm<.5){
+   vec2 st=vec2(q.x*.041,q.y*.279+.20*normal.y+.09*capillary)+vec2(.11,-1.06)*t;
+   float ridge=ns(st);
+   float scuff=ns(st*vec2(.47,1.37)+vec2(.37,.79)*t);
+   float fineLine=(ridge-.5)*.83+(scuff-.5)*.53+.31*m;
+   float dabs=sm(.28,.52,fineLine+.18*shortWave.y+.056*capillary);
+   float lobe=.38+.62*sm(-.4,.84,normal.y+.42*a);
+   float grazing=(.57+.43*fine)*sm(.24,.97,amount);
+   vec3 ink=mix(base.rgb,broad.rgb,.61);
+   col+=grazing*strength*(ink+.12)*max(fineLine,-.27*sm(.26,.65,lum(col)))*(.085+.48*spread);
+   glints+=grazing*dabs*lobe*(.077+shine*.09+.36*spread+.12*sunlight*lit);
+ }
  col=sun(col,min(tint,vec3(1.)),glints*strength);
  if(wake.x>0.)col=sun(col,vec3(.91,.98,1.),sm(.16,.73,circles)*.48);
  if(storm>.5){
@@ -225,7 +249,7 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
 }
 vec3 cascade(vec3 painted,vec2 p,float mask){
  if(mask<.01||!hasReflection)return painted;
- vec4 base=textureLod(reflection,p/size,0.);
+ vec4 base=reflectedLight(p);
  vec2 frame=textureLod(fibers,p/size,0.).ba*255.-128.;
  float across=frame.x*1.5;
  float dx=clamp(frame.y/125.,-.983,.983);

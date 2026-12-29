@@ -1,3 +1,4 @@
+import {silhouette} from './silhouette.js';
 import {waterSurface} from './water.js';
 import {cameras} from './bending.js';
 
@@ -289,6 +290,7 @@ vec3 nightfall(vec3 c,vec2 p){
  float halo=bell(length((p-vec2(1667.,85.))/168.));
  return sun(c,vec3(.41,.72,.99),halo*(.023+.008*sin(.53*time)));
 }
+${silhouette}
 // Sample a thin strip of adjacent background where lifting a flap or
 // stem uncovers the painted surface beneath it. This never projects
 // through a stationary hand or another piece of fabric.
@@ -303,10 +305,7 @@ vec3 revealed(vec2 p,vec3 base){
  vec2 perpendicular=vec2(-direction.y,direction.x)/size;
  vec3 under=textureLod(paint,q,1.).rgb*.5;
  under+=.25*(textureLod(paint,q+perpendicular,1.).rgb+textureLod(paint,q-perpendicular,1.).rgb);
- float coverage=texture(fibers,uv).r*255.;
- // Feather the narrow repair along subpixel silhouettes, especially the
- // bright sunlit edges of a robe. Avoid a square stamp at each texel.
- float full=sm(.32,1.,coverage/(f.r*255.));
+ float full=panelCoverage(fibers,paint,uv,f.r*255.);
  float open=sm(.0,.62,f.g)*sm(3.63,1.18,length(off))*full*.87;
  return mix(base,under,open);
 }

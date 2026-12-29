@@ -103,7 +103,7 @@ for(const p of staticFiles){
   if(!/\.(json|webmanifest|webp|png|svg|woff2|txt)$/.test(p))throw Error('Check asset '+p);
   if(!pages)write(p,readFileSync(join(root,p)));
 }
-const core=['index.html',app,style,classes,quizzes,...(pages?['config.js','data/voice/reader.mjs']:[])];
+const core=['index.html',app,style,classes,quizzes,...(pages?['config.js','data/voice/reader.mjs','data/voice/narrate.mjs']:[])];
 // Six shared relief layers keep the maps usable even when the first journey
 // opens offline. Load them last so an interrupted download still leaves the
 // reader, fonts and transcripts available. Full chapter paintings stay opt-in.

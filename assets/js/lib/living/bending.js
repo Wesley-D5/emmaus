@@ -1,3 +1,4 @@
+import {silhouette} from './silhouette.js';
 import {ease,clamp,mw,mh,W,H} from './surfaces.js';
 
 // Rest position, pin, three twig weights and a normalised local distance.
@@ -240,25 +241,14 @@ uniform sampler2D mask;
 uniform int group;
 uniform int kind;
 uniform vec3 source;
-float cut(ivec2 where){
-  ivec2 i=clamp(where,ivec2(0),textureSize(fibers,0)-1);
-  return abs(texelFetch(fibers,i,0).r*255.-float(group))<.4?1.:0.;
-}
-float coverage(vec2 q){
-  vec2 sampleAt=q*vec2(textureSize(fibers,0))-.5;
-  ivec2 c=ivec2(floor(sampleAt));
-  vec2 f=fract(sampleAt);
-  float a=mix(cut(c),cut(c+ivec2(1,0)),f.x);
-  float b=mix(cut(c+ivec2(0,1)),cut(c+ivec2(1)),f.x);
-  return sm(.04,.96,mix(a,b,f.y));
-}
+${silhouette}
 out vec4 frag;
 void main(){
  vec4 layer=texture(surface,uv);
  if(scene<0){
    // The original pigment is sampled in material, not screen, coordinates.
    // Separate panel ids prevent a sleeve from picking up a nearby hand.
-   float material=coverage(uv);
+   float material=panelCoverage(fibers,surface,uv,float(group));
    vec2 projected=(world.xy-size*.5)/(1.-world.z/3700.)/size+.5;
    float stationary=texture(mask,projected).b;
    layer*=material*(1.-sm(.01,.78,stationary));

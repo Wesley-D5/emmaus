@@ -146,22 +146,31 @@ class Reader extends EventTarget {
   addWorker(){
     const w=new Worker(new URL('./narrate.mjs',import.meta.url),{type:'module',name:'Emmaus audio'});
     this.workers.push(w);
-    const fail=()=>{
+    const fail=(missingStart=false)=>{
       if(this.dead||!this.workers.includes(w))return;
       clearTimeout(w.watch);w.terminate();this.workers=this.workers.filter(x=>x!==w);
       this._errors++;
-      if(!this.workers.length&&this._errors===1){this.capacity=1;this.schedule();return}
+      if(!this.workers.length&&this._errors===1){
+        // An unanswered launch has not yet allocated a second model.
+        // Retain two inference slots on capable devices. On an actual
+        // allocation or inference error, switch to a single instance.
+        this.capacity=missingStart?Math.min(2,this.capacity):1;
+        this.retryingStart=missingStart;
+        if(!this.paused)this.progress('Restarting Cedar on this device…');
+        this.schedule();return;
+      }
       if(!this.workers.length||this._errors>3){this.emit('error');return}
       this.schedule();
     };
-    // Recover if a browser silently reclaims a busy worker under pressure.
-    w.arm=()=>{
+    // A lost worker and a slow model have very different timeouts. A live
+    // worker acknowledges startup before its first large allocation.
+    w.arm=(delay=45000)=>{
       clearTimeout(w.watch);
       w.watch=setTimeout(()=>{
         if(this.dead||!this.workers.includes(w))return;
-        if(globalThis.document?.hidden||this.paused)w.arm();
-        else fail();
-      },35000);
+        if(globalThis.document?.hidden||this.paused)w.arm(delay);
+        else fail(delay===7500);
+      },delay);
     };
     w.onerror=e=>{
       // A read error here is recoverable by other workers. When there
@@ -172,10 +181,20 @@ class Reader extends EventTarget {
       if(this.dead||!this.workers.includes(w))return;
       clearTimeout(w.watch);
       if(data.error){fail();return}
+      if(data.warming){
+        w.arm();
+        if(!this._opened&&this.workers.length===1&&!this.paused)this.progress('Starting Cedar on this device…');
+        return;
+      }
+      if(!data.ready&&!data.wav){fail();return}
+      if(data.ready&&!this._opened&&this.workers.length===1&&!this.paused)this.progress('Preparing the first lines…');
       w.busy=null;w.loaded=true;
-      // Finish at least one inference before loading another copy of
-      // the voice. Serializing startup avoids competing WebKit imports.
-      if(data.wav&&!this._errors&&this.workers.length<this.capacity&&this.workers.every(x=>x.loaded))this.addWorker();
+      // Wait for the first model to load before starting another import.
+      // On larger devices, prepare the opening two phrases concurrently.
+      // Phones with one inference slot keep their single-instance budget.
+      const warmingPair=data.ready&&this.workers.length===1&&this.i<this.last;
+      const canExpand=!this._errors||this._errors===1&&this.retryingStart;
+      if(canExpand&&(warmingPair||data.wav)&&this.workers.length<this.capacity&&this.workers.every(x=>x.loaded))this.addWorker();
       if(data.wav) {
         this.ready.set(data.n,new Blob([data.wav],{type:'audio/wav'}));
         this.tryNext();
@@ -183,8 +202,8 @@ class Reader extends EventTarget {
       this.schedule();
     };
     const {model,voice,vocab}=this.resources;
-    w.arm();
-    w.postMessage({init:true,model,voice,vocab});
+    w.arm(this._errors?45000:7500);
+    w.postMessage({init:true,handshake:true,model,voice,vocab});
   }
   schedule(){
     if(this.dead||this.finished)return;
@@ -211,7 +230,7 @@ class Reader extends EventTarget {
     if(!this.ready.has(this.i)||!this._opened&&this.i<this.last&&!this.ready.has(this.i+1)) {
       if(!this._wait){
         this._wait=true;
-        this.progress(this._opened?'Preparing the next line…':'Preparing the first lines…');
+        this.progress(this._opened?'Preparing the next line…':this.workers.some(w=>w.loaded)?'Preparing the first lines…':'Starting Cedar on this device…');
         this.emit('waiting');
       }
       return;

@@ -20,7 +20,21 @@ function diffuse(source){
   }
  }
 }
-export function depthField({controls,fiber,info}){
+// A versioned scene may include a tiny, lossless inverse-depth field
+// prepared from its original composition. Horizontal prediction keeps
+// the extra download small, including in a collection saved for offline use.
+export function decodeDepth(bytes){
+ if(bytes.length!==width*height)throw Error('Incomplete camera surface');
+ const out=new Uint8Array(bytes.length);
+ for(let i=0;i<bytes.length;i++){
+   const prev=i%width?out[i-1]:i>=width?out[i-width]:0;
+   out[i]=prev+bytes[i];
+ }
+ return out;
+}
+export function depthField({controls,fiber,info,camera}){
+ if(camera)return field(camera);
+ // Older saved scenes retain their original camera until they are refreshed.
  const cols=info?480:1942,rows=info?208:809;
  const z=new Float32Array(width*height),body=new Float32Array(z.length);
  for(let k=0;k<z.length;k++){
@@ -51,6 +65,9 @@ export function depthField({controls,fiber,info}){
    const weight=ease(body[i]*5.4);
    data[i]=Math.round(Math.min(1,z[i]*(1-weight)+.46*weight)*255);
  }
+ return field(data);
+}
+function field(data){
  // Bilinear sampling also keeps any overlaid details in the same space.
  const sample=(x,y)=>{
   const a=Math.max(0,Math.min(width-1.001,x*width-.5));

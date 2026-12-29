@@ -1,3 +1,4 @@
+import {decodeDepth} from './depth.js';
 import {getRig} from '../art-motion.js';
 
 // Material slots for the renderer. One original painting, one set of
@@ -217,6 +218,11 @@ export function surfacesFromMap(info,img,ids,preview=false){
   }
   return {id:info.id,info,preview,falling:ids.includes(4),art:img,controls,fiber,pieces:panels(info),aw:W,ah:H};
 }
+async function distancesForCamera(info,preview){
+  if(preview||!info.camera)return null;
+  try{return decodeDepth(new Uint8Array(await inflate(info.camera)))}
+  catch{return null}
+}
 export async function surfaces(key,img,signal,preview=false){
   const detail=!preview&&img.naturalWidth===W;
   let info;
@@ -228,10 +234,16 @@ export async function surfaces(key,img,signal,preview=false){
   }
   signal?.throwIfAborted();
   if(info.detail){
-    try{return await detailed(info,img,signal)}
-    catch(e){signal?.throwIfAborted();info=await getRig(key)}
+    try{
+      const [shape,camera]=await Promise.all([detailed(info,img,signal),distancesForCamera(info,preview)]);
+      signal?.throwIfAborted();
+      shape.camera=camera;
+      return shape;
+    }catch(e){signal?.throwIfAborted();info=await getRig(key)}
   }
-  const ids=await materialMap(info);
+  const [ids,camera]=await Promise.all([materialMap(info),distancesForCamera(info,preview)]);
   signal?.throwIfAborted();
-  return surfacesFromMap(info,img,ids,preview);
+  const shape=surfacesFromMap(info,img,ids,preview);
+  shape.camera=camera;
+  return shape;
 }

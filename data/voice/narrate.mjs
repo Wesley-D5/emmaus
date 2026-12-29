@@ -36,6 +36,9 @@ self.onmessage=async ({data})=>{
   const {n,ps,pause,speed}=data;
   try{
     if(data.init) {
+      // Only newer readers understand a two-stage start. Acknowledge the
+      // request before allocating model buffers on a busy device.
+      if(data.handshake)postMessage({warming:true});
       voice=new Float32Array(data.voice);
       vocab=data.vocab;
       synth=await ort.InferenceSession.create(await data.model.arrayBuffer(),{
