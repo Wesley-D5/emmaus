@@ -47,6 +47,7 @@ export function revealScene(art,frame,dir=1){
   const entry={frame,begun:false,stop};
   active.set(el,entry);
   frame.classList.toggle('turn-back',dir<0);
+  frame.classList.remove('reveal-next');
   el.append(frame);
   function stop(){
     ctl.abort();clearTimeout(limit);clearTimeout(timer);clearTimeout(cleanup);
@@ -70,7 +71,7 @@ export function revealScene(art,frame,dir=1){
     try{await img.decode()}catch{}
     if(signal.aborted||entry.begun)return;
     painted();
-    if(!entry.begun)timer=setTimeout(begin,art.living?.flags?460:40);
+    if(!entry.begun)timer=setTimeout(begin,art.living?.flags?930:40);
   }
   el.addEventListener('paintingstate',painted,{signal});
   img.addEventListener('load',ready,{once:true,signal});

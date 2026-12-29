@@ -91,6 +91,15 @@ function decode(bytes){
   const pic=new Image(),url=URL.createObjectURL(blob);
   pic.src=url;return pic.decode().then(()=>pic).finally(()=>URL.revokeObjectURL(url));
 }
+// Fetch the optional geometry alongside the rig. No extra image decoder
+// or canvas is needed for a chapter the reader has already left.
+export function primeGeometry(key){
+  if(navigator.connection?.saveData)return false;
+  const source=edition(key);
+  if(!source?.row[5])return false;
+  get(source,'depth').catch(()=>null);
+  return true;
+}
 export async function opening(key,info,signal){
   const source=edition(key);
   if(!source||navigator.connection?.saveData)return null;

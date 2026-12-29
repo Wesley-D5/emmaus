@@ -159,7 +159,7 @@ export class Living {
     if(this.preview||this.printJob||!this.inView||document.hidden||!this.host.isConnected||
       navigator.connection?.saveData||this.img.dataset.substitute)return;
     const source=edition(this.key);
-    if(!source)return;
+    if(!source||(!source.row[1]&&!source.row[3]))return;
     const ctrl=this.printAbort=new AbortController();
     const full=!!this.host.closest('.art-lens,.verse-view')||
       Math.max(this.img.offsetWidth,this.host.clientWidth)*(devicePixelRatio||1)>2112;

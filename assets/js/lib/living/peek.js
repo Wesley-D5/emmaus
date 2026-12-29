@@ -1,5 +1,6 @@
 // Each frame moves the camera, never the contours inside a stone or a face.
 // Sensor values stay in memory only, and one visible view owns them at a time.
+import {tracking} from './head-tracking.js';
 import {orientation} from './tilt.js';
 import {reduced} from '../motion.js';
 import {subscribe} from '../store.js';
@@ -18,17 +19,18 @@ export function peek(area,art,button,notice){
   const canTilt=!!((navigator.maxTouchPoints||matchMedia('(any-pointer:coarse)').matches)&&window.DeviceOrientationEvent&&isSecureContext);
   const stage=art.el.parentElement;
   let shown=false,permitted=false,busy=false,alive=true,raf=0,time=0;
-  let x=0,y=0,dx=0,dy=0,timer=0,running=false;
+  let x=0,y=0,z=0,dx=0,dy=0,dz=0,timer=0,running=false;
   const foreground=()=>!document.hidden&&!reduced()&&shown&&area.isConnected&&
     !document.querySelector('dialog.art-lens[open]')&&
     (area.matches('.verse-view')||!document.querySelector('dialog.verse-view[open]'));
-  function pose(u,v){
+  function pose(u,v,d=0){
     if(!alive||!foreground())return;
-    dx=Math.min(1,Math.max(-1,u));dy=Math.min(1,Math.max(-1,v));
+    dx=Math.min(1,Math.max(-1,u));dy=Math.min(1,Math.max(-1,v));dz=Math.min(1,Math.max(-1,d));
     if(!raf)raf=requestAnimationFrame(paint);
   }
   function settle(){
-    cancelAnimationFrame(raf);raf=time=x=y=dx=dy=0;
+    cancelAnimationFrame(raf);raf=time=x=y=z=dx=dy=dz=0;
+    art.el.style.removeProperty('scale');
     art.el.style.removeProperty('translate');
     art.living.look=null;
   }
@@ -37,11 +39,12 @@ export function peek(area,art,button,notice){
     if(!foreground()){settle();return}
     const k=1-Math.exp(-Math.min(50,time?now-time:16)/113);
     time=now;
-    x+=k*(dx-x);y+=k*(dy-y);
-    if(Math.abs(dx-x)+Math.abs(dy-y)>.0008)raf=requestAnimationFrame(paint);
-    else{x=dx;y=dy;time=0}
-    art.living.look=[-x*48,-y*21];
-    art.el.style.translate=(-1.08*x)+'% '+(-1.07*y)+'%';
+    x+=k*(dx-x);y+=k*(dy-y);z+=k*(dz-z);
+    if(Math.abs(dx-x)+Math.abs(dy-y)+Math.abs(dz-z)>.0008)raf=requestAnimationFrame(paint);
+    else{x=dx;y=dy;z=dz;time=0}
+    art.living.look=[-x*86,-y*39];
+    art.el.style.translate=(-1.98*x)+'% '+(-1.84*y)+'%';
+    art.el.style.scale=z?String(1.092+Math.max(-.006,.054*z)):'';
     if(art.living.paused)art.living.draw(now,true);
   }
   function announce(label){
@@ -54,6 +57,11 @@ export function peek(area,art,button,notice){
     if(!alive)return;
     preferTilt(false);notice&&announce('Motion unavailable. Drag in Panorama to explore.');
   });
+  const eyes=tracking({
+    surface:area,signal,kind:area.matches('.verse-view')?'reader':'header',
+    update:pose,begin:()=>{if(running||tilt)preferTilt(false)}
+  });
+  button?.after(eyes.button);
   function sync(){
     if(!alive)return;
     const on=foreground();
@@ -65,7 +73,7 @@ export function peek(area,art,button,notice){
       button.setAttribute('aria-label',button.title);
     }
     stage.classList.toggle('with-depth',!reduced());
-    if(!on){settle()}
+    if(!on){eyes.stop();settle()}
     if(!on||!allowed||!tilt){
       if(running){running=false;sensor.stop();if(on)pose(0,0)}
       return;
@@ -78,19 +86,19 @@ export function peek(area,art,button,notice){
   async function toggle(){
     if(tilt){preferTilt(false);return}
     if(busy||!canTilt)return;
-    busy=true;button.disabled=true;
+    eyes.stop();busy=true;button.disabled=true;
     permitted=await sensor.start();
     busy=false;button.disabled=false;
-    if(!alive)return;
+    if(!alive||eyes.live){sensor.stop();return}
     if(permitted){running=true;preferTilt(true);announce('Tilt gently to look around')}
     else announce('Allow motion to look around, or drag in Panorama.');
   }
   area.addEventListener('pointermove',e=>{
-    if(e.pointerType!=='mouse'||running||!foreground())return;
+    if(e.pointerType!=='mouse'||running||eyes.live||!foreground())return;
     const rect=area.getBoundingClientRect();
     pose((e.clientX-rect.left)/rect.width*2-1,(e.clientY-rect.top)/rect.height*2-1);
   },passive);
-  area.addEventListener('pointerleave',()=>{if(!running)pose(0,0)},passive);
+  area.addEventListener('pointerleave',()=>{if(!running&&!eyes.live)pose(0,0)},passive);
   button?.addEventListener('click',toggle,{signal});
   const observer=new IntersectionObserver(entries=>{shown=!!entries.at(-1)?.isIntersecting;sync()});
   observer.observe(area);
@@ -101,9 +109,12 @@ export function peek(area,art,button,notice){
   const unsub=subscribe('settings',key=>{if(key==='reduceMotion')sync()});
   subscribers.add(sync);
   sync();
-  return ()=>{
+  const close=()=>{
     alive=false;ctrl.abort();clearTimeout(timer);sensor.stop();observer.disconnect();
     dialogs.disconnect();subscribers.delete(sync);unsub();settle();
     stage.classList.remove('with-depth');
   };
+  // A lesson can cut to a second illustration within the same open view.
+  close.reframe=next=>{art=next;if(alive)pose(dx,dy,dz)};
+  return close;
 }

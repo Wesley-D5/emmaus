@@ -184,7 +184,12 @@ function showFallback(img,key){
   img.addEventListener('error',failed);
   return img;
 }
-export const artCenter=key=>sets[key]?.center||[.7,.5];
+export const subjectPoint=key=>centers[paintingId(key)];
+export function artCenter(key,portrait=false){
+  const center=sets[key]?.center||[.7,.5];
+  const subject=portrait&&centers[paintingId(key)];
+  return subject?[subject[0]/1000,.5]:center;
+}
 export const artPosition=key=>(sets[key]?.center[0]||.7)*100+'% '+(sets[key]?.center[1]||.5)*100+'%';
 export function artThumb(key,cls=''){
   if(!Object.hasOwn(sets,key))key='road';

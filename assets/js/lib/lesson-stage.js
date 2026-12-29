@@ -130,11 +130,12 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     prev.disabled=f.b<0;next.disabled=f.b>=lesson.blocks.length-1;
     if(art?.el.dataset.art!==f.picture){
       const held=holdScene(art);
-      stopLooking?.();art?.destroy();
+      art?.destroy();
       art=painting(f.picture,{seed:lesson.id});
       artBox.replaceChildren(art.el);
       art.mount();revealScene(art,held,dir);
-      stopLooking=peek(dlg,art,tilt,moving);
+      if(stopLooking)stopLooking.reframe(art);
+      else stopLooking=peek(dlg,art,tilt,moving);
     }
     visual.update(f);
     if(away)notice.hidden=false;

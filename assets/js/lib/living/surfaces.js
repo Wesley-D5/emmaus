@@ -1,4 +1,4 @@
-import {edition,opening,transferSky} from './editions.js';
+import {primeGeometry,opening,transferSky} from './editions.js';
 import {decodeDepth} from './depth.js';
 import {getRig} from '../art-motion.js';
 
@@ -225,7 +225,7 @@ async function distancesForCamera(info,preview){
   catch{return null}
 }
 export async function surfaces(key,img,signal,preview=false){
-  const enhanced=!preview&&!!edition(key);
+  const enhanced=!preview&&primeGeometry(key);
   const detail=!enhanced&&!preview&&img.naturalWidth===W;
   let info;
   try{info=await getRig(key,detail,preview)}

@@ -14,7 +14,7 @@ export function pose(event){
 export function parallax(home,current,angle){
   const a=angle*rad,c=Math.cos(a),s=Math.sin(a);
   const x=dot(home.right,current.normal),y=dot(home.up,current.normal);
-  const settle=value=>Math.tanh(Math.sign(value)*Math.max(0,Math.abs(value)-.009)*3.37);
+  const settle=value=>Math.tanh(Math.sign(value)*Math.max(0,Math.abs(value)-.009)*4.35);
   return [settle(x*c+y*s),settle(x*s-y*c)];
 }
 let approved=false;

@@ -449,3 +449,66 @@ body.excerpt-open :is(.reader .sel-bar,.tabbar,.sound-dock,.ls-tools){visibility
 .choosing-text .v.sel .vt {text-decoration:none}
 @media(max-width:360px){.snippet-choices button span{font-size:12px}}
 @media(orientation:landscape) and (max-height:500px){.snippet-choices button span{font-size:11px}}
+
+/* Optional on-device perspective. A visible stop control stays independent
+   of controls the reader may hide while they listen. */
+.eye-button[hidden],.verse-view button.eye-button[hidden]{display:none!important}
+.eye-button i,.eye-strip i,.eye-sheet i{display:grid;place-items:center}
+.eye-strip svg,.eye-sheet svg{width:19px;height:19px}
+.world-buttons .eye-button span{display:none}
+.art-lens .world-controls .eye-button[aria-pressed=true],
+.verse-view .eye-button[aria-pressed=true],.ch-head .ch-art-actions .eye-button[aria-pressed=true]{color:#132b2c;background:#acf2ce}
+.eye-sheet,.eye-strip{
+  position:fixed;z-index:2120;inset:auto;left:50%;translate:-50% 0;
+  box-sizing:border-box;pointer-events:auto;isolation:isolate;
+  background:linear-gradient(145deg,#192a3d,#0b1422 80%);color:#fff9ec;line-height:1.4;
+  border:1px solid #dae6eb38;box-shadow:0 16px 70px #0209187d;font:500 15px/1.4 var(--font-ui);
+  text-align:left;letter-spacing:normal;text-shadow:none;touch-action:manipulation
+}
+.eye-sensor{position:fixed;left:0;top:0;opacity:0;pointer-events:none;width:1px;height:1px}
+.eye-sheet{
+  width:min(390px,calc(100vw - 32px - var(--safe-l) - var(--safe-r)));border-radius:24px;
+  top:50%;translate:-50% -50%;max-height:calc(100dvh - 20px - var(--safe-b) - var(--safe-t));
+  outline:none;overflow:auto;overscroll-behavior:contain;padding:clamp(17px,5vw,25px)
+}
+.eye-sheet h3{margin:0;color:#ffdd9a;font:600 24px/1.24 var(--font-display,Georgia,serif);letter-spacing:-.02em}
+.eye-sheet p{font:inherit;margin:14px 0 9px;color:#fbf3e4}
+.eye-sheet small{display:block;color:#becbd5;font:500 13px/1.5 var(--font-ui)}
+.eye-sheet>div{display:flex;justify-content:space-between;gap:9px;margin-top:22px}
+.eye-strip{top:max(12px,calc(var(--safe-t) + 7px));border-radius:60px;display:flex;gap:6px;align-items:center;
+  font-size:13px;padding:4px 5px 4px 14px;width:max-content;max-width:calc(100vw - 22px - var(--safe-l) - var(--safe-r))}
+.verse-view .eye-strip,.art-lens .eye-strip{top:calc(72px + var(--safe-t))}
+.eye-strip .eye-dot{width:8px;height:8px;border-radius:50%;background:#8df1bd;box-shadow:0 0 11px #7bfbac66;flex:none}
+.eye-strip>span{padding:0 6px 0 3px;line-height:1.2}
+:is(body,.art-lens,.verse-view) :is(.eye-sheet,.eye-strip) button{
+  display:inline-flex;align-items:center;justify-content:center;color:#faf6f0;font:600 14px/1.2 var(--font-ui);
+  border:1px solid #f1f2ef35;background:#ffffff09;width:auto;min-height:44px;min-width:44px;padding:0 15px;gap:6px;border-radius:34px;white-space:nowrap
+}
+:is(body,.art-lens,.verse-view) .eye-sheet .eye-start{background:#ffda85;color:#241b0e;flex:auto}
+:is(body,.art-lens,.verse-view) .eye-strip .eye-center{padding:0;width:44px}
+:is(body,.art-lens,.verse-view) .eye-strip .eye-stop{padding:0 12px 0 8px;background:#e7fff4;color:#11261d}
+:is(body,.art-lens,.verse-view) :is(.eye-sheet,.eye-strip) button:hover{border-color:#fff9e9;filter:brightness(1.1)}
+@media (max-width:380px){
+  :is(body,.art-lens,.verse-view) .eye-sheet button{font-size:13px;padding:0 12px}
+}
+@media (max-width:345px){
+  .ch-art-actions .ch-tilt:not([hidden])~.eye-button,.verse-view:not(.le-stage) .vv-tools:has(.vv-tilt:not([hidden])) .eye-button{display:none!important}
+  .art-lens .world-controls .world-buttons{gap:3px}
+}
+@media(max-height:480px){
+ .art-lens .eye-strip,.verse-view .eye-strip{top:auto;bottom:calc(12px + var(--safe-b))}
+ .verse-view .eye-strip{bottom:calc(65px + var(--safe-b))}
+ .eye-sheet p{margin-block:8px}
+ .eye-sheet>div{margin-top:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .eye-sheet,.eye-strip{animation:eye-arrive .26s cubic-bezier(.2,.76,.24,1)}
+}
+@keyframes eye-arrive{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:none}}
+
+@media (max-width:760px){
+ body>.eye-strip{top:auto;bottom:calc(var(--safe-b) + 86px)}
+}
+@media (max-height:480px){
+ body>.eye-strip{top:auto;bottom:calc(var(--safe-b) + 10px)}
+}

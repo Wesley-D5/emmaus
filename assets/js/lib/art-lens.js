@@ -1,12 +1,14 @@
 // A native modal keeps keyboard focus on the picture and restores it on
 // close. The image and canvas move as one coordinate system. No page zoom
 // or document gestures are intercepted outside this temporary viewer.
+import {holdScene,revealScene} from './scene-turn.js';
 import {h,clamp} from './dom.js';
-import {painting,artDescription,artCenter} from './painting.js';
+import {painting,artDescription,artCenter,subjectPoint} from './painting.js';
 import {icon} from './icons.js';
 import {reduced} from './motion.js';
 import {motionControls} from './living/controls.js';
 import {tiltPreferred,preferTilt} from './living/peek.js';
+import {tracking} from './living/head-tracking.js';
 import {orientation} from './living/tilt.js';
 import {magnifier} from './living/magnifier.js';
 
@@ -20,6 +22,7 @@ export function expandArt(key,options={}) {
   return btn;
 }
 export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,readAlong=null,opener=document.activeElement,sequence=null,paused=false,immersive=false,onDismiss=null}={}) {
+  const frameBefore=sequence?.direction?closeLast?.capture?.():null;
   closeLast?.();
   let dead=false,index=-1,zoom=1,x=0,y=0,width=0,height=0,w=0,hh=0,max=5;
   let drag,frame=0,lastTap=null,startFrame=0;
@@ -64,7 +67,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     const session=new AbortController(),opts={signal:session.signal};
     const [fx,fy]=location();
     const prior={fx,fy,zoom};
-    let tilted=false,rx=0,ry=0,ax=0,ay=0,raf=0,tipTimer=0;
+    let tilted=false,rx=0,ry=0,rz=0,ax=0,ay=0,az=0,raf=0,tipTimer=0;
     let last=0,requesting=false,entered=false;
     const touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0;
     const canTilt=touch&&window.isSecureContext&&window.DeviceOrientationEvent&&!reduced();
@@ -91,9 +94,15 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     }:null);
     const sing=startReading?h('button.world-follow',{type:'button','aria-label':'Immerse',title:'Immerse',
       onclick:()=>{finish();startReading()}},glyph('quote'),h('span','Immerse')):null;
-    const bar=h('div.world-buttons',sing,canTilt?tilt:null,pause,home,leave);
+    const eyes=tracking({
+      kind:'world',surface:area,signal:session.signal,update:move,
+      begin:()=>{sensor.stop();setTilt(false);guide()},finish:()=>{if(!session.signal.aborted)guide()}
+    });
+    const bar=h('div.world-buttons',sing,canTilt?tilt:null,eyes.button,pause,home,leave);
     const ui=h('div.world-controls',bar,hint);
+    const subject=subjectPoint(key);
     if(key==='dragon'||key==='dreamer')ui.classList.add('left-tools');
+    else if(subject?.[0]>570&&subject[1]<330)ui.classList.add('protect-subject');
     const sensor=orientation(move,()=>{
       setTilt(false);
       announce('Tilt unavailable here. Drag to explore.',true);
@@ -113,50 +122,54 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     function guide(){
       const portrait=touch&&w<hh;
       hint.classList.toggle('sideways',portrait);
-      const action=tilted?'Tilt gently or drag':touch?'Drag or pinch to explore':'Move your pointer or drag to explore';
+      const action=eyes.live?'Lean sideways or closer to look around':tilted?'Tilt gently or drag':touch?'Drag or pinch to explore':'Move your pointer or drag to explore';
       announce((portrait?'Turn sideways  ·  ':'')+action,portrait);
     }
     function toggle(hidden=!ui.classList.contains('quiet')){
       ui.classList.toggle('quiet',hidden);
       if(!hidden)guide();
     }
-    function move(px,py){
+    function move(px,py,pz=0){
       if(reduced()||session.signal.aborted)return;
-      rx=clamp(px,-1,1);ry=clamp(py,-1,1);
+      rx=clamp(px,-1,1);ry=clamp(py,-1,1);rz=clamp(pz,-1,1);
       if(!raf)raf=requestAnimationFrame(tick);
     }
     function tick(time){
       raf=0;
       if(session.signal.aborted)return;
       const blend=1-Math.exp(-Math.min(54,time-last||16)/97);
-      ax+=(rx-ax)*blend;ay+=(ry-ay)*blend;last=time;
-      if(Math.abs(ax-rx)+Math.abs(ay-ry)<.001){ax=rx;ay=ry}
+      ax+=(rx-ax)*blend;ay+=(ry-ay)*blend;az+=(rz-az)*blend;last=time;
+      if(Math.abs(ax-rx)+Math.abs(ay-ry)+Math.abs(az-rz)<.001){ax=rx;ay=ry;az=rz}
       else raf=requestAnimationFrame(tick);
       // The stage translates as a whole even on a software canvas.
       // The relief pass adds differential motion for each depth plane.
       const strength=Math.min(1,minimum/zoom);
       const roomX=clamp((1-w/(width*zoom))/.078,0,1);
       const roomY=clamp((1-hh/(height*zoom))/.074,0,1);
-      art.living.look=[-ax*55*strength*roomX,-ay*25*strength*roomY];
-      const dx=Math.min(width*zoom*.019*roomX,w*.062);
-      const dy=Math.min(height*zoom*.016*roomY,hh*.056);
+      art.living.look=[-ax*92*strength*roomX,-ay*43*strength*roomY];
+      art.el.style.scale=az?String(1+Math.max(-.006,.06*az)*strength):'';
+      // Reserve the outer 2.5 percent for the separate silhouette and
+      // the depth of a backwards lean. Never expose a clamped edge texel.
+      const dx=Math.min(width*zoom*.024*roomX,w*.084);
+      const dy=Math.min(height*zoom*.021*roomY,hh*.078);
       canvas.style.translate=(-ax*dx)+'px '+(-ay*dy)+'px';
       if(art.living.paused)art.living.draw(performance.now(),true);
     }
     async function enableTilt(){
       if(requesting)return;
       if(tilted){sensor.stop();setTilt(false);guide();return}
-      requesting=true;tilt.disabled=true;
+      eyes.stop();requesting=true;tilt.disabled=true;
       const allowed=await sensor.start();
       requesting=false;tilt.disabled=false;
-      if(allowed&&!session.signal.aborted){setTilt(true);guide()}
+      if(eyes.live)sensor.stop();
+      else if(allowed&&!session.signal.aborted){setTilt(true);guide()}
     }
     function exitWorld(){
       if(session.signal.aborted)return;
       session.abort();sensor.stop();clearTimeout(tipTimer);
       cancelAnimationFrame(raf);immersion=null;minimum=1;
       touches.clear();lastTap=null;begin();
-      art.living.look=null;canvas.style.translate='';ui.remove();
+      art.living.look=null;art.el.style.scale='';canvas.style.translate='';ui.remove();
       if(art.living.paused)art.living.draw(performance.now(),true);
       dlg.classList.remove('in-world');
       if(document.fullscreenElement===area)document.exitFullscreen()?.catch(()=>{});
@@ -167,25 +180,27 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     }
     function fitWorld(reset=false){
       const first=minimum===1;
-      const at=first&&prior.zoom>1?[prior.fx,prior.fy]:!first&&!reset?location():artCenter(key);
+      const portrait=area.clientWidth<area.clientHeight*1.45;
+      const at=first&&prior.zoom>1?[prior.fx,prior.fy]:!first&&!reset&&zoom/minimum>1.01?location():artCenter(key,portrait);
       const relative=first||reset?1:zoom/minimum;
-      sensor.reset();lastTap=null;touches.clear();begin();
+      sensor.reset();eyes.reset();rx=ry=rz=ax=ay=az=0;art.living.look=null;art.el.style.scale='';
+      lastTap=null;touches.clear();begin();
       canvas.style.transition='none';canvas.style.translate='';
       w=0;zoom=minimum=1;dimensions();
-      minimum=Math.max(w/width,hh/height)*(reduced()?1.001:1.047);
+      minimum=Math.max(w/width,hh/height)*(reduced()?1.001:1.105);
       max=Math.max(max,minimum*2.4);
       zoom=Math.min(max,minimum*relative);
       x=w*.5-width*zoom*at[0];y=hh*.5-height*zoom*at[1];paint();guide();
     }
-    immersion={exitWorld,fitWorld,toggle,move};
+    immersion={exitWorld,fitWorld,toggle,move:(x,y)=>{if(!eyes.live)move(x,y)}};
     dlg.classList.add('in-world');area.append(ui);
     for(const ev of ['pointerdown','pointermove','pointerup','wheel'])ui.addEventListener(ev,e=>e.stopPropagation(),opts);
     area.addEventListener('pointermove',e=>{
-      if(e.pointerType==='mouse'&&!touches.size&&!tilted){
+      if(e.pointerType==='mouse'&&!touches.size&&!tilted&&!eyes.live){
         const [a,b]=position(e);move(a/w*2-1,b/hh*2-1);
       }
     },opts);
-    area.addEventListener('pointerleave',()=>{if(!tilted)move(0,0)},opts);
+    area.addEventListener('pointerleave',()=>{if(!tilted&&!eyes.live)move(0,0)},opts);
     bar.addEventListener('focusin',()=>{if(ui.classList.contains('quiet'))toggle(false)},opts);
     document.addEventListener('fullscreenchange',()=>{
       if(document.fullscreenElement===area)entered=true;
@@ -193,7 +208,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     },opts);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)sensor.reset()},opts);
     if(canTilt&&tiltPreferred()&&!reduced()){
-      sensor.start(false).then(on=>{if(on&&!session.signal.aborted){setTilt(true);guide()}});
+      sensor.start(false).then(on=>{if(eyes.live)sensor.stop();else if(on&&!session.signal.aborted){setTilt(true);guide()}});
     }
     fitWorld();leave.focus({preventScroll:true});
     // A CSS viewport cover is retained on iPhone and in embedded tabs.
@@ -222,8 +237,8 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   function paint(){
     if(dead)return;
     const gap=w-width*zoom,v=hh-height*zoom;
-    const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.039)):0;
-    const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.037)):0;
+    const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.048)):0;
+    const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.048)):0;
     x=gap>=0?gap/2:clamp(x,gap+mx,-mx);y=v>=0?v/2:clamp(y,v+my,-my);
     canvas.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')';
     reset.setAttribute('aria-pressed',String(zoom===1));
@@ -378,8 +393,10 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   describe();
   document.body.append(dlg);
   closeLast=finish;
+  closeLast.capture=()=>holdScene(art);
   dlg.showModal();
   observer.observe(area);dimensions();art.mount();
+  revealScene(art,frameBefore,sequence?.direction);
   if(immersive)enterWorld();
   addEventListener('hashchange',finish);addEventListener('pagehide',finish);
   startFrame=requestAnimationFrame(()=>{
