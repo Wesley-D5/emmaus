@@ -2,8 +2,9 @@ import {studyUrl} from '../lib/study-url.js';
 // Explore an exact lexical entry, then check each conclusion in the text.
 import {wordData,wordEncounter} from '../lib/word-context.js';
 import {h,esc,fmt,plural} from '../lib/dom.js';
-import {getLex,formsFor,lessonWords,getVerseText} from '../lib/bible.js';
-import {parseRef,fromGv,refHref,formatRef} from '../lib/ref.js';
+import {sameHeadword,tagForVerse} from '../lib/word-meaning.js';
+import {getLex,getOrig,formsFor,lessonWords,getVerseText} from '../lib/bible.js';
+import {gv,parseRef,fromGv,refHref,formatRef} from '../lib/ref.js';
 import {errorBox,copyText} from '../lib/ui.js';
 import {parseMorph,lexPos} from '../lib/morph.js';
 import {reduced} from '../lib/motion.js';
@@ -119,6 +120,17 @@ export default async function view({params,query}){
   try{e=await getLex(id)}
   catch(err){return {el:h('div.wrap',errorBox(err,()=>location.reload())),title:'Word study'}}
   if(!e)return {el:h('div.lx-page',h('div.lx-empty.card',ico('search'),h('h2','No entry for '+id),h('a.btn.btn-accent',{href:'#/words'},'Look up another word'))),title:'Word study'};
+  const firstEntry=e.id;
+  const requested=parseRef(query.get('ref'));
+  const token=Number(query.get('token')??-1);
+  if(requested?.v&&e.siblings?.length&&(token>=0||!e.verses.includes(gv(requested.b,requested.c,requested.v)))){
+    const words=await getOrig(requested.b,requested.c,requested.v).catch(()=>[]);
+    const tag=tagForVerse(e,words,token);
+    if(tag!==e.id){
+      const sibling=await getLex(tag).catch(()=>null);
+      if(sameHeadword(e,sibling))e=sibling;
+    }
+  }
   const greek=e.id[0]==='G',language=greek?'Greek':e.m?.startsWith('A:')?'Aramaic':'Hebrew';
   const accent=greek?'sky':'gold';
   const [forms,linked]=await Promise.all([formsFor(e.id).catch(()=>[]),lessonWords().catch(()=>({}))]);
@@ -130,6 +142,7 @@ export default async function view({params,query}){
   const nav=h('nav.ws-top',h('a.lx-go',{href:'#/words'},ico('arrow-l'),'Word study'),
     h('button.lx-go',{onclick:()=>{modal=chooseWord()}},ico('search'),'Find a word'),h('a.lx-go',{href:'#/words/saved'},ico('bookmark'),'Saved'));
   const data=await wordData(e,counts,query);
+  if(data)data.resolved=firstEntry!==e.id;
   const reading=data?wordEncounter(data,language,query,el,()=>open('passages')):null;
   const hero=reading?.hero||h('header.ws-hero',h('div.ws-headword',glyph(e.w,e.id)),h('div.ws-heading',
     h('div.lx-eyebrow',language+' · '+mark),h('h1',name),h('p',e.g||''),h('div.ws-actions',saveButton(e,null,true))));

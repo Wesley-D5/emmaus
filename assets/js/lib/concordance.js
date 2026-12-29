@@ -1,3 +1,4 @@
+import {phraseLabel} from './word-meaning.js';
 import {readingRef,numbering} from './numbering.js';
 import {studyUrl} from '../lib/study-url.js';
 // The same occurrence counts drive the book graph, form list and filters.
@@ -106,14 +107,14 @@ function detail(e,row,second,tr){
       active=index;
       const w=words[index];
       [...original.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(active===i)));
-      info.replaceChildren(h('div',glyph(w[0].replace(/¶/g,''),lang),h('em',w[1]),h('span',w[2]||'')),
+      info.replaceChildren(h('div',glyph(w[0].replace(/¶/g,''),lang),h('em',w[1]),h('span',phraseLabel(w)||'')),
         h('p',parseMorph(w[4],w[3])||'Grammar unavailable',w[5]?' · Traditional text only':''));
       if(w[3])info.append(h('a.lx-go',{href:entryHref(w[3],formatRef({...r,ce:r.c,ve:r.v}),tr,index)},w[3]===e.id?'Meaning here':'Study '+entryLabel(w[3]),ico('arrow-r')));
     }
     words.forEach((w,i)=>{
       const related=w[3]===e.id?'primary':w[3]&&w[3]===second?.id?'secondary':'';
       if(active<0&&related==='primary')active=i;
-      original.append(h('button',{dataset:{match:related},title:w[2],dir:'ltr',onclick:()=>inspect(i)},glyph(w[0].replace(/¶/g,''),lang),h('small',w[1]),w[5]?h('sup','TR'):null));
+      original.append(h('button',{dataset:{match:related},title:phraseLabel(w),dir:'ltr',onclick:()=>inspect(i)},glyph(w[0].replace(/¶/g,''),lang),h('small',w[1]),w[5]?h('sup','TR'):null));
     });
     if(active>=0)inspect(active);else info.textContent='No matching tags at this verse number.';
   }).catch(()=>{info.textContent='Save the original texts for offline use.'});

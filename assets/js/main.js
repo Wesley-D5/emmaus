@@ -1,3 +1,4 @@
+import {restoreStudyEdition} from './lib/study-url.js';
 import { trackToolbars } from './lib/toolbar.js';
 // Emmaus — application shell and router.
 import CONFIG from '../../config.js';
@@ -283,9 +284,9 @@ async function navigate() {
     await viewTransition(() => {
       old?.instance?.destroy?.();
       view.replaceChildren(instance.el);
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      if(!restoreStudyEdition(view,location.hash))window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       setActiveNav(route.nav);
-    });
+    }, !!old);
     if (token !== navToken) return;   // a newer view took over while the animation was playing
     document.title = titleOf(instance);
     instance.mounted?.();

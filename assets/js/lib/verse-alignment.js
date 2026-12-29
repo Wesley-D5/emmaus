@@ -4,6 +4,61 @@ import {plain} from './spelling.js';
 // occurrences when both the ordered match and the expected count agree.
 // Numbers always refer to the token's position among uses of that lemma.
 const highlights={
+  'G3341 2 Corinthians 7:10':[
+    [/repentance(?= unto)/giu,[[0]],['ASV']]
+  ],
+  'G1515 Philippians 4:7':[
+    [/peace(?=, which)/giu,[[0]],['NLT']]
+  ],
+  'G5485 John 1:16':[
+    [/one gracious blessing after another/giu,[[0,1]],['NLT']]
+  ],
+  'G1515 John 14:27':[
+    [/peace/giu,[[0],[1]]]
+  ],
+  'G0026 1 John 4:8':[
+    [/love(?=\P{L}*$)/giu,[[0]]]
+  ],
+  'G0025 1 John 4:19':[
+    [/love|loved/giu,[[0],[1]]]
+  ],
+  'G0025 John 21:15':[
+    [/love(?= me)|lovest(?= thou me)/giu,[[0]]]
+  ],
+  'G5368 John 21:15':[
+    [/love(?= you| thee)|affection/giu,[[0]]]
+  ],
+  'H8451 Psalm 1:2':[
+    [/instruction|law|it/giu,[[0],[1]],['CSB','NLT']]
+  ],
+  'H2617A Ruth 1:8':[
+    [/kindness(?=, as)/giu,[[0]],['NIV']]
+  ],
+  'H0430G Psalm 82:1':[
+    [/God(?= standeth| hath stood)/giu,[[0]],['ASV','YLT']]
+  ],
+  'H0430J Psalm 82:1':[
+    [/God(?= doth judge)/giu,[[0]],['YLT']],
+    [/rulers/giu,[[0]],['NASB']]
+  ],
+  'H7307H Ezekiel 37:9':[
+    [/winds|breath|it/giu,[[0],[1],[3],[2]],['CSB','NIV']],
+    [/to the winds|breath|winds/giu,[[0,1],[3],[2]],['NLT']],
+    [/wind|winds|breath|Spirit/giu,[[0],[1],[2],[3]]]
+  ],
+  'H7307H Exodus 14:21':[
+    [/east wind/giu,[[0]],['NLT']]
+  ],
+  'G4151H John 3:8':[
+    [/wind(?= blows)|spirit/giu,[[0],[1]],['NLT']],
+    [/wind|spirit/giu,[[0],[1]]]
+  ],
+  'G0026 1 Corinthians 13:4':[
+    [/love|it(?= does not boast)/giu,[[0],[1],[2]],['NIV','BSB']],
+    [/love(?= is patient)|love does not envy or boast/giu,[[0],[1,2]],['ESV']],
+    [/love(?= is patient)|love is not jealous or boastful/giu,[[0],[1,2]],['NLT']],
+    [/love|charity/giu,[[0],[1],[2]]]
+  ],
   'G0782 2 Corinthians 13:12':[
     [/greet(?= one another)/giu,[[0]],['NRSV','CSB']]
   ],
@@ -213,6 +268,15 @@ export function alignedTerms(id,ref,tr,verse,n){
 // Only add a translation clue where the reader could otherwise draw a false
 // one-to-one link. Do not label an English phrase if the detail is implicit.
 const wording={
+  'G4102H Romans 3:3 NLT':'The NLT turns the question around and asks whether God will be unfaithful. Compare the positive noun in the BSB.',
+  'G0026 1 John 4:9 NLT':'Here the NLT expresses the noun for love with the verb “loved.”',
+  'G5485 John 1:16 NLT':'The NLT carries the two occurrences of grace in a single phrase describing one blessing after another.',
+  'H0853 Genesis 1:1 *':'There is no separate English word to highlight. Tap 1 and 2 to see what the Hebrew points to.',
+  'H0430J Psalm 82:1 YLT':'Young’s reads the final occurrence as God judging. Compare the plural group in the BSB and the rulers of the NASB.',
+  'H7307H Ezekiel 37:9 NLT':'The NLT combines the first two addresses and moves the call to the breath ahead of the four winds.',
+  'G4151H John 3:8 YLT':'Young’s reads Spirit both times. Most editions here give the first occurrence as wind. Listen for the movement and the sound.',
+  'G0026 1 Corinthians 13:4 NLT':'The second English phrase carries the last two Greek occurrences. Tap it again to follow the next one.',
+  'G0026 1 Corinthians 13:4 ESV':'The second English phrase carries the last two Greek occurrences. Tap it again to follow the next one.',
   'H0877 Jeremiah 2:13 NLT':'The Hebrew says cisterns twice. The NLT folds the two descriptions into one phrase.',
   'H3925G Jeremiah 9:20 NIV':'The Hebrew verb appears once. The NIV repeats it to make the second group of learners clear.',
   'H3925G Jeremiah 9:20 NLT':'The Hebrew has one command to teach. The NLT repeats it in the second half.',
@@ -261,7 +325,7 @@ const wording={
   'G5287 Hebrews 3:14 NLT':'The NLT turns this noun into a phrase about trusting. Compare “confidence” in the BSB.'
 };
 export function wordingNote(id,ref,tr){
-  return wording[id+' '+ref+' '+tr]||'';
+  return wording[id+' '+ref+' '+tr]||wording[id+' '+ref+' *']||'';
 }
 
 
@@ -300,6 +364,7 @@ export function splitVerse(text,spans,highlight){
 // With no explicit alignment, prefer silence to guessing at which repeated
 // occurrence a phrase contains. The reader and coverage check share this rule.
 export function wordMarks(id,story,tr,verse,terms,current=0){
+  if(id==='H0853'&&terms.every(w=>/^(and )?\[obj\]$/i.test(w?.[2])))return {targets:terms.length,spans:[]};
   const row=terms[current];
   const equal=terms.every(w=>!!w?.[5]===!!row?.[5]&&plain(gloss(w?.[2]))===plain(gloss(row?.[2])));
   const targets=!row?.[5]&&(equal||story?.[6]&&terms.every(w=>!w?.[5]))?terms.length:0;

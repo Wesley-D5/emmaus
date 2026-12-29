@@ -1,3 +1,4 @@
+import {phraseLabel} from './word-meaning.js';
 // Match the lexical ID on each occurrence. Surface spelling, translation and
 // homographs alone cannot tell us that two forms belong to the same entry.
 import {h,esc} from './dom.js';
@@ -55,9 +56,9 @@ export function trace(b) {
       if(!reduced())btn.animate?.([{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(0)'}],{duration:260});
     }
     const result=match?'Match':solved?'Another entry':'Different entry';
-    pick.textContent=result+(w[2]?' · '+w[2]:'');
+    pick.textContent=result+(phraseLabel(w)?' · '+phraseLabel(w):'');
     const item=w[3]?h('a',{href:'#/word/'+w[3]},label(w[3])):null;
-    message.replaceChildren(h('span',form(w[0]),' ',w[1],w[2]?' · '+w[2]:''),
+    message.replaceChildren(h('span',form(w[0]),' ',w[1],phraseLabel(w)?' · '+phraseLabel(w):''),
       h('small',h('strong',result),item?[' · ',item]:null, [parseMorph(w[4],w[3])].filter(Boolean).map(t=>' · '+t)));
     if(!solved&&hits.size===total)finish(false,btn);
     progress();changed();
@@ -93,7 +94,7 @@ export function trace(b) {
         const match=w[3]===b.strong,row={w,match};
         if(match)total++;
         const btn=h('button.tr-word',{dir:'ltr',onclick:()=>select(row),'aria-pressed':'false'},
-          form(w[0]),h('em',w[1]),h('small',w[2]||'·'),h('span.tr-tick',glyph('check')));
+          form(w[0]),h('em',w[1]),h('small',phraseLabel(w)||'·'),h('span.tr-tick',glyph('check')));
         row.btn=btn;rows.push(row);words.append(btn);
       }
       tree.append(words);

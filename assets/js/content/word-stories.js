@@ -1,8 +1,9 @@
+import {sentenceStudies} from './sentence-studies.js';
 import {WORD_NOTES} from './word-notes.js';
 // One occurrence at a time. The first is the default only when someone
 // arrives from the dictionary without a particular verse in view.
 // Reference, local sense, observation, illustration, trigger words, next text.
-export const STORIES={
+const foundation={
  ...WORD_NOTES,
  G3056:[
   ['John 1:1','The Word','John gives a person a title. Keep reading and the Word takes on flesh. By verse 17 the story gives you a name, Jesus Christ.','logos','Word','John 1:14–18',[
@@ -42,3 +43,7 @@ export const STORIES={
  G4314:[['John 1:1','With','The Word is described in relation to God. The next verse repeats this little word before the Gospel turns to what came into being.','logos','with','John 1:2']],
  G4561:[['John 1:14','Flesh','Use the two halves of the sentence together. The Word takes on human life and the people who saw him describe sharing space with him.','logos','flesh|human','John 1:17–18']]
 };
+
+// Keep the established starting passages, then add the new examples.
+export const STORIES={...foundation};
+for(const [id,rows] of Object.entries(sentenceStudies))STORIES[id]=[...(foundation[id]||[]),...rows];

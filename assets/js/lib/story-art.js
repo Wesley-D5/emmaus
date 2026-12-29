@@ -72,6 +72,7 @@ const scenes={
   'act-9':[[1,'first-light'],[10,'house'],[23,'act-9'],[26,'luk-21'],[32,'house']],
   'act-16':[[1,'act-14'],[6,'harbor'],[11,'act-16'],[16,'act-17'],[25,'php-1']],
   'act-27':[[1,'harbor'],[13,'storm'],[27,'seafarer'],[39,'storm']],
+  'rev-12':[[1,'dragon'],[13,'rev-12']],
   'rev-21':[[1,'dawn'],[9,'city']],'rev-22':[[1,'river'],[6,'scroll'],[16,'stars']]
 };
 export const passageArt=r=>{

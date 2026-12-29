@@ -445,3 +445,29 @@ html:has(dialog.cx-sheets[open]) {overflow:hidden}
 @media(max-width:759px){
   .cx-sheets .cx-pair-pickers {gap:8px}
 }
+
+/* Keep the two uses alongside the passage, including in a narrow study column. */
+.cx-related,.sense-nav,.sense-head,.sense-lab .cx-under,.sense-cite{display:flex;align-items:center;gap:.55em}
+.cx-related{border:1px solid var(--line);border-radius:14px;padding:.9em 1.1em;gap:1em;margin-top:1.1em;line-height:1.35}
+.cx-related>span:first-child{font-size:1.64em;color:var(--accent)}
+.cx-related>span:nth-child(2){min-width:0;flex:1}
+.cx-related b,.cx-related small{display:block;overflow-wrap:anywhere}
+.cx-related small,.sense-lab small,.sense-lab .sense-cite{font:500 var(--cx-sm)/1.45 var(--font-ui);color:var(--muted)}
+.cx-related b{margin-top:.2em;font-weight:560}
+.cx-related:hover{border-color:var(--accent)}
+.sense-lab{min-width:0;overflow-wrap:anywhere}
+.sense-lab>h2{margin-bottom:.45em}
+.sense-nav,.sense-head{flex-wrap:wrap}
+.sense-nav{margin-block:1.15em}
+.sense-nav button{font:550 var(--cx-sm)/1.32 var(--font-ui);border-radius:24px;min-height:43px;border:1px solid var(--line-2);padding:.5em 1em;color:var(--text-2)}
+.sense-nav button:hover,.sense-nav [aria-pressed=true]{border-color:var(--accent)}
+.sense-nav [aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
+.sense-head{justify-content:space-between}
+.sense-head b{font:560 1.26em/1.27 var(--font-display);text-wrap:balance}
+.sense-sample{border-radius:16px;background:var(--surface-2);padding:clamp(14px,1.3vw,34px);display:grid;gap:12px}
+.sense-sample blockquote{margin:0;font:475 clamp(18px,1.25vw,36px)/1.72 var(--font-display);text-wrap:pretty}
+.sense-sample mark{color:var(--text);background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:.16em;padding:.04em .1em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.sense-lab .cx-under,.sense-cite{color:var(--accent);font-weight:560;font-size:var(--cx-sm);min-height:40px;width:fit-content}
+.sense-cite{margin-top:.55em}
+.sense-lab :is(.cx-under,.sense-cite):hover{text-decoration:underline;text-underline-offset:4px;color:var(--accent)}
+.sense-lab .cx-under svg,.sense-cite svg,.cx-related svg{width:1.17em;height:1.17em}

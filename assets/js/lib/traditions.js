@@ -1,41 +1,137 @@
-// Each comparison has a bounded passage and a primary source per voice.
+// A comparison belongs to explicit passages and names the sources it uses.
 import {h} from './dom.js';
-import {BOOKS} from './ref.js';
-const groups=[
-  {
-    title:'What happens at the table?',url:'1co/11/24',ref:'1 Corinthians 11:23–29',
-    matches:[['1co',11,17,34],['1co',10,16,17],['mat',26,26,29],['mrk',14,22,25],['luk',22,14,20]],
-    prompt:'Read Paul’s account of the meal. What does he ask the church to remember? In verses 17–22, who has been going hungry?',
-    rows:[
-      ['Catholic','The Catechism teaches that the substance of the bread and wine changes into Christ’s body and blood. Their outward appearances remain.','Catechism §§1374–1377','https://www.vatican.va/content/catechism/en/part_two/section_two/chapter_one/article_3/v_the_sacramental_sacrifice_thanksgiving_memorial_presence.index.html'],
-      ['Confessional Lutheran','The Augsburg Confession affirms that Christ’s body and blood are truly present and given to those who eat. Article X makes that claim without defining a change of substance.','Augsburg Confession X','https://bookofconcord.org/augsburg-confession/of-the-lords-supper/'],
-      ['Southern Baptist','The confession describes a symbolic act of obedience. Eating and drinking recall Christ’s death and anticipate his return.','Baptist Faith and Message VII','https://bfm.sbc.net/bfm2000/']
-    ],
-    question:'All three traditions remember Jesus’ death. Does remembering settle the question of how Christ is present? Compare 1 Corinthians 10:16–17 with 11:24–26.'
-  },
-  {
-    title:'Who is the Word?',url:'jhn/1/1',ref:'John 1:1–18',
-    matches:[['jhn',1,1,18],['jhn',3,16,18],['deu',6,4,9],['mrk',12,28,34]],
-    prompt:'Start with the claim that God is one in Deuteronomy 6:4. Then follow the word “Word” from John 1:1 to 1:14. Who takes on flesh?',
-    rows:[
-      ['Jewish Scripture','The Shema calls Israel to hear and to love the one God with undivided loyalty. This is a Jewish confession in its own setting. It predates the Gospel of John.','Deuteronomy 6:4–9 · Sefaria','https://www.sefaria.org/Deuteronomy.6.4-9?lang=bi'],
-      ['Nicene Christianity','Christians in this tradition read John’s Word as the eternal, divine Son who became human in Jesus. Notice both the relationship with God and the attribution of divinity in the opening sentence.','John 1 and study notes · USCCB','https://bible.usccb.org/bible/john/1'],
-      ['Islam','The Qur’an calls Jesus the Messiah, a messenger and a word from God conveyed to Mary. The same verse rejects saying “Three” and denies divine offspring. This is a distinct scripture, not a translation of John.','Qur’an 4:171','https://quran.com/an-nisa/171']
-    ],
-    question:'John and the Qur’an both use “word” in connection with Jesus. Which claims about his identity would the other text dispute?'
+import {iconEl as ic} from './icons.js';
+import {BOOKS,bookIndex,formatRef,parseRef,gv} from './ref.js';
+import {getVerseText,localId} from './bible.js';
+import {artThumb} from './painting.js';
+import {byChapter} from './folio.js';
+import {passageArt} from './story-art.js';
+import {studyUrl} from './study-url.js';
+import {comparisons} from '../content/tradition-notes.js';
+
+const home='#/learn?tab=faiths';
+const focus=g=>home+'&study='+g.id;
+const passage=g=>{
+  const [id,c,v]=g.url.split('/');
+  return {b:bookIndex(id),c:Number(c),v:Number(v)};
+};
+// Some opening scenes sit outside the verses that introduce a question.
+const pictures={baptism:'rom-6',sabbath:'deu-5',images:'exo-32',confession:'psa-32',woman:'dragon'};
+const picture=g=>{
+  const key=pictures[g.id];
+  return artThumb(byChapter[key]?.key||key||passageArt(passage(g)));
+};
+const forVerse=r=>comparisons.filter(g=>g.matches.some(([b,c,a,z])=>
+  BOOKS[r?.b]?.id===b&&r?.c===c&&r.v>=a&&r.v<=z));
+export const traditionAt=r=>{const g=forVerse(r)[0];return g&&{title:g.title,href:focus(g)}};
+
+function source([name,body,label,href],expanded=false){
+  return h('details',{open:expanded},h('summary',name,ic('chev-d')),h('p',body),
+    h('a.fa-source',{href,target:'_blank',rel:'noopener noreferrer'},label,ic('external')));
+}
+function discuss(g){
+  return h('div.fa-question',h('small','Read it again'),h('p',g.question));
+}
+function inline(g){
+  const rows=g.rows.map(row=>source(row));
+  const all=h('button',{type:'button',onclick:()=>{
+    const open=rows.some(d=>!d.open);
+    for(const row of rows)row.open=open;
+    update();
+  }});
+  function update(){
+    const open=rows.every(d=>d.open);
+    all.textContent=open?'Close all':'Read all';
+    all.setAttribute('aria-label',(open?'Close all readings on ':'Read all perspectives on ')+g.title);
   }
-];
-function card(g){
-  return h('section.cx-box.beliefs',h('h2',g.title),h('a',{href:'#/context/'+g.url},g.ref),h('p',g.prompt),
-    g.rows.map(([name,text,label,href])=>h('details',h('summary',name),h('p',text),h('a',{href,target:'_blank',rel:'noopener noreferrer'},label+' ↗'))),
-    h('p',g.question));
+  update();
+  for(const row of rows)row.addEventListener('toggle',update);
+  return h('section.cx-box.beliefs',h('div.fa-intro',h('small','Faiths & traditions'),all),
+    h('h2',g.title),h('p',g.shared),h('div.fa-sources',rows),discuss(g),
+    h('a.fa-visit',{href:focus(g)},'Explore this question',ic('arrow-r')));
 }
+
 export function compareFaiths(r){
-  const g=groups.find(g=>g.matches.some(([b,c,a,z])=>BOOKS[r.b].id===b&&r.c===c&&r.v>=a&&r.v<=z));
-  return g?card(g):null;
+  const matches=forVerse(r);
+  if(!matches.length)return null;
+  const el=inline(matches[0]);
+  for(const g of matches.slice(1))el.append(h('a.fa-visit',{href:focus(g)},g.title,ic('arrow-r')));
+  return el;
 }
-export function faithShelf(){
-  return h('section',h('h2.starter-more','Faiths & traditions'),
-    h('p','Follow the same question through different texts. Open a tradition to read its position and check the source. Each example represents the named community.'),
-    h('div.belief-grid',groups.map(card)));
+
+// Give the reader a passage to return to without closing a source or losing
+// the comparison. A failed text download still leaves working reader links.
+function feature(g,back){
+  const r=passage(g),tr=localId();
+  const excerpt=h('div.fa-excerpt',h('small',formatRef(r)+' · '+tr));
+  getVerseText(gv(r.b,r.c,r.v),tr).then(line=>{
+    if(line)excerpt.append(h('blockquote',line));else excerpt.remove();
+  }).catch(()=>excerpt.remove());
+  const next=comparisons[(comparisons.indexOf(g)+1)%comparisons.length];
+  const read=h('div.fa-scene',picture(g),h('div',h('small',g.ref.startsWith(g.tag)?g.ref:g.tag+'  ·  '+g.ref),
+    h('h2',g.title),excerpt,h('p',g.prompt),
+    h('a.fa-visit',{href:'#/context/'+g.url+'?version='+encodeURIComponent(tr)},ic('book'),'Open passage in context')));
+  const hear=h('div.fa-views',h('h3','What to compare'),h('p',g.shared),
+    h('div.fa-sources',g.rows.map(row=>source(row,true))),discuss(g),
+    h('p.fa-footnote','Each summary follows the linked source. People within a tradition can disagree.'),
+    h('a.fa-visit',{href:focus(next)},'Next question · '+next.title,ic('arrow-r')));
+  return h('section.fa-library',h('a.fa-visit',{href:back},ic('arrow-l'),'All questions'),
+    h('div.fa-feature',read,hear));
+}
+
+const topics=['All',...new Set(comparisons.map(g=>g.topic))];
+const plain=text=>text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g,'')
+  .replace(/[^a-z0-9]+/g,' ').trim();
+function searchable(g){
+  const passages=g.matches.map(([b,c,a,z])=>{
+    const name=BOOKS[bookIndex(b)].name;
+    // Also accept a precise linked verse, such as John 3:16.
+    return Array.from({length:z-a+1},(_,i)=>name+' '+c+':'+(a+i)).join(' ');
+  });
+  return plain([g.tag,g.topic,g.ref,g.title,g.shared,g.prompt,g.question,
+    ...g.rows.flatMap(row=>row.slice(0,3)),...passages].join(' '));
+}
+const referenceIndex=new Map();
+export function faithShelf(query=new URLSearchParams()){
+  const selected=comparisons.find(g=>g.id===query.get('study'));
+  let active=topics.includes(query.get('group'))?query.get('group'):'All';
+  const filter=h('input',{type:'search',value:(query.get('find')||'').slice(0,96),maxlength:96,
+    placeholder:'Passage, question or tradition','aria-label':'Find a question',autocomplete:'off',spellcheck:'false'});
+  function address(){
+    return home+(active==='All'?'':'&group='+encodeURIComponent(active))+
+      (filter.value?'&find='+encodeURIComponent(filter.value):'');
+  }
+  if(selected)return feature(selected,address());
+  const grid=h('div.fa-grid'),count=h('span',{role:'status','aria-live':'polite'});
+  const chips=topics.map(topic=>h('button',{type:'button',onclick:()=>{active=topic;refresh()}},topic));
+  const clear=()=>{active='All';filter.value='';refresh();filter.focus()};
+  function refresh(save=true){
+    chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(topics[i]===active)));
+    const ref=/[0-9]/.test(filter.value)&&parseRef(filter.value);
+    const words=plain(filter.value).split(' ').filter(Boolean);
+    const list=comparisons.filter(g=>{
+      if(active!=='All'&&active!==g.topic)return false;
+      if(ref)return g.matches.some(([id,c,a,z])=>{
+        if(BOOKS[ref.b].id!==id||c<ref.c||c>ref.ce)return false;
+        return !(c===ref.c&&z<(ref.v||1)||c===ref.ce&&ref.ve&&a>ref.ve);
+      });
+      if(!words.length)return true;
+      if(!referenceIndex.has(g))referenceIndex.set(g,searchable(g));
+      return words.every(w=>referenceIndex.get(g).includes(w));
+    });
+    count.textContent=list.length+(list.length===1?' question':' questions');
+    const href=address();
+    if(save)studyUrl(href);
+    grid.replaceChildren(...list.map(g=>h('a.fa-tile',{href:href+'&study='+g.id},picture(g),
+      h('div',h('small',g.ref),h('h3',g.title),h('p',g.rows.map(row=>row[0].split(' · ')[0]).join('  ·  ')),
+        h('span','Compare '+g.rows.length+' perspectives',ic('arrow-r'))))));
+    if(!list.length)grid.append(h('div.fa-empty',h('h3','No questions match that search.'),
+      h('button.btn',{type:'button',onclick:clear},'Show all questions')));
+  }
+  filter.addEventListener('input',()=>refresh());
+  refresh(false);
+  return h('section.fa-library',h('div.fa-top',
+    h('div',h('h2','Faiths & traditions'),h('p','Start with a passage. Compare named sources, see where they differ and decide which questions to take back to the text.')),
+    h('label.fa-search',ic('search'),filter)),
+    h('div.fa-picks',h('div',{role:'group','aria-label':'Question topics'},chips),count),grid);
 }

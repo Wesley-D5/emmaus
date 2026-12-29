@@ -1,8 +1,10 @@
+import {guidesById} from '../content/word-senses.js';
+import {wordComparison,companion} from './word-explore.js';
 import {compareFaiths} from './traditions.js';
 import {readingRef,studyRef,studyToken,numbering} from './numbering.js';
 import {wordGame} from './word-game.js';
-import {studyLabel} from './word-pairs.js';
-import {studyUrl} from '../lib/study-url.js';
+import {phraseLabel,senseInVerse as shortSense} from './word-meaning.js';
+import {studyUrl,changeStudyEdition} from '../lib/study-url.js';
 import {h,fmt,plural} from './dom.js';
 import {BOOKS,fromGv,parseRef,gv,refHref,formatRef} from './ref.js';
 import {availableTranslations,getChapter,getOrig,getVerseText,localId} from './bible.js';
@@ -35,13 +37,6 @@ const versionQuery=(q,tr)=>{
 };
 const chapterHere=(r,tr)=>refHref(r)+'?t='+tr;
 const posName=e=>lexPos(e.m)?.split(/[,·]/)[0]?.toLowerCase()||'';
-const labelCase=t=>t?t[0].toUpperCase()+t.slice(1):'';
-function shortSense(e,word,story){
-  if(story)return story[1];
-  const raw=studyLabel(word?.[2]);
-  if(!isReal(raw))return labelCase(e.g)||'In the original text';
-  return labelCase(raw);
-}
 export async function wordData(e,counts,query){
   const stories=STORIES[e.id]||[];
   const rows=counts.rows;
@@ -71,7 +66,6 @@ function encounter(d,i){
   const token=ix[i],row=words[token],hint=story?.[6]?.[i],note=leadNote(notes,token);
   if(hint)return h('div.cx-answer',h('b',hint[0]),h('p',hint[1]),links(hint[2],tr));
   const next=story?.[5];
-  const focus=note?.[4]?.[1];
   if(note&&!story)return h('div.cx-answer',
     h('b','A translator’s clue'),h('p',shorter(note[3],275)),h('a.cx-under',{href:'#',onclick:ev=>{
       ev.preventDefault();const block=ev.currentTarget.closest('.cx-context').querySelector('.cx-archive');
@@ -79,11 +73,11 @@ function encounter(d,i){
     }},'Translation notes · Read the source',ico('arrow-r')));
   if(story)return h('div.cx-answer',h('b','Read on'),h('p','Which details nearby help you recognize this use of '+(e.t||e.w)+'?'),links(next,tr));
   const surrounding=words.slice(Math.max(0,token-2),token+3);
-  const readable=studyLabel(row?.[2]);
+  const readable=phraseLabel(row);
   return h('div.cx-answer',h('b','Listen to the phrase'),
     h('div.cx-cluster',{dir:r.b<39?'rtl':'ltr'},surrounding.map(w=>h('span',{dir:'ltr',class:w===row?'active':''},
-      glyph(surface(w[0]),e.id),h('small',studyLabel(w[2])||'·')))),
-    h('p',isReal(readable)?'STEPBible gives “'+readable+'” for this form. English translations can express the whole phrase together.':'This grammatical marker may have no separate word in English. Read the words beside it.'),
+      glyph(surface(w[0]),e.id),h('small',phraseLabel(w)||'·')))),
+    h('p',isReal(readable)?'Here “'+readable+'” is a short guide to this form. Your translation may bring several words together.':'This grammatical marker may have no separate word in English. Read the words beside it.'),
     row?.[5]?h('small','The tagged word belongs to the traditional Greek reading. Some translations omit it.'):null);
 }
 export function versePlayer(root,r){
@@ -140,7 +134,7 @@ function entryTitle(d,language){
   const name=e.t||entryLabel(e.id);
   const copy=h('button.lx-keep',{title:'Copy word and verse','aria-label':'Copy word and verse',onclick:()=>copyText(
     [e.w,name,entryLabel(e.id),ref,d.chapter[r.v-1],d.tr].filter(Boolean).join(' · '))},ico('copy'));
-  const intro=story?.[2]||null;
+  const intro=story?.[2]||guidesById.get(e.id)?.meaning||null;
   const cover=h('header.cx-cover',art.el,h('div.ws-heading.cx-copy',
     h('div.cx-kicker',language,posName(e)?' · '+posName(e):'',' · '+entryLabel(e.id)),
     h('h1',glyph(e.w||name,e.id),h('em',name)),
@@ -155,7 +149,7 @@ export const originalLine=(d,i,select)=>{
   const seq=h('div.cx-original',{dir:r.b<39?'rtl':'ltr'});
   words.forEach((w,index)=>{
     const hit=ix.indexOf(index);
-    const content=[glyph(surface(w[0]),e.id),h('em',w[1]),h('small',studyLabel(w[2])||'·'),w[5]?h('sup','TR'):null];
+    const content=[glyph(surface(w[0]),e.id),h('em',w[1]),h('small',phraseLabel(w)||'·'),w[5]?h('sup','TR'):null];
     seq.append(hit>=0?h('button',{dir:'ltr',onclick:()=>select(hit),'aria-pressed':String(hit===i),dataset:{same:'1'}},content):
       w[3]?h('a',{dir:'ltr',href:entryHref(w[3],d.studyAddress||address(studyRef(r,tr,index)),tr,d.studyAddress?index:studyToken(r,tr,index))},content):h('span',{dir:'ltr'},content));
   });
@@ -235,7 +229,7 @@ export function wordEncounter(d,language,query,root,goAll){
   const player=versePlayer(root,r);
   const quote=h('section.cx-sentence.cx-box');
   const context=h('div.cx-context');
-  const left=h('div.cx-left',quote);
+  const left=h('div.cx-left',quote,wordComparison(d));
   const right=h('div.cx-right');
   const leading=h('div.cx-duet',left,right);
   const source=h('div.cx-source-host');
@@ -267,11 +261,11 @@ export function wordEncounter(d,language,query,root,goAll){
     const {chapter,tr}=d;
     const main=chapter[r.v-1]||'';
     const answer=h('div.cx-take',{'aria-live':'polite'});
-    const bibles=h('select',{'aria-label':'Verse translation',onchange:()=>{
+    const bibles=h('select',{'data-study-edition':'','aria-label':'Verse translation',onchange:()=>{
       const args=new URLSearchParams(query);
       args.set('version',bibles.value);
       args.set('ref',d.studyAddress);
-      location.hash=entryHref(e.id)+'?'+args;
+      changeStudyEdition(bibles,entryHref(e.id)+'?'+args);
     }},availableTranslations().map(t=>h('option',{value:t.id,selected:t.id===tr},t.id)));
     const tools=h('div.cx-verse-tools',bibles,main?player.control(tr,chapter):null);
     const intro=h('div.lx-line.cx-verse-head',
@@ -312,7 +306,7 @@ export function wordEncounter(d,language,query,root,goAll){
     around.ontoggle=()=>{if(around.isConnected)aroundOpen=around.open};
     quote.replaceChildren(intro,main?h('blockquote.cx-verse',runs):h('p','This edition has no separate verse at this number. Try another translation.'),
       ...(row?.[5]?[h('p.cx-help','This form is tagged in the traditional Greek text only. Your translation may follow a different reading.')]:[]),
-      divider,answer,h('div.cx-extras',around,original,h('a.lx-go.pv-byline',{href:learningHref(r,tr)},ico('book'),'Explore the whole verse',ico('arrow-r'))),pick);
+      divider,answer,companion(d),h('div.cx-extras',around,original,h('a.lx-go.pv-byline',{href:learningHref(r,tr)},ico('book'),'Explore the whole verse',ico('arrow-r'))),pick);
     source.replaceChildren(sourceBrowser(r,notes,token));
     if(row&&!story){
       const el=cover.querySelector('.cx-sense strong');
@@ -339,6 +333,7 @@ export function wordEncounter(d,language,query,root,goAll){
     if(quiz)right.append(quiz);
     if(matching)left.append(matching);
   }
+  if(d.resolved)context.append(h('p.cx-message','This verse uses '+entryLabel(e.id)+', a related entry for the same word.'));
   if(d.misplaced)context.append(h('p.cx-message','This entry is not tagged at the requested location. Showing '+ref+' instead.'));
   context.append(leading);
   if(deck)context.append(deck);

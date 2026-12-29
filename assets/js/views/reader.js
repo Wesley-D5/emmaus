@@ -1,3 +1,5 @@
+import {phraseLabel,senseInVerse} from '../lib/word-meaning.js';
+import {traditionAt} from '../lib/traditions.js';
 import {shareSelection} from '../lib/share-verses.js';
 import {verseLink,linkedVerses} from '../lib/verse-message.js';
 import {studyRef,studyToken,numbering,compareLines,printedLast} from '../lib/numbering.js';
@@ -280,7 +282,7 @@ export default async function reader(ctx) {
         body.append(h('div.v.il', { 'data-v': v, class: verseClasses(v), style },
           h('div.il-row', { dir: greek ? 'ltr' : 'rtl' }, h('sup.vn', { dir: 'ltr' }, String(v)),
             words.map((w, i) => h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-w': i, title: w[5] ? 'Found in the traditional (Textus Receptus) text only' : '' },
-              h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', w[2] || '·')))),
+              h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', phraseLabel(w) || '·')))),
           h('p.il-text.vt', text)));
       } else if (settings.parallel && second) {
         body.append(h('div.v.vrow', { 'data-v': v, class: verseClasses(v), style },
@@ -394,9 +396,11 @@ export default async function reader(ctx) {
       h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(verseLink(b,c,list,settings.translation), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
       h('button.sel-btn.sel-actions',{'aria-label':'More verse actions',html:icon('ellipsis'),onclick:e=>{
+        const study=traditionAt(selectionRef());
         const popup=(sel,ic,label)=>h('button.menu-item',{onclick:()=>{closeMenu();$('.sel-'+sel,selBar)?.click()}},h('b',{html:icon(ic)}),h('span',h('strong',label)));
         popMenu(e.currentTarget,[h('div.menu-title',list.length===1?formatRef(selectionRef()):list.length+' selected verses'),
           h('button.menu-item',{onclick:()=>{closeMenu();location.hash=learningHref(selectionRef(),settings.translation)}},h('b',{html:icon('people')}),h('span',h('strong','Verse context'))),
+          ...(study?[h('button.menu-item',{onclick:()=>{closeMenu();location.hash=study.href}},h('b',{html:icon('columns')}),h('span',h('strong','Faiths & traditions'),h('small',study.title)))]:[]),
           popup('copy','copy','Share or copy verses'),popup('bookmark','bookmark',marked?'Remove bookmarks':'Bookmark'),
           popup('playlist','list','Add to playlist'),popup('memory','seed','Memorize'),popup('add','note-add','Add to a notebook page'),popup('link','link','Copy link')]);
       }}),
@@ -518,13 +522,13 @@ export default async function reader(ctx) {
       });
       const note=leadNote(await notesAt(address),studyToken(ref,settings.translation,i));
       if(activeWord!==i)return;
-      const sense=story?.[1]||studyLabel(w[2])||lex?.g;
+      const sense=senseInVerse(lex,w,story);
       const alternatives=(lex?.x||[]).map(([g])=>studyLabel(g)).filter(g=>g&&g.toLowerCase()!==sense?.toLowerCase()).slice(0,4);
       const plain=(lex?.d||'').replace(/<br[^>]*>/gi,' · ').replace(/<[^>]+>/g,'').trim();
       detail.replaceChildren(h('div.wd-card', { 'data-color': greek ? 'lapis' : 'gold' },
         h('div.wd-top', h(`div.wd-lemma.${greek ? 'grk' : 'heb'}`, lex?.w || w[0]), h('div', h('div.wd-tl', lex?.t || w[1]), h('div.wd-gloss',sense))),
         h('dl.wd-facts',
-          h('dt', 'In this verse'), h('dd', h(`span.${greek ? 'grk' : 'heb'}`, w[0]), ` — “${w[2]}”`),
+          h('dt', 'In this verse'), h('dd', h(`span.${greek ? 'grk' : 'heb'}`, w[0]), ` — “${phraseLabel(w)||"joined to the phrase"}”`),
           h('dt', 'Grammar'), h('dd', parseMorph(w[4], w[3]) || '—'),
           w[3] ? [h('dt', 'Strong’s'), h('dd', `${strongLabel(w[3])}${lex?.m ? ` · ${lexPos(lex.m)}` : ''}`)] : null,
           lex?.n ? [h('dt', 'Used'), h('dd', `${plural(lex.n, 'time')} in ${plural(lex.verses.length, 'verse')}`)] : null),
@@ -536,7 +540,7 @@ export default async function reader(ctx) {
         w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(studyRef(ref,settings.translation,i)),settings.translation,studyToken(ref,settings.translation,i)), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
       animate(detail.firstChild, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
     };
-    words.forEach((w, i) => row.append(h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-in': '', onclick: () => show(i) }, h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', w[2] || '·'))));
+    words.forEach((w, i) => row.append(h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-in': '', onclick: () => show(i) }, h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', phraseLabel(w) || '·'))));
     const wrap = h('div.words-tab', h('p.study-hint', `${greek ? 'Greek' : 'Hebrew'} word by word. Tap a word.`), row, detail);
     const firstContent = words.findIndex((w) => w[3] && !/^(H0853|G3588|G2532)$/.test(w[3]));
     show(activeWord != null && words[activeWord] ? activeWord : Math.max(0, firstContent));
@@ -547,6 +551,8 @@ export default async function reader(ctx) {
     const list = availableTranslations();
     const texts = await Promise.all(list.map((t) => getChapter(t.id, b, c).then((ch) => compareLines(b,c,settings.translation,t.id,ch)[ref.v - 1] || '').catch(() => '')));
     const wrap = h('div.compare');
+    const study=traditionAt(ref);
+    if(study)wrap.append(h('a.fa-reader',{href:study.href},symbol('people'),h('span',h('small','Faiths & traditions'),h('b',study.title)),symbol('chev-r')));
     if(numbering(ref,'CSB'))wrap.append(h('p.study-hint','The CSB and NRSV join the greetings in verse 12. These sentences are lined up with the selected translation.'));
     list.forEach((t, i) => { if (texts[i]) wrap.append(h('div.cmp', { 'data-in': '' }, h('div.cmp-head', h('b', t.id), h('span', t.name)), h('p.serif', texts[i]))); });
     return wrap;

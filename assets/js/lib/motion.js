@@ -79,8 +79,8 @@ export function tilt(el, max = 6) {
 }
 
 /** Swap page content inside a view transition when the browser supports it. */
-export function viewTransition(update) {
-  if (document.startViewTransition && !reduced()) {
+export function viewTransition(update,animate=true) {
+  if (animate && !document.hidden && document.startViewTransition && !reduced()) {
     try {
       const vt = document.startViewTransition(update);
       vt.ready.catch(() => {}); // skipped in a background tab

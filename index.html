@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <link rel="stylesheet" href="assets/css/reader-cd2b522640b82e.css">
+  <link rel="stylesheet" href="assets/css/reader-11d0f2a093c272.css">
   <title>Emmaus — Bible study that opens the Scriptures</title>
   <meta name="description" content="A free Bible study app: multiple translations, Hebrew and Greek word study, 340,000 cross-references, and interactive courses that trace the whole story of Scripture. Works offline.">
   <meta name="theme-color" content="#08090f">
@@ -39,10 +39,38 @@
   <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="app">
     <main id="view" tabindex="-1">
-      <div class="loading"><div class="spinner"></div><span>Opening the Scriptures…</span></div>
+      <div class="loading" id="reader-opening" role="status">
+        <div class="spinner"></div><span>Opening the Scriptures…</span>
+        <div hidden><button type="button" class="btn btn-gold">Try again</button></div>
+      </div>
     </main>
   </div>
   <noscript><p style="padding:40px;text-align:center">Emmaus needs JavaScript to run.</p></noscript>
-  <script type="module" src="assets/js/app/reader-8bd938983ddff7.js"></script>
+  <script>
+    (function () {
+      var status = document.getElementById('reader-opening');
+      function retry() {
+        if (!status.isConnected) return;
+        status.querySelector('span').textContent = navigator.onLine === false
+          ? 'This page hasn’t been saved for offline reading yet.'
+          : 'The reader is taking longer than usual to open.';
+        status.querySelector('.spinner').remove();
+        status.querySelector('[hidden]').hidden = false;
+        status.querySelector('button').onclick = function () { location.reload(); };
+        cleanup();
+      }
+      function failure(e) { if (e.target && e.target.id === 'reader-module') retry(); }
+      function cleanup() {
+        clearTimeout(timer);
+        removeEventListener('error', failure, true);
+        watch.disconnect();
+      }
+      var watch = new MutationObserver(function () { if (!status.isConnected) cleanup(); });
+      watch.observe(status.parentNode, {childList:true});
+      var timer = setTimeout(retry, 12000);
+      addEventListener('error', failure, true);
+    })();
+  </script>
+  <script id="reader-module" type="module" src="assets/js/app/reader-f9e2ff3e0f4747.js"></script>
 </body>
 </html>

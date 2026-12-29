@@ -126,15 +126,15 @@ export function online(q){
     h('aside',h('h3','Book by book'),books,videos,h('h3','Video series'),SERIES.map(([name,href])=>external(href,name)))));
 }
 export default async function view({query}){
-  const courses=await loadAllCourses();
+  const courses=query.get('tab')==='faiths'?[]:await loadAllCourses();
   const tab=tabs.some(([k])=>k===query.get('tab'))?query.get('tab'):query.has('q')||query.has('topic')||query.has('level')?'courses':'start';
   const guide=tab==='start'&&courses.length?startHere(courses):null;
   const active=inProgress(courses);
   const feature=tab==='courses'&&courses.length?spotlight(active[0]||courses.find(c=>c.id==='ruth')||courses[0],!!active.length):null;
   const head=h('header.school-head',h('h1','Classroom'),h('nav',{'aria-label':'Classroom'},tabs.map(([key,label,short])=>h('a',{href:addr(key),'aria-current':tab===key?'page':null},short?[h('span.large-label',label),h('span.phone-label',short)]:label))));
-  const content=tab==='faiths'?faithShelf():tab==='mine'?personal(courses):tab==='paths'?paths(courses):tab==='online'?online(query):catalog(courses,query);
-  const el=h('div.school',head,feature?.el,guide?.el,guide?h('h2.starter-more','All courses'):null,courses.length||tab==='online'?content:empty('Courses unavailable','Check that the course files are available, then reopen Learn.'));
-  return {el,title:'Classroom',mounted(){guide?.mount();feature?.art.mount();const nav=head.querySelector('nav'),here=nav.querySelector('[aria-current]');
+  const content=tab==='faiths'?faithShelf(query):tab==='mine'?personal(courses):tab==='paths'?paths(courses):tab==='online'?online(query):catalog(courses,query);
+  const el=h('div.school',head,feature?.el,guide?.el,guide?h('h2.starter-more','All courses'):null,courses.length||tab==='online'||tab==='faiths'?content:empty('Courses unavailable','Check that the course files are available, then reopen Learn.'));
+  return {el,title:tab==='faiths'?(el.querySelector('.fa-feature h2')?.textContent||'Faiths & traditions'):'Classroom',mounted(){guide?.mount();feature?.art.mount();const nav=head.querySelector('nav'),here=nav.querySelector('[aria-current]');
     nav.scrollLeft=Math.max(0,here.offsetLeft-nav.clientWidth+here.clientWidth+14);
   },destroy(){guide?.destroy();feature?.art.destroy()}};
 }

@@ -1,3 +1,4 @@
+import {changeStudyEdition} from '../lib/study-url.js';
 import {compareFaiths} from '../lib/traditions.js';
 // Enter from the reader or a word. Every word, parallel and neighbour carries
 // the exact verse and edition, including duplicate words in the same verse.
@@ -114,7 +115,7 @@ export default async function view({params,query}){
   const compare=sharedReading(r,reading,tr,1);
   const originalWords=original(r,words,tr);
   const source=sourceBrowser(indexed,notes);
-  const versions=h('select',{'aria-label':'Verse translation',onchange:()=>location.hash=learningHref(readingRef(indexed,versions.value),versions.value)},
+  const versions=h('select',{'data-study-edition':'','aria-label':'Verse translation',onchange:()=>changeStudyEdition(versions,learningHref(readingRef(indexed,versions.value),versions.value))},
     availableTranslations().map(t=>h('option',{value:t.id,selected:t.id===tr},t.id)));
   const line=text?text:chapter.length?'This edition has no separate verse here. Choose another translation to compare.':'Connect to the internet or open a downloaded translation.';
   const controls=h('div.cx-verse-tools.pv-tools',versions,text?player.control(tr,chapter):null,
