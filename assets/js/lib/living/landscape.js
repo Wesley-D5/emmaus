@@ -98,7 +98,9 @@ else if(scene<0&&wet>.001){
  }
  float rim=min(min(p.x,p.y),min(size.x-p.x,size.y-p.y));
  disp*=sm(2.,25.,rim)*min(1.44,1.18*motionScale);
- vec3 q=vec3(p,0.)+disp;
+ // Let waves shape the water inside the shoreline shader. Their
+ // neighbouring screen triangles include stationary objects.
+ vec3 q=vec3(p,0.)+(scene<0?vec3(0.):disp);
  world=q;
  gl_Position=project(q);
 }`;

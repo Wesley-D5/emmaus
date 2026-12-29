@@ -58,12 +58,13 @@ uniform int scene;
 const vec2 size=vec2(1942.,809.);
 const float PI=3.14159265;
 float sceneDepth(vec2 xy){
- if(dot(uLook,uLook)<.00001)return 0.;
- return textureLod(rangeMap,xy,0.).r-.46;
+ // A continuous depth ramp stretches painted contours. The undivided
+ // background is rigid. Only independently cut layers can travel.
+ return 0.;
 }
 vec4 project(vec3 p){
  float w=1.-p.z/3700.;
- // The distant sky moves least. Keep the middle plane nearly rigid.
+ // A single projection for every point in the background.
  float z=sceneDepth(p.xy/size)+p.z/900.;
  vec2 s=(p.xy-size*.5+uLook*z-(uView.xy-size*.5)*w)*uView.z;
  return vec4(s*vec2(2.,-2.)/size,0.,w);
@@ -205,7 +206,8 @@ void main(){
  // Limit travel smoothly. A hard clamp makes the tip stop unnaturally
  // in the middle of a gust. Keep the camera and the pose independent.
  delta*=motionScale;
- if(kind<=2||kind==5)delta*=1.86;
+ if(kind<=2||kind==5)delta*=.74;
+ if(scene<0&&kind==3)delta*=.50;
  if(scene<0){
    float lengthXY=length(delta.xy);
    float maxStep=kind==3?9.7:kind==4?13.1:11.5;

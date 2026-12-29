@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = 'd691411224c3d1';                         // rewritten by tools/build-precache.mjs
+const VERSION = 'e6b008e979cf0d';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js

@@ -129,10 +129,20 @@ export class Painter {
   }[s.id])||[0,0,W,H]);
   const flags=s.info?.env||'';
   this.conditions=new Float32Array(['dasinbrcmlh'.indexOf(mode),flags.includes('B')?3:flags.includes('W')?2:s.info?.shallow ? .48 : 1,Math.sign(this.weather.speed),flags.includes('U')?1:0]);
+  this.stationary=new Set();
   if(s.info){
+    s.pieces.forEach((p,i)=>{
+      if(['branch','stem','meadow','flower'].includes(p.material))this.stationary.add(i);
+    });
     this.plate=this.atlas=this.texture(s.art,W,H);
     this.map=this.texture(s.controls,mw,mh,4,false);
-    this.fiber=this.texture(s.fiber,mw,mh,4,false);
+    // Broad vegetation labels can encompass hills, tree trunks and stone.
+    // Give only discrete, anchored cutouts permission to move.
+    const masked=s.fiber.slice();
+    for(let i=0;i<masked.length;i+=4){
+      if(masked[i]>=8&&this.stationary.has(masked[i]-8))masked[i]=0;
+    }
+    this.fiber=this.texture(masked,mw,mh,4,false);
   }else{
     this.plate=this.texture(s.plate,W,H);
     this.atlas=this.texture(s.atlas,s.aw,s.ah);
@@ -143,6 +153,7 @@ export class Painter {
   this.wake=surfaceWakes(s.info);
   this.rect=this.geometry(...terrain(s.id,s),2);
   this.meshes=s.pieces.map((p,i)=>{
+   if(this.stationary.has(i))return null;
    const {v,tri}=tessellate(p,s.fiber,s.preview);
    const [x,y,w,h,u,z]=p.box;
    const geo=this.geometry(v,tri,8);
@@ -199,6 +210,7 @@ export class Painter {
   this.bind(3,this.fiber,u.fibers);
   for(let i=0;i<this.meshes.length;i++){
    const m=this.meshes[i];
+   if(!m)continue;
    gl.uniform1i(u.kind,m.kind);
    if(u.group)gl.uniform1i(u.group,i+8);
    gl.uniform4fv(u.axis,m.axis);
