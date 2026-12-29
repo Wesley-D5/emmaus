@@ -11,6 +11,12 @@ const speak=s=>s.replace(/\b([123]) (?=Samuel|Kings|Chronicles|Corinthians|Thess
 function sentence(title){
   return speak(title)+(/[!?.]$/.test(title)?'':'.');
 }
+// Keep the studio script independent of screen-reader edits to the
+// description. Both recorded lines describe the same passage and scene.
+const studioCaptions={
+  'amo-9':'Ripe grapes and newly turned soil meet at harvest.',
+  'mat-12':'A disciple picks heads of grain on the Sabbath.'
+};
 const memo=new Map();
 export function galleryAlbums(book){
   if(memo.has(book.id))return memo.get(book.id);
@@ -28,7 +34,7 @@ export function galleryAlbums(book){
       const [title,note]=paintingNotes[key];
       const chapter=id==='psa'?'Psalm '+c:v.length>1?'Chapter '+c:speak(name);
       cues.push({c,index:lines.length});
-      lines.push(chapter+'.\n'+speak(byChapter[key].alt),sentence(title)+'\n'+speak(note));
+      lines.push(chapter+'.\n'+speak(studioCaptions[key]??byChapter[key].alt),sentence(title)+'\n'+speak(note));
     }
     return {tr:'lessons',id:'gallery',ch,label:'Chapter gallery · '+label,first,last,cues,lines,key:editionKey(lines)};
   });

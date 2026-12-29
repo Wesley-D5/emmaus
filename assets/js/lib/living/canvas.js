@@ -109,9 +109,11 @@ export class CanvasPainter {
       const mode=modes[j];
       if(!mode)continue;
       const [bend,twist,flutter]=mode.force;
-      const k=.48*osc(.36+seed,seed*27)+.32*bend+.17*flutter;
+      const fold=mode.fabric?.position;
+      const travel=(fold?.[32]??bend)*(this.motionScale??1);
+      const k=.48*osc(.36+seed,seed*27)+.32*travel+.17*flutter;
       c.globalAlpha=clamp(.069+.063*k+.021*gust);
-      c.beginPath();c.ellipse(x+wind*bend*7,y+twist*3,12+3*k,3.5+2*seed,seed*3+twist*.13,0,6.284);c.fill();
+      c.beginPath();c.ellipse(x+wind*travel*8,y+twist*3,12+3*k,3.5+2*seed,seed*3+twist*.13,0,6.284);c.fill();
     }
     c.fillStyle='#fffde0';
     for(const [x,y,a,fall]of this.water){
@@ -154,18 +156,18 @@ export class CanvasPainter {
         c.lineWidth=3;c.strokeStyle='#ddf5ff';c.beginPath();c.ellipse(x,y,78*f,14*f,0,0,6.284);c.stroke();
       }
     }
-    if(sky){
+    if(sky||info.stars?.length){
       c.fillStyle='#fffdec';
       for(const [x,y,power]of info.stars){
         const s=3+power*.019;
-        c.globalAlpha=clamp(.36+.34*osc(.86+y*.003,x)+.21*osc(2.68,y));
+        c.globalAlpha=clamp(.36+(.39*osc(.86+y*.003,x)+.29*osc(2.68,y))*(this.motionScale??1));
         c.beginPath();c.arc(x,y,s*.49,0,Math.PI*2);c.fill();
         if(c.globalAlpha>.72){
           c.globalAlpha=(c.globalAlpha-.72)*2;
           c.fillRect(x-s*1.4,y-.65,s*2.8,1.3);c.fillRect(x-.65,y-s*1.65,1.3,s*3.3);
         }
       }
-      for(const trail of sky.at(t))train(c,trail,t);
+      for(const trail of sky?.at(t)||[])train(c,trail,t);
     }
     if(this.shield){
       c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';

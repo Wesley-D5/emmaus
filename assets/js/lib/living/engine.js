@@ -2,7 +2,7 @@
 // can be attached directly, for a page and the enlarged view above it.
 // No tab-wide animation runs when its last illustration leaves the screen.
 import {reduced} from '../motion.js';
-import {subscribe} from '../store.js';
+import {subscribe,settings as preferences} from '../store.js';
 import {Painter,Studio,settings} from './renderer.js';
 import {surfaces} from './surfaces.js';
 import {CanvasPainter} from './canvas.js';
@@ -273,6 +273,9 @@ export class Living {
       const dt=this.last&&!this.paused&&!still?Math.min(.22,Math.max(0,(now-this.last)/1000)):0;
       this.last=now;
       this.artist.look=this.look;
+      this.artist.motionScale=preferences.artStrength==='soft'?.54:preferences.artStrength==='strong'?1.42:1;
+      const sky=this.artist.air?.snapshot();
+      if(sky)sky.automatic=!this.preview&&preferences.shootingStars!==false;
       this.artist.draw(dt);
       if(this.gpu.shared&&!this.gpu.software)this.ctx.drawImage(this.gpu.canvas,0,0);
       if(this.canvas.hidden){

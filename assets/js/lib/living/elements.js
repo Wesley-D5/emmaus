@@ -41,14 +41,18 @@ void main(){
    float reach=.58+1.08*c;
    float px=max(pixel*.56,reach);
    dims=vec2(px*4.2);
-   k=.32*sm(.0,.18,life)*sm(1.,.79,life)*(.56+.44*abs(u))*reach/px;
+   k=.42*sm(.0,.18,life)*sm(1.,.79,life)*(.56+.44*abs(u))*reach/px;
    k*=design.y*(1.+gust*.66);
  }else if(kind==1){
-   float flash=sin(t*(.75+1.35*a)+seed)+.57*sin(t*(2.81+1.47*c)+7.3*b);
-   life=sm(-.67,1.51,flash);
-   float rad=extent.x*(.8+life*.76);
-   dims=vec2(5.6*max(rad,pixel*.53));
-   k=(.09+.86*life)*min(1.,rad/pixel*1.64);
+   // Each painted star has its own slow cycle. The bright spikes are
+   // brief coincidences of two different periods, never a whole-sky flash.
+   float flash=.58*sin(t*(.74+1.05*a)+seed)+.29*sin(t*(2.61+1.71*c)+7.3*b)+.13*sin(.5*t+9.7*a);
+   float peak=sm(.58,.96,flash);
+   life=sm(-.63,.96,flash);
+   float rad=extent.x*(.75+.62*life+.59*peak);
+   dims=vec2(6.4*max(rad,pixel*.53));
+   k=(.075+(.74*life+.53*peak)*motionScale)*min(1.,rad/pixel*1.64);
+   angle=.16*sin(seed*.39);
    hue=mix(ice,vec3(1.,.906,.64),a*.76);
  }else if(kind==2){
    float dirty=.61*sin(t*7.34+seed)+.36*sin(4.62*t+7.*a)+.23*sin(t*12.16+seed);
@@ -173,8 +177,8 @@ void main(){
  if(kind==0){
   shape=bell(dist*4.2)*.87+bell(dist*1.72)*.18;
  }else if(kind==1){
-  float glimmer=sm(.69,1.,life)*(bell(q.x*20.)*bell(q.y*2.8)+bell(q.y*24.)*bell(q.x*3.5));
-  shape=(bell(dist*5.99)+.32*bell(dist*2.34)+.38*glimmer)*(1.-limits.g);
+  float glimmer=sm(.76,1.,life)*(bell(q.x*23.)*bell(q.y*1.99)+bell(q.y*26.)*bell(q.x*2.59));
+  shape=(bell(dist*5.99)+.32*bell(dist*2.34)+.67*glimmer)*(1.-limits.g);
  }else if(kind==2){
   shape=bell(dist*2.13)*.53+bell(dist*4.7)*.57;
  }else if(kind==3){
@@ -238,6 +242,23 @@ export function sources(info,preview=false){
  };
  const [mode,a,b]=info.light;
  const {env,events}=info;
+ // Local sources are anchored on the painting, in the same coordinates
+ // as the other emitters. The light in the city stays below the moon.
+ if(info.id==='psa-102')add(2,756,506,16,0,.63);
+ if(info.id==='rev-5'){
+   for(const [x,y] of [[664,339],[1143,356],[1667,330],[1448,47],[617,344],[903,318]])add(9,x,y,1,1);
+ }
+ if(info.id==='isa-6'){
+    add(5,1413,383,187,348,.28);
+    many(12,()=>add(4,1400,391,38,186));
+ }
+ if(info.id==='oba-1'||info.id==='jer-49'||info.id==='psa-59'){
+    many(57,()=>add(0,552+random()*1390,409+random()*390,331,248,.91));
+ }
+ if(info.id==='base-dreamer'||info.id==='jdg-6'){
+    const threshing=info.id==='jdg-6';
+    many(36,()=>add(0,(threshing?1516:593)+random()*(threshing?385:727),303+random()*331,216,193,1.44));
+ }
  if(!'nrc'.includes(mode)&&!env.includes('U')){
    const indoor='ihl'.includes(mode);
    many(indoor?23:42,()=>add(0,random()*1942,random()*809,97+147*random(),95+157*random(),indoor?.87:.93));

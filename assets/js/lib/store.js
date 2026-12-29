@@ -21,7 +21,7 @@ const DEFAULTS = {
     galleryFollow: true, galleryPause: false, galleryContinue: false,
     layout: 'paragraph',      // paragraph | lines
     verseNumbers: true,
-    reduceMotion: false,
+    reduceMotion: false, artStrength: 'natural', shootingStars: true,
     panelOpen: true,
     speechRate: 1,
     listenWith: 'human',      // human | device

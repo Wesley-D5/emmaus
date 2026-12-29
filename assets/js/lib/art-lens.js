@@ -2,10 +2,11 @@
 // close. The image and canvas move as one coordinate system. No page zoom
 // or document gestures are intercepted outside this temporary viewer.
 import {h,clamp} from './dom.js';
-import {painting,artDescription} from './painting.js';
+import {painting,artDescription,artCenter} from './painting.js';
 import {icon} from './icons.js';
 import {reduced} from './motion.js';
 import {motionControls} from './living/controls.js';
+import {orientation} from './living/tilt.js';
 import {magnifier} from './living/magnifier.js';
 
 const glyph=k=>h('i',{html:icon(k),'aria-hidden':'true'});
@@ -17,7 +18,7 @@ export function expandArt(key,options={}) {
   btn.className='art-expand';
   return btn;
 }
-export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,opener=document.activeElement,sequence=null,paused=false}={}) {
+export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,opener=document.activeElement,sequence=null,paused=false,immersive=false}={}) {
   closeLast?.();
   let dead=false,index=-1,zoom=1,x=0,y=0,width=0,height=0,w=0,hh=0,max=5;
   let drag,frame=0,lastTap=null,startFrame=0;
@@ -56,61 +57,133 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     control('Next painting','chev-r',()=>turn(1))):null;
   const header=h('header',h('h2',{title},title),pages,controls,gallery,closeBtn);
   const dlg=h('dialog.art-lens',{'aria-label':title},header,area,study?.root,h('footer',info,dock));
-  let immersion=null;
+  let immersion=null,minimum=1;
   function enterWorld(){
-    if(immersion)return;
+    if(immersion||dead)return;
     const session=new AbortController(),opts={signal:session.signal};
-    const hint=h('span','Turn your phone sideways · Drag to explore');
-    const leave=h('button',{'aria-label':'Exit panorama',onclick:exitWorld},glyph('x'));
-    const tilt=h('button',{onclick:enableTilt},'Tilt');
-    const ui=h('div.world-controls',hint,window.DeviceOrientationEvent&&!reduced()?tilt:null,leave);
-    let rx=0,ry=0,ax=0,ay=0,raf=0,origin=null;
+    const [fx,fy]=location();
+    const prior={fx,fy,zoom};
+    let tilted=false,rx=0,ry=0,ax=0,ay=0,raf=0,tipTimer=0;
+    let last=0,requesting=false,entered=false;
+    const touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0;
+    const canTilt=touch&&window.isSecureContext&&window.DeviceOrientationEvent&&!reduced();
+    const leave=control('Exit panorama','shrink',exitWorld);
+    const home=control('Recenter panorama','target',()=>fitWorld(true));
+    const tilt=h('button.world-tilt',{type:'button',onclick:enableTilt,'aria-pressed':'false'},
+      glyph('compass'),h('span','Enable tilt'));
+    const hint=h('div.world-cue',{role:'status'});
+    const pause=control('Pause painting','pause',()=>{art.living.pause();showPause()});
+    function showPause(){
+      const live=art.living;
+      pause.hidden=!['playing','paused'].includes(live.state)||art.el.hasAttribute('data-original');
+      pause.title=live.paused?'Resume painting':'Pause painting';
+      pause.setAttribute('aria-label',pause.title);
+      pause.replaceChildren(glyph(live.paused?'play':'pause'));
+    }
+    art.el.addEventListener('paintingstate',showPause,opts);showPause();
+    const bar=h('div.world-buttons',canTilt?tilt:null,pause,home,leave);
+    const ui=h('div.world-controls',bar,hint);
+    if(key==='dragon'||key==='dreamer')ui.classList.add('left-tools');
+    const sensor=orientation(move,()=>{
+      setTilt(false);
+      announce('Tilt unavailable here. Drag to explore.',true);
+    });
+    function setTilt(value){
+      tilted=value;
+      tilt.setAttribute('aria-pressed',String(value));
+      tilt.lastChild.textContent=value?'Tilt on':'Enable tilt';
+    }
+    function announce(text,hold=false){
+      clearTimeout(tipTimer);
+      hint.textContent=text;
+      hint.classList.remove('quiet');
+      if(!hold)tipTimer=setTimeout(()=>hint.classList.add('quiet'),5200);
+    }
+    function guide(){
+      const portrait=touch&&w<hh;
+      hint.classList.toggle('sideways',portrait);
+      const action=tilted?'Tilt gently or drag':touch?'Drag or pinch to explore':'Move your pointer or drag to explore';
+      announce((portrait?'Turn sideways  ·  ':'')+action,portrait);
+    }
+    function toggle(hidden=!ui.classList.contains('quiet')){
+      ui.classList.toggle('quiet',hidden);
+      if(!hidden)guide();
+    }
     function move(px,py){
       if(reduced()||session.signal.aborted)return;
-      rx=clamp(px,-1,1);ry=key==='dreamer'?0:clamp(py,-1,1);
+      rx=clamp(px,-1,1);ry=clamp(py,-1,1);
       if(!raf)raf=requestAnimationFrame(tick);
     }
-    function tick(){
-      raf=0;ax+=(rx-ax)*.12;ay+=(ry-ay)*.12;
-      art.living.look=[-ax*43,-ay*19];
-      canvas.style.translate=(-ax*width*zoom*.012)+'px '+(-ay*height*zoom*.012)+'px';
-      if(Math.abs(ax-rx)+Math.abs(ay-ry)>.002)raf=requestAnimationFrame(tick);
+    function tick(time){
+      raf=0;
+      if(session.signal.aborted)return;
+      const blend=1-Math.exp(-Math.min(54,time-last||16)/97);
+      ax+=(rx-ax)*blend;ay+=(ry-ay)*blend;last=time;
+      if(Math.abs(ax-rx)+Math.abs(ay-ry)<.001){ax=rx;ay=ry}
+      else raf=requestAnimationFrame(tick);
+      // The stage translates as a whole even on a software canvas.
+      // The relief pass adds differential motion for each depth plane.
+      const strength=Math.min(1,minimum/zoom);
+      const roomX=clamp((1-w/(width*zoom))/.078,0,1);
+      const roomY=clamp((1-hh/(height*zoom))/.074,0,1);
+      art.living.look=[-ax*55*strength*roomX,-ay*25*strength*roomY];
+      const dx=Math.min(width*zoom*.019*roomX,w*.062);
+      const dy=Math.min(height*zoom*.016*roomY,hh*.056);
+      canvas.style.translate=(-ax*dx)+'px '+(-ay*dy)+'px';
+      if(art.living.paused)art.living.draw(performance.now(),true);
     }
     async function enableTilt(){
-      try{
-        const perm=window.DeviceOrientationEvent.requestPermission;
-        if(perm&&await perm.call(window.DeviceOrientationEvent)!=='granted')throw Error();
-        if(session.signal.aborted)return;
-        tilt.hidden=true;hint.textContent='Tilt gently or drag to explore';
-        addEventListener('deviceorientation',e=>{
-          if(e.gamma==null||e.beta==null)return;
-          const angle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
-          const a=e.beta*Math.PI/180,b=e.gamma*Math.PI/180;
-          const x=Math.sin(b)*Math.cos(a),y=Math.sin(a);
-          const u=x*Math.cos(angle)+y*Math.sin(angle),v=y*Math.cos(angle)-x*Math.sin(angle);
-          origin??=[u,v];move((u-origin[0])*4,(v-origin[1])*4);
-        },opts);
-      }catch{hint.textContent='Tilt unavailable · Drag to explore'}
+      if(requesting)return;
+      if(tilted){sensor.stop();setTilt(false);guide();return}
+      requesting=true;tilt.disabled=true;
+      const allowed=await sensor.start();
+      requesting=false;tilt.disabled=false;
+      if(allowed&&!session.signal.aborted){setTilt(true);guide()}
     }
     function exitWorld(){
-      session.abort();cancelAnimationFrame(raf);immersion=null;
-      art.living.look=null;canvas.style.translate='';ui.remove();dlg.classList.remove('in-world');
-      if(document.fullscreenElement===area)document.exitFullscreen().catch(()=>{});
-      w=0;zoom=1;dimensions();world.focus({preventScroll:true});
+      if(session.signal.aborted)return;
+      session.abort();sensor.stop();clearTimeout(tipTimer);
+      cancelAnimationFrame(raf);immersion=null;minimum=1;
+      touches.clear();lastTap=null;begin();
+      art.living.look=null;canvas.style.translate='';ui.remove();
+      if(art.living.paused)art.living.draw(performance.now(),true);
+      dlg.classList.remove('in-world');
+      if(document.fullscreenElement===area)document.exitFullscreen()?.catch(()=>{});
+      w=0;zoom=1;dimensions();
+      zoom=clamp(prior.zoom,1,max);
+      x=w/2-prior.fx*width*zoom;y=hh/2-prior.fy*height*zoom;
+      paint();world.focus({preventScroll:true});
     }
-    function fitWorld(){
-      origin=null;w=0;zoom=1;dimensions();
-      zoom=Math.max(w/width,hh/height)*(key==='dreamer'?1.025:1.09);max=Math.max(max,zoom*1.6);
-      x=(w-width*zoom)/2;y=(hh-height*zoom)/2;paint();
-      hint.textContent=w<hh?'Turn sideways · Drag to explore':'Move the pointer or drag to explore';
+    function fitWorld(reset=false){
+      const first=minimum===1;
+      const at=first&&prior.zoom>1?[prior.fx,prior.fy]:!first&&!reset?location():artCenter(key);
+      const relative=first||reset?1:zoom/minimum;
+      sensor.reset();lastTap=null;touches.clear();begin();
+      canvas.style.transition='none';canvas.style.translate='';
+      w=0;zoom=minimum=1;dimensions();
+      minimum=Math.max(w/width,hh/height)*(reduced()?1.001:1.047);
+      max=Math.max(max,minimum*2.4);
+      zoom=Math.min(max,minimum*relative);
+      x=w*.5-width*zoom*at[0];y=hh*.5-height*zoom*at[1];paint();guide();
     }
-    immersion={exitWorld,fitWorld};
+    immersion={exitWorld,fitWorld,toggle,move};
     dlg.classList.add('in-world');area.append(ui);
-    ui.addEventListener('pointerdown',e=>e.stopPropagation(),opts);
-    area.addEventListener('pointermove',e=>move(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1),opts);
-    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)exitWorld()},opts);
+    for(const ev of ['pointerdown','pointermove','pointerup','wheel'])ui.addEventListener(ev,e=>e.stopPropagation(),opts);
+    area.addEventListener('pointermove',e=>{
+      if(e.pointerType==='mouse'&&!touches.size&&!tilted){
+        const [a,b]=position(e);move(a/w*2-1,b/hh*2-1);
+      }
+    },opts);
+    area.addEventListener('pointerleave',()=>{if(!tilted)move(0,0)},opts);
+    bar.addEventListener('focusin',()=>{if(ui.classList.contains('quiet'))toggle(false)},opts);
+    document.addEventListener('fullscreenchange',()=>{
+      if(document.fullscreenElement===area)entered=true;
+      else if(entered)exitWorld();
+    },opts);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)sensor.reset()},opts);
     fitWorld();leave.focus({preventScroll:true});
-    if(area.requestFullscreen)area.requestFullscreen().catch(()=>{});
+    // A CSS viewport cover is retained on iPhone and in embedded tabs.
+    try{if(document.fullscreenEnabled)area.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{})}catch{}
   }
   const center=()=>[w*.5,hh*.5];
   function location(){
@@ -135,8 +208,8 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   function paint(){
     if(dead)return;
     const gap=w-width*zoom,v=hh-height*zoom;
-    const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.037)):0;
-    const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.038)):0;
+    const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.039)):0;
+    const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.037)):0;
     x=gap>=0?gap/2:clamp(x,gap+mx,-mx);y=v>=0?v/2:clamp(y,v+my,-my);
     canvas.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')';
     reset.setAttribute('aria-pressed',String(zoom===1));
@@ -177,7 +250,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   function scale(target,point=center(),smooth=true){
     study?.clear();
     const [cx,cy]=point;
-    const z=clamp(target,1,max);
+    const z=clamp(target,minimum,max);
     x=cx-(cx-x)*z/zoom;y=cy-(cy-y)*z/zoom;
     zoom=z;
     canvas.style.transition=smooth&&!reduced()?'transform .28s ease-out':'none';
@@ -210,7 +283,8 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     touches.set(e.pointerId,position(e));
     const {cx,cy,d}=gesture();
     if(Math.hypot(cx-drag.cx,cy-drag.cy)>7||touches.size>1){drag.tap=false;study?.clear()}
-    zoom=clamp(drag.z*d/drag.d,1,max);
+    zoom=clamp(drag.z*d/drag.d,minimum,max);
+    if(immersion&&touches.size===1&&e.pointerType!=='mouse')immersion.move((drag.cx-cx)/Math.max(w*.31,89),(drag.cy-cy)/Math.max(hh*.31,89));
     x=cx-(drag.cx-drag.x)*zoom/drag.z;
     y=cy-(drag.cy-drag.y)*zoom/drag.z;
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint();});
@@ -219,6 +293,11 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     if(!touches.has(e.pointerId))return;
     const point=touches.get(e.pointerId),time=performance.now();
     touches.delete(e.pointerId);
+    if(immersion&&!touches.size){
+      if(!drag.tap&&e.pointerType!=='mouse')immersion.move(0,0);
+      if(drag.tap&&e.type==='pointerup'&&time-drag.start<460)immersion.toggle();
+      begin();return;
+    }
     if(e.type==='pointerup'&&drag.canTurn&&time-drag.start<840){
       const dx=point[0]-drag.cx,dy=point[1]-drag.cy;
       if(Math.abs(dx)>53&&Math.abs(dx)>Math.abs(dy)*1.7){
@@ -227,7 +306,6 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     }
     if(!touches.size&&drag.tap&&e.type==='pointerup'&&time-drag.start<420){
       if(lastTap&&time-lastTap.t<360&&Math.hypot(point[0]-lastTap.x,point[1]-lastTap.y)<34){
-        if(immersion){begin();return}
         if(zoom<=1.02)scale(Math.min(3.25,max),point);else focus(-1);
         lastTap=null;
       }else{
@@ -235,7 +313,6 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
         const xAt=clamp((point[0]-x)/(width*zoom),0,1);
         if(point[0]>=x&&point[0]<=x+width*zoom&&point[1]>=y&&point[1]<=y+height*zoom){
           art.living.breeze(xAt);
-          if(!immersion&&point[1]<y+height*zoom*.4)art.living.star(zoom>1?[xAt*1942,(point[1]-y)*809/(height*zoom)]:null);
         }
       }
     }
@@ -253,8 +330,9 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     if(e.key==='Escape'){if(immersion){e.preventDefault();immersion.exitWorld()}else finish();return;}
     if(['+','='].includes(e.key))scale(zoom*1.5);
     else if(e.key==='-')scale(zoom/1.5);
-    else if(['0','Home'].includes(e.key))focus(-1);
-    else if(study&&/^[123]$/.test(e.key))study.choose(Number(e.key)-1);
+    else if(['0','Home'].includes(e.key))immersion?immersion.fitWorld(true):focus(-1);
+    else if(immersion&&e.key==='h')immersion.toggle();
+    else if(!immersion&&study&&/^[123]$/.test(e.key))study.choose(Number(e.key)-1);
     else if(e.key.startsWith('Arrow')){
       if(e.target===line)return;
       const dir=e.key.slice(5),step=e.shiftKey?140:55;
@@ -281,15 +359,16 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     if(opener?.isConnected)opener.focus?.({preventScroll:true});
   }
   dlg.addEventListener('close',finish);
-  dlg.addEventListener('cancel',e=>{e.preventDefault();finish();});
+  dlg.addEventListener('cancel',e=>{e.preventDefault();if(immersion)immersion.exitWorld();else finish()});
   describe();
   document.body.append(dlg);
   closeLast=finish;
   dlg.showModal();
   observer.observe(area);dimensions();art.mount();
+  if(immersive)enterWorld();
   addEventListener('hashchange',finish);addEventListener('pagehide',finish);
   startFrame=requestAnimationFrame(()=>{
-    if(dead)return;
+    if(dead||immersion)return;
     const direction=sequence?.direction;
     const target=direction&&pages?pages.querySelectorAll('button')[direction>0?1:0]:closeBtn;
     target.focus({preventScroll:true});

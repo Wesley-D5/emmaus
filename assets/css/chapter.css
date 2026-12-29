@@ -322,6 +322,8 @@
   .reader:not(.reading-focus,.plain-heading) .ch-head .ch-caption {margin-top:6px;font-size:clamp(15px,3.7cqw,19px);line-height:1.17}
   .reader:not(.reading-focus,.plain-heading) .ch-controls {justify-content:space-between;margin-top:3px;gap:6px;}
   .reader:not(.reading-focus,.plain-heading) .ch-head .art-expand {right:8px;top:8px}
+  .reader:not(.reading-focus,.plain-heading) .ch-head>.art-expand.ch-world {right:60px;width:44px;padding:0}
+  .reader:not(.reading-focus,.plain-heading) .ch-head>.ch-world span {display:none}
 }
 @container reading (max-width:640px) {
  .reader:not(.reading-focus,.plain-heading) .ch-head {--art-pad:18px}

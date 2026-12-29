@@ -1,3 +1,4 @@
+import {Fabric} from './fabric.js';
 import {clamp,ease} from './surfaces.js';
 
 // Wind speed, bearing, natural frequency, damping ratio. The pressure at
@@ -42,6 +43,7 @@ export class Weather{
   this.modes=parts.map((p,i)=>{
    const [f,z]=tuning[p.material],seed=hash(859+i*4),w=f*(1+.17*seed);
    return {delay:(p.axis[2]-971)/speed+p.axis[3]*.00024,x:p.axis[2],y:p.axis[3],seed,
+    fabric:['cloth','sail'].includes(p.material)?new Fabric(p,seed):null,
     bend:spring(w,z),twist:spring(w*1.82,z*.79),flutter:spring(w*3.75,.43),force:new Float32Array(4)};
   });
   for(let i=0;i<480;i++)this.tick();
@@ -76,6 +78,7 @@ export class Weather{
    s.force[1]=clamp(s.twist.x,-1.43,1.43);
    s.force[2]=clamp(s.flutter.x,-1.45,1.45);
    s.force[3]=clamp(s.bend.v/2.38,-1.28,1.28);
+   s.fabric?.step(h,u,s.force[0],s.force[1],s.force[2],front);
   }
  }
 }

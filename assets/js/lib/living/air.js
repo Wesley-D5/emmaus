@@ -81,8 +81,8 @@ void main(){
    float f=.5+.22*sin(k+time*(1.59+q*1.5))+.22*sin(seed.y*14.+time*(1.32+q*3.35))+.06*sin(seed.x*24.+time*.69);
    float bright=power2(power2(f));
    tint=mix(vec3(.58,.79,1.),vec3(1.,.845,.589),sm(.61,1.,q));
-   lum=.06+bright*1.21;
-   radii=vec2(1.07,.88)*(4.+8.*bright)*emit.z;
+   lum=.06+bright*1.39*motionScale;
+   radii=vec2(1.07,.88)*(4.+10.*bright)*emit.z;
    basis=vec2(.989,.148);
  }
  float pixel=min(.90,px);
@@ -110,7 +110,7 @@ void main(){
  if(kind>1.5){
   vec2 q=abs(corner);
   float spoke=exp(-min(q.x,q.y)*34.)*exp(-t*6.);
-  value=exp(-t*61.)*.7+halo*.16+spoke*.32;
+  value=exp(-t*61.)*.7+halo*.16+spoke*.59;
  }
  frag=vec4(color*value*(1.-protectedPixel),0.);
 }`;

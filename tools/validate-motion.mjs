@@ -13,7 +13,40 @@ import {paintingId,rigFiles} from '../assets/js/lib/art-motion.js';
 import {storyShelf,themes,themedArt,paintingFiles} from '../assets/js/lib/gallery-sets.js';
 import {detailsFor} from '../assets/js/lib/living/details.js';
 import {NightSky} from '../assets/js/lib/living/meteors.js';
-import {W,H,mw,mh} from '../assets/js/lib/living/surfaces.js';
+import {Weather} from '../assets/js/lib/living/weather.js';
+import {pose,parallax} from '../assets/js/lib/living/tilt.js';
+import {W,H,mw,mh,panels} from '../assets/js/lib/living/surfaces.js';
+
+// A calibrated phone should not jump on rotation, north crossing or
+// vertical hold. The same tilt travels sideways after a quarter turn.
+const front=pose({alpha:359,beta:90,gamma:0});
+assert.equal(pose({beta:null,gamma:1}),null);
+for(const angle of [0,90,-90,180]){
+  assert(parallax(front,front,angle).every(v=>v===0));
+  assert(parallax(front,pose({alpha:0,beta:90,gamma:0}),angle).every(v=>Math.abs(v)<.04));
+}
+const turn=pose({alpha:359,beta:90,gamma:20});
+assert(parallax(front,turn,0)[0]>.7);
+assert(parallax(front,turn,90)[1]>.7);
+
+function testCloth(scene){
+  const parts=panels(scene).filter(p=>p.material==='cloth'||p.material==='sail');
+  if(!parts.length)return;
+  const w=new Weather(scene.id,parts,scene);
+  w.breeze(1033);
+  const seen=new Set();
+  for(let i=0;i<32;i++){
+    w.advance(i%2?1/60:.134);
+    for(const {fabric:f} of w.modes){
+      const p=f.position;
+      assert(p.subarray(0,4).every(a=>a===0),scene.id+' drape anchor');
+      assert(p.every(a=>Math.abs(a)<9),scene.id+' unstable fabric');
+      if(Math.abs(p[32])>.023)seen.add(f);
+      for(let j=7;j<p.length;j+=4)assert(p[j]<=p[j-4],scene.id+' fabric stretches');
+    }
+  }
+  assert.equal(seen.size,parts.length,scene.id+' cloth motion');
+}
 
 const url=p=>new URL(p,import.meta.url);
 const sha=b=>createHash('sha256').update(b).digest('hex').slice(0,15);
@@ -51,12 +84,21 @@ function checkStars(scene,mask,view){
     totals.paths++;
   }
   const sky=new NightSky(seed,routes);
+  assert(sky.next>=80&&sky.next<170,id+' initial delay');
+  const quiet=new NightSky(seed,routes);
+  quiet.automatic=false;
+  assert.equal(quiet.at(3600).length,0);
+  assert.equal(quiet.count,0);
+  quiet.watch(3600);quiet.watch(3600.2);
+  assert.equal(quiet.at(3601.25).length,1);
+  quiet.at(7200);
+  assert.equal(quiet.count,1);
   let previous=-1;
   while(sky.next<3600){
     const t=sky.next;
     const tracks=sky.at(t);
     const wait=sky.next-t;
-    assert(wait>=76&&wait<=186&&Math.abs(wait-previous)>4.29,id+' timing');
+    assert(wait>=180&&wait<=360&&Math.abs(wait-previous)>4.29,id+' timing');
     previous=wait;
     for(const e of tracks){
       const [x,y,a,b]=e.points;
@@ -68,7 +110,7 @@ function checkStars(scene,mask,view){
     assert(tracks.length>0&&tracks.length<=2,id+' tracks not retired');
   }
   totals.simulated+=sky.count;
-  assert(sky.count>=18&&sky.count<=48&&sky.count===valid.size,id+' schedule');
+  assert(sky.count>=10&&sky.count<=20&&sky.count===valid.size,id+' schedule');
   const [,x,y]=view;
   const zoom=new NightSky(seed,routes);
   zoom.watch(0,[x,y]);
@@ -90,6 +132,7 @@ for(const art of all){
   assert.equal(scene.id,id,note);
   assert.equal(scene.hash,expected,note);
   assert.equal(scene.v,1,note);
+  testCloth(scene);
   const flags=motionFiles[id][2];
   assert(flags.length&&/^[nfwyral]+$/.test(flags),note);
   assert(scene.wind.every(Number.isFinite)&&scene.wind[0]!==0&&scene.light.slice(1).every(Number.isFinite),note);

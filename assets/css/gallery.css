@@ -5,13 +5,13 @@
 }
 .plates :is(i,svg),.shelf-gallery :is(i,svg) {display:inline-flex;align-items:center;justify-content:center;flex:none}
 .plates svg {width:1.24em;height:1.24em}
-.plate-bar,.plate-tools,.plate-home,.plate-tools :is(a,button),.plate-links a,.plate-arrows,.plate-arrows button,
+.plate-bar,.plate-tools,.plate-home,.plate-tools :is(a,button),.plate-links :is(a,button),.plate-arrows,.plate-arrows button,
 .plate-bar label,.plate-band,.plate-title,.shelf-gallery,.shelf-gallery span {display:flex;align-items:center}
 .plate-bar {gap:.96em;margin-bottom:clamp(16px,1.8vw,39px)}
 .plate-home {gap:.3em;color:var(--muted);font-size:.95em;min-height:44px}
 .plate-bar h2 {font:530 1.7em/1.2 var(--font-display);margin:0;letter-spacing:-.025em}
 .plate-tools {margin-left:auto;gap:.59em}
-.plate-tools :is(a,button,label),.plate-arrows button,.plate-links a {
+.plate-tools :is(a,button,label),.plate-arrows button,.plate-links :is(a,button) {
   border:1px solid var(--line-2);border-radius:3em;padding:0 1em;gap:.47em;
   min-height:max(44px,2.95em);font-size:.94em;line-height:1.3;font-weight:540;background:var(--surface);
   justify-content:center;touch-action:manipulation
@@ -47,7 +47,7 @@
 .plate-side {display:flex;flex-direction:column;gap:1.24em;min-width:0}
 .plate-legend {font:450 1.24em/1.57 var(--font-read);color:var(--text-2);margin:.22em 0 0;text-wrap:pretty}
 .plate-links {display:flex;gap:.48em;flex-wrap:wrap}
-.plate-links a {flex:1;white-space:nowrap;padding:0 .76em}
+.plate-links :is(a,button) {flex:1;white-space:nowrap;padding:0 .76em}
 .plate-history {min-width:0;border-block:1px solid var(--line);color:var(--text)}
 .plate-history summary {min-height:48px;padding-block:.5em;display:flex;gap:.5em;align-items:center;justify-content:space-between;
   cursor:pointer;font-weight:620;list-style:none;color:var(--gold)}
@@ -132,7 +132,7 @@
 @media(max-width:365px){
   .plates {font-size:14px}
   .plate-links {gap:.34em}
-  .plate-links a {padding:0 .44em}
+  .plate-links :is(a,button) {padding:0 .44em}
   .plate-grid {grid-template-columns:1fr}
   .plate-info h2 {font-size:1.44em}
   .plate-tools .plate-pick select {font-size:13px;padding-left:10px}
@@ -223,3 +223,4 @@
   .plates.listening .plate-tour .sound-time {padding-top:0}
   .plates.listening .plate-speaking h3 {margin-block:.16em}
 }
+.plate-links .plate-world {flex-basis:100%;color:var(--gold);border-color:color-mix(in srgb,var(--gold) 44%,transparent)}

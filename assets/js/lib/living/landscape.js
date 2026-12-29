@@ -94,6 +94,8 @@ else if(scene<0&&wet>.001){
    crest=vec3(primary.x+.23*caps.x*turbulent,primary.y+.27*caps.y*turbulent,caps.z*.24)*height;
    sparkle=(primary.z+.31*primary.x)*.63*high;
  }
+ float rim=min(min(p.x,p.y),min(size.x-p.x,size.y-p.y));
+ disp*=sm(2.,25.,rim)*min(1.44,1.18*motionScale);
  vec3 q=vec3(p,0.)+disp;
  world=q;
  gl_Position=project(q);
@@ -133,7 +135,7 @@ float shafts(vec2 p,vec2 source,float tilt,float spread,float strength){
  float normalized=phi/spread;
  float front=r.y/max(l,1.);
  float env=exp(-2.34*normalized*normalized)*sm(.05,.34,front);
- float drift=sin(time*.43)*.022+air*.038+.009*sin(.82*time);
+ float drift=sin(time*.43)*.022+air*.038+.016*sin(.82*time);
  float u=(normalized+drift);
  float broad=ns(vec2(u*6.6+11.,time*.17));
  float fine=ns(vec2(u*20.45-15.+.36*sin(time*.33),8.+time*.185));
@@ -142,7 +144,7 @@ float shafts(vec2 p,vec2 source,float tilt,float spread,float strength){
  float opening=sm(.17,.81,paths);
  float mist=veil(p*.0037+vec2(.088*time,-.056*time));
  float distance=sm(8.,108.,l)*(1.-sm(240.,1280.,l));
- return strength*opening*env*distance*(.61+.46*mist+.15*sin(time*.67)+.13*air);
+ return strength*opening*env*distance*(.66+.51*mist+.17*sin(time*.67)+.18*air)*(.70+.52*motionScale);
 }
 // Rays through a narrow gap. Vary transmittance at the source, leaving
 // the vanishing point fixed instead of panning a sheet over the painting.
@@ -275,7 +277,7 @@ float scintillation(vec3 c,vec2 p){
  float phase=ns(p*.021)*16.34+p.x*.048;
  float shimmer=.23*sin(2.16*time+phase)+.16*cos(3.53*time+phase*1.62)
               +.104*sin(1.14*time-phase*1.85);
- return peak*shimmer;
+ return peak*shimmer*motionScale*1.16;
 }
 vec3 nightfall(vec3 c,vec2 p){
  float sky=sm(468.,290.,p.y);
@@ -302,8 +304,8 @@ vec3 revealed(vec2 p,vec3 base){
  float coverage=texture(fibers,uv).r*255.;
  // Feather the narrow repair along subpixel silhouettes, especially the
  // bright sunlit edges of a robe. Avoid a square stamp at each texel.
- float full=sm(.59,1.,coverage/(f.r*255.));
- float open=sm(.0,.73,f.g)*sm(4.22,1.89,length(off))*full*.85;
+ float full=sm(.32,1.,coverage/(f.r*255.));
+ float open=sm(.0,.62,f.g)*sm(3.63,1.18,length(off))*full*.87;
  return mix(base,under,open);
 }
 vec3 waterLight(vec3 c,vec2 p){
@@ -324,7 +326,7 @@ vec3 waterLight(vec3 c,vec2 p){
  c*=1.+alive*(clamp(slope,-.12,.14)+.104*(n-.5));
  vec3 tone=mix(mix(vec3(.66,.92,1.),vec3(1.,.89,.59),sunPath),silver,source.z);
  float amount=(glitter*(.14+.24*sunPath+.28*skim+.11*wave)+.022*max(0.,sparkle));
- return sun(c,tone,amount*alive);
+ return sun(c,tone,amount*alive*1.17*motionScale);
 }
 // Solar elevation, openings in the canopy and the color of the ambient
 // sky belong to the painting. The camera and the land stay registered.
@@ -365,15 +367,20 @@ vec3 daylight(vec3 c,vec2 p,vec4 mask){
    float one=sin(q.x+sin(q.y*.8+dt*.85)+.7*dt);
    float two=sin(1.27*q.y+sin(q.x*.85-dt*.76)-dt*.92);
    float d=bell(3.2*(one+two+.19*sin(2.44*q.x+.7*dt)));
-   c*=1.+.104*d-.032;
-   light+=.056*d*sm(17.,560.,p.y);
+   c*=1.+(.15*d-.046)*motionScale;
+   light+=.091*d*motionScale*sm(17.,560.,p.y);
    tone=vec3(.6,.98,.92);
  }
  if(night||dusk){
    if(night)c*=1.+sky*scintillation(c,p);
    float color=veil(p*.0054+vec2(-.095*travel*dt,.046*dt));
-   c*=1.+sky*(color-.48)*(night?.085:.142);
-   light+=(night?.036:.067)*bell(dist/242.)*(.95+.32*breathing);
+   c*=1.+sky*(color-.48)*(night?.112:.164)*motionScale;
+   light+=(night?.048:.072)*bell(dist/242.)*(.95+.39*breathing);
+   // A moving cloud bank briefly lets light onto an otherwise still
+   // hill, parapet or rooftop. Protect faces in the final pass.
+   float bank=sm(.28,.69,color);
+   c*=1.+(bank-.52)*.144*(1.-sky)*bell(dist/887.)*motionScale;
+   light+=.062*bank*sky*bell(dist/568.)*motionScale;
    if(dusk)light+=shafts(p,source.xy,bearing,.44,.104);
  }else if(flame){
    float flicker=sin(dt*9.81)*.11+sin(dt*5.77+1.)*.12+air*.23-.096;
@@ -382,7 +389,7 @@ vec3 daylight(vec3 c,vec2 p,vec4 mask){
    light+=bank*(.037+.11*flicker);
  }else{
    float width=inner?.414:(tree?.54:(sunset?.76:.50));
-   float strength=inner?.166:(tree?.165:(divine?.218:.113));
+   float strength=inner?.181:(tree?.183:(divine?.231:.137));
    if(clouds)strength=.086;
    float rays=shafts(p,source.xy,bearing,width,strength);
    float bright=(sunset?.090:(divine?.138:(inner?.064:.055)))*bell(dist/(sunset?232.:379.));
@@ -397,12 +404,19 @@ vec3 daylight(vec3 c,vec2 p,vec4 mask){
      vec2 ripple=vec2(.31*sin(dt*.89+p.y*.024)+air*.35,.17*cos(dt*1.16+p.x*.01));
      float dapple=sm(.39,.74,veil(q+ripple))-.42;
      float leafShadow=sm(401.,801.,p.y)*(1.-sky)*(1.-wet);
-     c*=1.+dapple*leafShadow*(inner?.071:.154);
+     c*=1.+dapple*leafShadow*(inner?.096:.182)*motionScale;
      light+=max(0.,dapple)*leafShadow*(inner?.024:.063);
+   }
+   if(!inner&&!tree){
+     vec2 ground=vec2(p.x*.0038,p.y*.0062);
+     float cloud=veil(ground+vec2(-.193*travel,.062)*dt);
+     float passing=sm(.29,.68,cloud)-.5;
+     float horizon=sm(58.,533.,p.y)*(1.-wet)*(1.-sky);
+     c*=1.+passing*horizon*(sunset?.139:.112)*motionScale;
    }
    if(sky>.01||clouds){
     float vapor=veil(p*vec2(.0035,.007)+vec2(-dt*travel*(clouds?.206:.083),.029*dt));
-    float broad=clouds?.215:(sunset?.107:.087);
+    float broad=clouds?.252:(sunset?.169:.134);
     c*=1.+(vapor-.512)*broad*(clouds?.36+.64*sky:sky);
     if(clouds)light+=.025*sm(.45,.89,vapor)*sky;
    }
@@ -420,7 +434,7 @@ void main(){
    vec2 screen=gl_FragCoord.xy/uFrame;
    screen.y=1.-screen.y;
    // The protection map travels with the camera, including foreground faces.
-   vec2 fixedUV=(screen-.5)/uView.z+(uView.xy-uLook*sceneDepth(uv.y))/size;
+   vec2 fixedUV=(screen-.5)/uView.z+(uView.xy-uLook*sceneDepth(uv))/size;
    float lock=textureLod(map,fixedUV,0.).b;
    vec2 factor=vec2(textureSize(paint,0))/(uFrame*uView.z);
    float lod=max(0.,log2(max(factor.x,factor.y)));

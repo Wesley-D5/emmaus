@@ -1,4 +1,5 @@
 import {W,H,mw,mh,materials} from './surfaces.js';
+import {depthField} from './depth.js';
 import {Weather,stream} from './weather.js';
 import {groundVertex,groundFragment} from './landscape.js';
 import {tessellate,clothVertex,clothFragment} from './bending.js';
@@ -8,7 +9,7 @@ import {atmosphere} from './air.js';
 const names=['gen-33','mat-6','gen-2','mat-14','psa-8'];
 export const settings={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power'};
 function terrain(id,s){
- const [nx,ny]=s.info?(s.info.sea?s.preview?[88,47]:[228,121]:[2,48]):id==='mat-14'?[234,117]:id==='gen-2'?[246,151]:id==='mat-6'?[142,88]:[2,48];
+ const [nx,ny]=s.info?(s.info.sea?s.preview?[88,47]:[228,121]:[96,48]):id==='mat-14'?[234,117]:id==='gen-2'?[246,151]:id==='mat-6'?[142,88]:[96,48];
  const verts=new Float32Array(2*(ny+1)*(nx+1));
  const triangles=new Uint16Array(6*nx*ny);
  let a=0,b=0;
@@ -113,6 +114,12 @@ export class Painter {
   this.id=s.id;
   this.scene=s.info?-1:names.indexOf(s.id);
   this.weather=new Weather(s.id,s.pieces,s.info);
+  this.depth=null;
+  this.range=null;
+  if(!s.preview){
+    const field=this.depth=depthField(s);
+    this.range=this.texture(field.data,field.width,field.height,1,false);
+  }
   const [mode,lx,ly]=s.info?.light||['d',1741,-148];
   const cold='nbrc'.includes(mode);
   this.light=new Float32Array([lx,ly,cold?1:0]);
@@ -144,7 +151,9 @@ export class Painter {
   const gl=this.gl,{prog,u}=shader;
   gl.useProgram(prog);
   gl.uniform3f(u.uView,...this.view);
+  if(u.motionScale)gl.uniform1f(u.motionScale,this.motionScale??1);
   if(u.uLook)gl.uniform2fv(u.uLook,this.look||[0,0]);
+  if(u.rangeMap)this.bind(4,this.range||this.map,u.rangeMap);
   if(u.uFrame)gl.uniform2f(u.uFrame,gl.drawingBufferWidth,gl.drawingBufferHeight);
   gl.uniform1f(u.time,this.weather.time);
   if(u.air)gl.uniform1f(u.air,this.weather.pressure);
@@ -186,7 +195,9 @@ export class Painter {
    if(u.group)gl.uniform1i(u.group,i+8);
    gl.uniform4fv(u.axis,m.axis);
    gl.uniform4fv(u.tile,m.tile);
-   gl.uniform4fv(u.dynamics,this.weather.modes[i].force);
+   const {force,fabric}=this.weather.modes[i];
+   gl.uniform4fv(u.dynamics,force);
+   if(fabric)gl.uniform4fv(u['fold[0]'],fabric.position);
    gl.uniform4fv(u.params,m.params);
    gl.bindVertexArray(m.vao);
    gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);

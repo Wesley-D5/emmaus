@@ -24,8 +24,8 @@ export function motionControls(art,expanded=false,onSky=null){
     }else live.pause(compare.wasPaused);
     update();
   }):null;
-  const sky=focusSky?button('Watch for a shooting star','meteor','Watch sky',()=>{
-    live.star(onSky?.());flash(sky,2150);
+  const sky=focusSky?button('Send a shooting star','meteor','Shooting star',()=>{
+    live.star(onSky?.());flash(sky,3450);
   }):null;
   const breeze=wind&&(!sky||expanded)?button('Send a breeze through the painting','wind','Breeze',()=>{
     live.breeze(.62);flash(breeze,1800);

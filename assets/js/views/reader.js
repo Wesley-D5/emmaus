@@ -3,7 +3,7 @@ import {entryHref} from '../lib/word-tools.js';
 import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
 import {readingAt,learningHref} from '../lib/reading-notes.js';
 import { painting, artThumb } from '../lib/painting.js';
-import { expandArt,viewingArt } from '../lib/art-lens.js';
+import { expandArt,viewingArt,openArt } from '../lib/art-lens.js';
 import { storyArt,storyTitle,passageArt } from '../lib/story-art.js';
 import { chapterMap,linksFor } from '../lib/geography.js';
 import { studyGuide,outlineAt } from '../lib/chapter-study.js';
@@ -247,8 +247,11 @@ export default async function reader(ctx) {
     const quick=h('div.ch-guide-tools',
       h('button.ch-guide-open',{onclick:showChapterStudy,title:'Chapter study','aria-label':'Study this chapter'},symbol('target'),h('span','Study')),
       h('a.ch-map-open',{href:chapterMap(b,c),title:'Open in the atlas','aria-label':'Open in the atlas'},symbol('map'),h('span','Map')));
+    const illustration={title:title(),caption:sub,seed:bk.id+c};
+    const panorama=h('button.ch-world.art-expand',{title:'Full screen panorama','aria-label':'Explore chapter panorama',type:'button',
+      onclick:e=>openArt(storyArt(b,c),{...illustration,immersive:true,opener:e.currentTarget})},symbol('compass'),h('span','Panorama'));
     const head=h('header.ch-head',{'data-color':SECTIONS[bk.sec].color},
-      h('div.ch-paint'),text,expandArt(storyArt(b,c),{title:title(),caption:sub,seed:bk.id+c}),h('div.ch-controls',player.strip,quick));
+      h('div.ch-paint'),text,expandArt(storyArt(b,c),illustration),panorama,h('div.ch-controls',player.strip,quick));
     const body = h(`div.verses${settings.parallel && !interlinear ? '.parallel' : ''}${interlinear ? '.interlinear' : ''}`, { 'data-layout': settings.layout, class: settings.verseNumbers ? '' : 'no-nums' });
     body.setAttribute('aria-label',title()+' · '+version);
     const aligned=compareLines(b,c,settings.translation,settings.parallel,second);

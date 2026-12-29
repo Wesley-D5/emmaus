@@ -155,8 +155,12 @@ export function surfacesFromMap(info,img,ids,preview=false){
     controls[k+3]=id===4?Math.round(255*free):0;
     fiber[k]=id>=8?id:0;
     const x=i%mw,y=Math.floor(i/mw);
-    const frame=ease(-.1,3,Math.min(x,mw-1-x,y,mh-1-y));
-    fiber[k+1]=Math.round(255*free*frame);
+    const frame=ease(0,5,Math.min(x,mw-1-x,y,mh-1-y));
+    // A painted panel can end in the middle of a continuous fold or
+    // leaf. Relax the last few pixels into the adjacent surface. Retain
+    // some travel on fine stems, which may be only two cells across.
+    const tip=id>=8?(.31+.69*ease(1,12,edge[i])):.28;
+    fiber[k+1]=Math.round(255*free*frame*tip);
     let dx=0,dy=0;
     if(id>=8&&edge[i]<=12&&free>.05){
       const q=rays[i];

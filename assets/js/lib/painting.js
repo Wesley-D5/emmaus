@@ -18,7 +18,7 @@ const sets={
   horeb:  {center:[.679,.494],motif:'hush',tint:'#130e24'},
   breakfast:{center:[.677,.544],sun:[.675,.192],water:[.678,.416,.042,.153],motif:'coals',tint:'#081924'},
   stew: {center:[.656,.54],sun:[.876,.123],motif:'simmer',tint:'#240f21'},
-  jabbok: {center:[.663,.404],sun:[.792,.138],water:[.712,.87,.48,.13],motif:'ford',tint:'#0e192d'},
+  jabbok: {center:[.664,.421],sun:[.87,.155],water:[.712,.87,.48,.13],motif:'ford',tint:'#0e192d'},
   stairway:    {center:[.746,.53],sun:[.897,.078],motif:'stairs',tint:'#07132c'},
   logos:       {center:[.712,.51],sun:[.707,.458],motif:'speech',tint:'#081634'},
   nard:        {center:[.608,.593],sun:[.86,.41],motif:'perfume',tint:'#211025'},
@@ -181,6 +181,7 @@ function showFallback(img,key){
   img.addEventListener('error',failed);
   return img;
 }
+export const artCenter=key=>sets[key]?.center||[.7,.5];
 export const artPosition=key=>(sets[key]?.center[0]||.7)*100+'% '+(sets[key]?.center[1]||.5)*100+'%';
 export function artThumb(key,cls=''){
   if(!Object.hasOwn(sets,key))key='road';
@@ -267,7 +268,8 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       const twinkle=still?.5:wave(t*.37+i*.27);
       const r=clamp(ph*(.012+.003*twinkle),1.45,26);
       ctx.save();
-      ctx.translate(pw*x,ph*y);
+      const shift=!still&&living.look&&living.artist?.depth?.sample(x,y)||0;
+      ctx.translate(pw*(x+shift*(living.look?.[0]??0)/1942),ph*(y+shift*(living.look?.[1]??0)/809));
       glow(0,0,r*3.8,'#fffad9',.17+twinkle*.17);
 
       ctx.globalAlpha=.77+.22*twinkle;

@@ -7,7 +7,7 @@ export const READING = {
   fontSize: 19, readerFace: 'book', readWeight: 370, readHeight: 1.78, readSpacing: 0,
   readWidth: 96, readColumns: 'auto', readPaper: 'auto', layout: 'paragraph',
   verseNumbers: true, compactBars: true, readerFocus: false, readGuide: false, readerArt: true,
-  scaleText: true,
+  scaleText: true, artStrength: 'natural', shootingStars: true, reduceMotion: false,
 };
 const faces = { book: 'var(--font-read)', clear: '"Atkinson Hyperlegible Next", Arial, sans-serif', sans: 'var(--font-ui)' };
 const num = (name, low, high) => clamp(Number.isFinite(+settings[name]) ? +settings[name] : READING[name],low,high);
@@ -199,6 +199,8 @@ export function readingControls(change, compact=true, mode="bible") {
       mode==="lesson" && toggle('Pause for activities','lessonPause','Pause before the answer to a practice question.'),
       mode==="lesson" && toggle('Play the next lesson','lessonContinue'),
       toggle('Shrink bars on scroll','compactBars','Scroll up to bring the tools back.'),
+      !lesson && choice('Painting motion','artStrength',[['soft','Gentle'],['natural','Natural'],['strong','Lively']]),
+      !lesson && toggle('Occasional shooting stars','shootingStars','Turn off for twinkling stars only. You can still send one by hand.'),
       toggle('Reduce motion','reduceMotion')
     ].filter(Boolean));
   }

@@ -157,7 +157,7 @@ export default function view(ctx){
   // Keep the reader and narrated tour at their current chapter while a
   // visitor walks through the paintings. The same shelf may mix chapters
   // and illustrations used by lessons.
-  function viewShelf(item,opener,paused=false){
+  function viewShelf(item,opener,paused=false,immersive=false){
     let name=collections.find(r=>r[0]===collection)?.[1];
     let list=collection==='book'?[]:themedArt(collection,all);
     let index=list.indexOf(item);
@@ -174,7 +174,7 @@ export default function view(ctx){
         {href:'#/read/'+scene.book.id+'/'+scene.c,text:'Read '+scene.label};
       const alt=story?scene.alt:art.alt;
       openArt(art.key,{title:story?scene.title:scene.label,caption:alt,alt,reading:read,
-        seed:scene.key||art.key,opener,paused,
+        seed:scene.key||art.key,opener,paused,immersive:!direction&&immersive,
         sequence:list.length>1?{name,index,total:list.length,direction,turn(delta,frozen){
           index=(index+delta+list.length)%list.length;
           display(delta,frozen);
@@ -255,6 +255,7 @@ export default function view(ctx){
     info.replaceChildren(h('span',label),h('h2',sub));
     const reader='#/read/'+book.id+'/'+c;
     const links=h('div.plate-links',
+      h('button.plate-world',{type:'button',onclick:e=>viewShelf(item,e.currentTarget,art.living.paused,true)},glyph('compass'),'Panorama'),
       h('a.plate-main',{href:reader},glyph('book'),'Read'),
       h('a',{href:reader+'?listen=1'},glyph('headphones'),'Listen'),
       linksFor(b,c).length?h('a',{href:chapterMap(b,c)},glyph('map'),'Map'):null);

@@ -48,19 +48,22 @@ precision highp int;
 uniform vec3 uView; // centre in rest coordinates, enlargement
 uniform vec2 uFrame;
 uniform vec2 uLook;
+uniform highp sampler2D rangeMap;
 uniform float time;
 uniform float air;
+uniform float motionScale;
 uniform float gust;
 uniform int scene;
 const vec2 size=vec2(1942.,809.);
 const float PI=3.14159265;
-float sceneDepth(float y){
- return .12+.3*smoothstep(.06,.42,y)+.58*smoothstep(.67,1.,y);
+float sceneDepth(vec2 xy){
+ if(dot(uLook,uLook)<.00001)return 0.;
+ return textureLod(rangeMap,xy,0.).r-.46;
 }
 vec4 project(vec3 p){
  float w=1.-p.z/3700.;
  // The distant sky moves least. Keep the middle plane nearly rigid.
- float z=sceneDepth(p.y/size.y);
+ float z=sceneDepth(p.xy/size)+p.z/900.;
  vec2 s=(p.xy-size*.5+uLook*z-(uView.xy-size*.5)*w)*uView.z;
  return vec4(s*vec2(2.,-2.)/size,0.,w);
 }
@@ -75,6 +78,16 @@ layout(location=0) in vec4 point;
 layout(location=1) in vec4 local;
 uniform vec4 axis;
 uniform vec4 dynamics;
+uniform vec4 fold[9];
+// Interpolate displacement and twist with continuous slope, so the
+// light moves smoothly over a fold as it reaches a different mesh row.
+vec4 drape(float u){
+ float a=clamp(u,0.,1.)*8.;
+ int i=min(7,int(a));
+ float t=a-float(i);
+ vec4 A=fold[max(i-1,0)],B=fold[i],C=fold[i+1],D=fold[min(i+2,8)];
+ return B+.5*t*(C-A+t*(2.*A-5.*B+4.*C-D+t*(3.*(B-C)+D-A)));
+}
 uniform vec4 params; // amplitude, flutter seed, fringe, wind direction
 uniform int kind;
 uniform vec4 tile;
@@ -148,42 +161,25 @@ void main(){
      }
    }
  }else if(kind==3||kind==4){
-   // Pinned cloth. Transverse and longitudinal travelling modes have
-   // separate responses to pressure, inertia, torsion and local flutter.
-   bool cape=kind==4;
-   float freq=cape?3.32:2.48;
-   // A gust takes time to reach the hem. Neighboring folds share its phase.
-   float delay=u*(.83+.28*abs(b));
-   t-=delay;
-   float swell=sin(t*1.27+phase+.31*sin(.74*t))*.45+.55;
-
-   float phi=t*freq-3.82*u+phase+.009*v;
-   float strand=sin(v*.072+.78*sin(.017*along)+freq*t*.52-u*3.2+phase);
-   float sec=sin(phi*1.441-v*.024+.71*tw);
-   float run=sm(.03,1.11,u);
-   float release=run*min(1.18,.60+u*.56);
-   float load=.61*b+.24*tw-.23*vel*u;
-   float flap=.53*sin(phi)+.17*sec+.16*strand+.14*tw;
-   float pull=amp*release*(1.12+.56*swell);
-   float loose=sm(.69,1.13,u)*params.z;
-   vec2 tangent=vec2(1.,.02);
-   if(cape){
-    delta.x=pull*(.47*b+.21*tw-.12*vel+.11*sec);
-    delta.y=pull*(flap*.96+.46*load+.13*f);
-    delta.z=pull*(.44*strand+.53*cos(phi)+.38*tw+.10*sec);
-   }else{
-    delta.x=pull*(wind*(load+.13*strand)+.24*flap);
-    delta.y=pull*(.42*flap-.14*abs(b)+.15*tw-.115*strand);
-    delta.z=pull*(.64*strand+.49*cos(phi)+.35*tw);
-   }
-   // Billow normal to the hanging edge, drawing the free end in.
-   float bow=sin(phi+.54*strand)*(.26+.27*swell);
-   delta.xy+=pull*(n*bow-d*bow*bow*.48);
-   delta.z+=pull*bow;
-   float fringe=sin(v*.145+t*5.2+phase);
-   delta.xy+=loose*vec2(fringe*.62+f,sec*.85+f*.7);
-   delta.z+=loose*fringe*.57;
-   gloss=.028*release*(flap+.53*strand);
+   // The seam follows the original warp of the fabric. Gravity and
+   // tension draw the free edge back as the cloth catches the wind.
+   bool sail=kind==4;
+   float run=sm(.02,.83,u);
+   float offsetAcross=clamp(v/max(35.,len*.53),-1.,1.);
+   vec4 q=drape(u);
+   float lap=phase+v*.033+.091*sin(v*.17)-u*4.8;
+   float wave=t*(sail?3.73:2.19)+lap+.39*q.x;
+   float foldScale=run*(.25+.35*abs(q.x)+.22*abs(tw)+.25*gust);
+   float curl=sin(wave)*foldScale;
+   float pressure=wind*(sail?sign(d.x+.0001):-sign(d.y+.0001));
+   float bow=q.x*1.31+.34*q.z*offsetAcross+.31*curl;
+   float broad=q.y+q.z*offsetAcross+.47*curl;
+   float trim=sm(.66,1.,u)*params.z;
+   float fringe=trim*(.71*f+.53*sin(2.21*wave+v*.047+tw));
+   float billow=amp*(sail?1.72:1.48);
+   delta.xy=n*(pressure*billow*bow+fringe)+d*(amp*q.w*.91-.19*abs(fringe));
+   delta.z=billow*broad+.41*fringe;
+   gloss=.044*curl+.019*q.y;
  }else if(kind==6){
    // The body hovers about its original spot. Wings pivot at the thorax.
    float hover=sin(t*2.12+phase)+.36*sin(t*3.73+phase*1.91);
@@ -205,24 +201,28 @@ void main(){
  float twig=sin(phase+t*2.4+.58*local.z)*.27+tw*.61+f*.27;
  delta.xy+=local.xy*twig;
  delta.z+=point.w*1.78*(tw+.46*sin(phase+t*3.3));
- // Large sections have a bounded tip speed even as pressure peaks.
+ // Limit travel smoothly. A hard clamp makes the tip stop unnaturally
+ // in the middle of a gust. Keep the camera and the pose independent.
+ delta*=motionScale;
+ if(kind<=2||kind==5)delta*=1.86;
  if(scene<0){
    float lengthXY=length(delta.xy);
-   float maxStep=kind==3?7.8:9.5;
-   delta.xy*=maxStep/max(maxStep,lengthXY);
-   delta.z=clamp(delta.z,-7.,7.);
+   float maxStep=kind==3?9.7:kind==4?13.1:11.5;
+   float k=lengthXY/maxStep;
+   delta.xy*=inversesqrt(sqrt(1.+k*k*k*k));
+   delta.z=9.*tanh(delta.z/9.);
  }
  // Pin every outer frame edge, including high-resolution cutouts.
  float border=min(min(p.x,size.x-p.x),min(p.y,size.y-p.y));
- free*=sm(2.,38.,border);
- if(kind<=2||kind==5)delta*=1.24;
+ free*=sm(3.,49.,border);
+
  delta*=free;
  world=vec3(p,0.)+delta;
  rest=p;
  gl_Position=project(world);
  uv=(p+tile.xy)*tile.zw;
  freedom=free;
- detail=gloss*free;
+ detail=gloss*free*motionScale;
  depth=delta.z;
 }`;
 export const clothFragment=`#version 300 es

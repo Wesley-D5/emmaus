@@ -11,7 +11,8 @@ export class NightSky {
   this.window=null;this.lastWatch=-Infinity;
   this.rand=stream(seed);
   this.tracks=[];
-  this.next=34+this.rand()*58;
+  this.next=80+this.rand()*90;
+  this.automatic=true;this.requested=false;
   this.count=0;
   this.lastDir=0;
   this.lastStart=0;
@@ -89,24 +90,22 @@ export class NightSky {
  }
  watch(t,point=null){
   this.aim(point);
-  // Keep any visible trail in flight. When zooming into another part of
-  // the sky, schedule a fresh one for after the camera settles.
-  if(this.next<t+1.65){
-   if(point&&this.next-t<.49)this.next=t+.59;
-   return;
-  }
-  if(t-this.lastWatch<12||this.tracks.some(e=>t-e.start<e.seconds+.18&&(!this.window||this.window.near(e.points)<=1)))return;
+  // Only the explicit shooting-star control may advance the schedule.
+  if(this.requested||this.tracks.length||t-this.lastWatch<3.4)return;
+  this.requested=true;
   this.lastWatch=t;
   this.next=t+1.16;
  }
  at(t){
   if(t>=this.next){
    do{
-    this.track(this.next,this.first);
-
-    this.first=false;
-    let wait=76+110*this.rand();
-    if(Math.abs(wait-this.lastWait)<4.3)wait=76+(wait-76+49)%110;
+    if(this.automatic||this.requested){
+     this.track(this.next,this.first);
+     this.first=false;
+    }
+    this.requested=false;
+    let wait=180+180*this.rand();
+    if(Math.abs(wait-this.lastWait)<4.3)wait=180+(wait-180+83)%180;
     this.lastWait=wait;
     this.next+=wait;
    }while(t>=this.next);

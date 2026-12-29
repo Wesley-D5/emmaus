@@ -46,7 +46,7 @@ export function magnifier(art,key,move){
     select(go?i:-1);
     move(go?target.point:null);
     if(go){
-      if(target.point[0]==='Shooting stars')live.star(target.point.slice(1,3));
+      if(target.point[0]==='Shooting stars')live.artist?.air.aim(target.point.slice(1,3));
       else live.breeze(target.point[1]/1942);
     }
   }
@@ -54,7 +54,7 @@ export function magnifier(art,key,move){
     if(dead||img.dataset.substitute)return;
     const views=detailsFor(data);
     for(const [i,point]of views.entries()){
-      const [name]=point;
+      const name=point[0]==='Shooting stars'?'Starlight':point[0];
       const tile=h('canvas',{width:216,height:144,'aria-hidden':'true'});
       const btn=h('button',{type:'button','aria-label':'Look closer at '+name,'aria-pressed':'false',
         'aria-keyshortcuts':String(i+1),onclick:()=>choose(i)},tile,h('span',name));
