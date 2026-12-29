@@ -1,10 +1,11 @@
+import {renumber} from '../lib/reading-place.js';
 import {activePlans} from '../lib/plans.js';
 import {planDay,jumpTo} from '../lib/playlist.js';
 import {h,plural} from '../lib/dom.js';
 import {icon} from '../lib/icons.js';
 import {BOOKS,SECTIONS,formatRef,refHref,parseRef} from '../lib/ref.js';
 import {getPassage,localId} from '../lib/bible.js';
-import {state,lastRead,memoryStats,settings,bookReadCount,courseProgress} from '../lib/store.js';
+import {state,lastRead,rememberedVerse,memoryStats,settings,bookReadCount,courseProgress} from '../lib/store.js';
 import {animate,onVisible,reduced} from '../lib/motion.js';
 import {latestPosition} from '../lib/player.js';
 import {fmtTime} from '../lib/audio.js';
@@ -157,8 +158,17 @@ function shortcuts(){
   const list=h('div.front-quick');
   const audio=['bible','lesson','journey','gallery'].map(latestPosition).filter(safeResume).sort((a,b)=>b.t-a.t)[0];
   const ref=last&&BOOKS[last.b]?.v[last.c-1]?{b:last.b,c:last.c,ce:last.c,v:null,ve:null}:null;
-  const read=ref?shortcut('book','Continue reading · '+localId(),formatRef(ref),refHref(ref)):
+  const saved=rememberedVerse(last);
+  const v=saved&&renumber(saved.b,saved.c,saved.v,saved.tr,localId());
+  const reference=ref&&v>1?{...ref,v,ve:v}:ref;
+  const read=ref?shortcut('book','Continue reading · '+localId(),formatRef(reference),refHref(ref)+(v>1?'?resume=1':'')):
     shortcut('book','Open the Bible','Start in Genesis','#/read/gen/1');
+  if(ref&&v>1){
+    const percent=Math.min(100,100*v/BOOKS[ref.b].v[ref.c-1]);
+    read.classList.add('has-place');
+    read.style.setProperty('--at',percent+'%');
+    read.title='Resume '+formatRef(reference);
+  }
   const listen=audio?shortcut('headphones','Resume · '+fmtTime(audio.pos)+' / '+fmtTime(audio.duration),audio.title,safeResume(audio),'teal'):
     shortcut('headphones','Listen to Scripture','Choose a voice','#/listen','teal');
   const study=shortcut('cap',COURSE_IDS.length+' courses','Browse classes','#/learn','sky');

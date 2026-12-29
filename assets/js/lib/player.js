@@ -56,12 +56,15 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   const followBtn=button(gallery?'Follow the paintings':'Follow the reading','target',()=>setFollow(settings[followKey]===false),'sound-follow');
   const speed=button('Playback speed','clock',e=>options(e.currentTarget),'sound-rate');
   const voiceBtn=button('Choose a voice','volume',e=>voices(e.currentTarget),'sound-voices');
-  const trackTitle=h('b'), sub=h('small');
+  const bars=h('span.playing-bars',{'aria-hidden':'true'},[0,1,2,3].map(()=>h('span')));
+  const trackName=h('span.track-name'), cueTag=h('span.track-verse');
+  const trackTitle=h('b',bars,trackName,cueTag), sub=h('small');
+  const compactName=h('span.track-short',{'aria-hidden':'true'});
   const focus=h('i',{html:icon('expand'),hidden:true});
   const label=h('button.sound-label',{title:'Return to the reading',onclick:()=>{
     if(item?.verseView&&!dock.closest('dialog'))return item.verseView();
     if(index>=0)onCue(index,true,true);
-  }},focus,trackTitle,sub);
+  }},focus,trackTitle,sub,compactName);
   const now=h('span','0:00'), end=h('span','0:00');
   const slider=h('input',{type:'range',min:'0',max:'10000',step:'1',value:'0','aria-label':'Listening position'});
   const timeline=h('div.sound-time',now,slider,end);
@@ -104,7 +107,8 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     showIcon(play,paused?'play':'pause');
     followBtn.setAttribute('aria-pressed',String(settings[followKey]!==false));
     speed.textContent=rate()+'×';
-    trackTitle.textContent=fullTitle();
+    trackName.textContent=fullTitle();
+    label.classList.toggle('verse-link',!!item?.verseView&&!dock.closest('dialog'));
     updateCueLabel();
     const resume=!active&&saved() && item?.startAt?.()==null ? saved():null;
     const word=active?action:resume?'Resume':gallery?'Play art tour':'Listen';
@@ -122,10 +126,17 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     }
   }
   function updateCueLabel(){
+    const cue=active&&index>=0&&!lesson&&!gallery&&!journey&&!passage&&!failed&&!isEmbed()?':'+(index+1):'';
+    if(cueTag.textContent!==cue)cueTag.replaceChildren(cue?h('span',cue):'');
     const waiting=track?.onDevice&&readyToSeek()&&index>=0?'Preparing '+unit+' '+(index+1)+'…':voiceMessage;
     sub.textContent=failed?'Choose another voice or retry':loading?(waiting||'Opening recording…'):isEmbed()?'Press play in the ESV.org player':
       (parked&&paused?(gallery?'Paused for a closer look':'Your turn · Play to continue'): (item?.edition ? item.edition+' · ' : '')+
       subtitle()+(index>=0?' · '+(item?.cueLabel?.(index)||(unit+' '+(index+1))):''));
+    const short=!failed&&!loading&&!isEmbed()&&!parked&&(item?.verseView||lesson);
+    label.classList.toggle('short-title',!!short);
+    if(short)compactName.textContent=(item?.edition?item.edition+' · ':'')+
+      (lesson&&index>=0?'Section '+(index+1):info?.reader||track?.name||preferred?.name||'Audio');
+    label.setAttribute('aria-label',label.title+' · '+trackName.textContent+' · '+sub.textContent);
   }
   function paintTime(){
     if(!dragging){

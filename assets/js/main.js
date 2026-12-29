@@ -1,3 +1,4 @@
+import {arrive,containKeys,markCurrent,routeDirection,setupExperience,swipeSheet} from './lib/experience.js';
 import {restoreStudyEdition} from './lib/study-url.js';
 import { trackToolbars } from './lib/toolbar.js';
 // Emmaus — application shell and router.
@@ -7,7 +8,7 @@ import { h, $, $$ } from './lib/dom.js';
 import { icon, LOGO } from './lib/icons.js';
 import { settings, setSetting, subscribe } from './lib/store.js';
 import { reveal, viewTransition, applyMotionPreference, reduced } from './lib/motion.js';
-import { initPopovers, openPalette, hydrateWords, modalOpen, errorBox, toast } from './lib/ui.js';
+import { initPopovers, openPalette, openPicker, openShortcuts, hydrateWords, modalOpen, errorBox, toast } from './lib/ui.js';
 
 const view = $('#view');
 const app = $('#app');
@@ -59,6 +60,7 @@ const DOCK = [
   { key: 'atlas', label: 'Atlas', href: '#/atlas', icon: 'map' },
 ];
 const SHEET_ITEMS = [
+  { key: 'passage', label: 'Passage', icon: 'book' },
   { key: 'listen', label: 'Listen', href: '#/listen', icon: 'headphones' },
   { key: 'together', label: 'Read together', href: '#/together', icon: 'people' },
   { key: 'plans', label: 'Plans', href: '#/plans', icon: 'path' },
@@ -132,7 +134,7 @@ function buildShell() {
   applyTheme(); applyAccent();
 }
 function setActiveNav(key) {
-  $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === key));
+  $$('[data-nav]').forEach((a) => markCurrent(a,a.dataset.nav === key));
   const pill = $('.nav-pill'); const on = $(`.nav-links [data-nav="${key}"]`);
   if (pill) {
     if (!on) pill.style.opacity = '0';
@@ -149,8 +151,9 @@ function dockKeyOf(key) {
 }
 function paintDock(key) {
   const dk = dockKeyOf(key);
-  $$('.tabbar [data-dock]').forEach((el) => el.classList.toggle('on', el.dataset.dock === dk));
-  $$('.sheet-tile[data-dock]').forEach((el) => el.classList.toggle('on', el.dataset.dock === dk));
+  $$('.tabbar [data-dock]').forEach((el) => markCurrent(el,el.dataset.dock === dk));
+  const page=parseHash().path.split('/')[1];
+  $$('.sheet-tile[data-dock]').forEach(el=>markCurrent(el,el.dataset.dock===(page==='practice'?'cards':page)));
   const pill = $('.tab-pill'); const on = $(`.tabbar [data-dock="${dk}"]`);
   if (!pill) return;
   if (!on || !on.offsetWidth) { pill.style.opacity = '0'; return; }
@@ -161,7 +164,7 @@ const sheetOpen = () => document.body.classList.contains('sheet-open');
 function buildSheet() {
   const grid = h('div.sheet-grid', SHEET_ITEMS.map((it, i) => h(it.href ? 'a' : 'button', {
     class: 'sheet-tile', href: it.href || undefined, 'data-dock': it.key, style: { '--i': i },
-    onclick: () => { if (it.key === 'theme') toggleTheme(grid.children[i]); closeSheet(); },
+    onclick: () => { if (it.key === 'theme') toggleTheme(grid.children[i]); closeSheet(); if(it.key==='passage')choosePassage(); },
   }, h('span.tile-ico', { html: icon(it.icon) }), h('span.tile-lbl', it.label))));
   sheet = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'More places', 'aria-hidden': 'true' },
     h('div.sheet-grab', { 'aria-hidden': 'true' }, h('i')),
@@ -169,19 +172,8 @@ function buildSheet() {
     grid);
   sheetBackdrop = h('div.sheet-backdrop', { 'aria-hidden': 'true', onclick: closeSheet });
   document.body.append(sheetBackdrop, sheet);
-  // Drag the grabber down to dismiss, the way iOS sheets behave.
-  const grab = sheet.querySelector('.sheet-grab');
-  let dy = null;
-  grab.addEventListener('pointerdown', (e) => { dy = e.clientY; sheet.style.transition = 'none'; try { grab.setPointerCapture(e.pointerId); } catch { /* older browsers */ } });
-  grab.addEventListener('pointermove', (e) => { if (dy == null) return; sheet.style.transform = `translateY(${Math.max(0, e.clientY - dy)}px)`; });
-  const drop = (e) => {
-    if (dy == null) return;
-    const d = Math.max(0, (e.clientY ?? dy) - dy);
-    dy = null; sheet.style.transition = ''; sheet.style.transform = '';
-    if (d > 96) closeSheet();
-  };
-  grab.addEventListener('pointerup', drop);
-  grab.addEventListener('pointercancel', drop);
+  swipeSheet(sheet.querySelector('.sheet-grab'),sheet,closeSheet);
+
 }
 function toggleSheet(btn) { if (sheetOpen()) closeSheet(); else openSheet(btn); }
 function openSheet(btn) {
@@ -191,7 +183,7 @@ function openSheet(btn) {
   document.body.classList.add('sheet-open');
   sheet?.setAttribute('aria-hidden', 'false');
   sheetBackdrop?.setAttribute('aria-hidden', 'false');
-  requestAnimationFrame(() => sheet?.querySelector('.sheet-tile')?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => {if(sheetOpen())sheet?.querySelector('.sheet-tile')?.focus({ preventScroll: true });});
 }
 function closeSheet() {
   if (!sheetOpen()) return;
@@ -252,6 +244,7 @@ function parseHash() {
 async function navigate() {
   const { path, query, raw } = parseHash();
   const token = ++navToken;
+  const priorDepth=depth;
   trackEntry(); paintBack();
   try { localStorage.setItem('emmaus:last', JSON.stringify({ hash: location.hash, t: Date.now() })); } catch { /* private mode */ }
   const route = ROUTES.find((r) => r.re.test(path));
@@ -280,6 +273,7 @@ async function navigate() {
     // Commit the new view before the animation plays: a navigation that arrives mid-transition
     // must see this view as current, not the one being animated out, or it takes the in-place
     // update path against a detached instance and the screen never changes.
+    if(old)routeDirection(old.route.nav,route.nav,depth<priorDepth);
     current = { route, mod, instance };
     await viewTransition(() => {
       old?.instance?.destroy?.();
@@ -290,7 +284,7 @@ async function navigate() {
     if (token !== navToken) return;   // a newer view took over while the animation was playing
     document.title = titleOf(instance);
     instance.mounted?.();
-    reveal(view); hydrateWords(view);
+    reveal(view); hydrateWords(view); arrive(view);
     if (!document.startViewTransition) view.firstElementChild?.classList.add('view-enter');
   } catch (e) {
     console.error(e);
@@ -309,16 +303,41 @@ const titleOf = (inst) => (inst?.title ? `${inst.title} · ${CONFIG.name}` : `${
 addEventListener('keydown', (e) => {
   if(document.querySelector('dialog[open]'))return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
-  if (sheetOpen() && e.key === 'Escape') { closeSheet(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();if(!modalOpen()){closeSheet();openPalette()}return;
+  }
+  if(sheetOpen()){
+    if(e.key==='Escape'){e.preventDefault();closeSheet()}
+    else containKeys(sheet,e);
+    return;
+  }
   if (typing || e.metaKey || e.ctrlKey || e.altKey || modalOpen()) return;
-  if (e.key === '/') { e.preventDefault(); openPalette(); }
+  if (e.key === '?') { e.preventDefault(); openShortcuts(); }
+  else if (e.key === '/') { e.preventDefault(); openPalette(); }
   else current?.instance?.key?.(e);
 });
 
 // ---------------------------------------------------------------- boot
+function choosePassage(){
+  const currentBook=view.querySelector('.reader .passage-btn');
+  if(currentBook)currentBook.click();else openPicker();
+}
+function tapAgain(e){
+  if(e.button!==0||e.metaKey||e.shiftKey||e.altKey||e.ctrlKey||e.defaultPrevented)return;
+  const link=e.target.closest('a.on[aria-current="page"]');
+  if(!link)return;
+  if((link.dataset.dock||link.dataset.nav)==='read'&&view.querySelector('.reader .passage-btn')){
+    e.preventDefault();choosePassage();
+  }else if(link.hash===(location.hash||'#/')){
+    e.preventDefault();restoreTools();
+    window.scrollTo({top:0,behavior:reduced()?'instant':'smooth'});
+  }
+}
 buildShell();
 applyMotionPreference();
+setupExperience();
+for(const nav of $$('.tabbar,.nav-links'))nav.addEventListener('click',tapAgain);
+matchMedia('(min-width:861px)').addEventListener?.('change',e=>{if(e.matches)closeSheet()});
 initPopovers();
 subscribe('storage-failed',()=>toast('Changes could not be saved. Save a backup in Settings before closing.','alert'));
 subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 'accent') applyAccent(); if (key === 'reduceMotion') applyMotionPreference(); });

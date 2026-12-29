@@ -180,9 +180,11 @@ class Reader extends EventTarget {
       if(!this.workers.length||this._errors>3){this.emit('error');return}
       this.schedule();
     };
-    // A lost worker and a slow model have very different timeouts. A live
-    // worker acknowledges startup before its first large allocation.
-    w.arm=(delay=45000)=>{
+    // The launch handshake is cheap. Once a worker has responded,
+    // use a separate deadline that reflects measured synthesis speed.
+    // Large print rendering, background tabs and low-power mobile CPUs
+    // can all stretch a long phrase beyond the old fixed deadline.
+    w.arm=(delay=90000)=>{
       clearTimeout(w.watch);
       w.watch=setTimeout(()=>{
         if(this.dead||!this.workers.includes(w))return;
@@ -214,6 +216,11 @@ class Reader extends EventTarget {
       const canExpand=!this._errors||this._errors===1&&this.retryingStart;
       if(canExpand&&(warmingPair||data.wav)&&this.workers.length<this.capacity&&this.workers.every(x=>x.loaded))this.addWorker();
       if(data.wav) {
+        const job=this.jobs[data.n],elapsed=performance.now()-w.started;
+        if(job&&elapsed>0){
+          const cost=elapsed/Math.max(1.5,job.d);
+          w.unit=w.unit?Math.max(.72*w.unit+.28*cost,cost):cost;
+        }
         this.ready.set(data.n,new Blob([data.wav],{type:'audio/wav'}));
         this.tryNext();
       }
@@ -246,7 +253,11 @@ class Reader extends EventTarget {
       for(let j=this.i;j<=this.last&&j<=this.i+25&&this.jobs[j].start<=end;j++){
         if(this.ready.has(j)||pending.has(j))continue;
         pending.add(j);w.busy=j;
-        w.arm();w.postMessage(this.jobs[j]);
+        const job=this.jobs[j];
+        w.started=performance.now();
+        const estimate=(w.unit||3900)*Math.max(2,job.d);
+        w.arm(Math.min(150000,Math.max(75000,18000+estimate*2.5)));
+        w.postMessage(job);
         break;
       }
     }

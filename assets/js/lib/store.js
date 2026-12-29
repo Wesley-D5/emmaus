@@ -172,6 +172,29 @@ export function bookReadCount(b, chapters) {
 }
 export const lastRead = () => state.history[0] || null;
 
+// Keep one local bookmark for Continue reading. Unlike the temporary
+// navigation hand-off, it never stores selections, text or pixel offsets.
+// A separate key means scrolling cannot overwrite notes from another tab.
+const LOCATION_KEY='emmaus:reading-location:v1';
+export function rememberedVerse(last=lastRead()){
+  if(!last)return null;
+  try{
+    const p=JSON.parse(localStorage.getItem(LOCATION_KEY));
+    if(p?.b!==last.b||p?.c!==last.c||p?.visit!==last.t||
+       !Number.isInteger(p.v)||p.v<1||p.v>300||typeof p.tr!=='string')return null;
+    return p;
+  }catch{return null}
+}
+export function rememberVerse(b,c,v,tr){
+  const last=lastRead();
+  if(last?.b!==b||last?.c!==c||!Number.isInteger(v)||v<1)return;
+  try{
+    const old=rememberedVerse(last);
+    if(old?.v===v&&old.tr===tr)return;
+    localStorage.setItem(LOCATION_KEY,JSON.stringify({b,c,v,tr,visit:last.t}));
+  }catch{/* Volatile in private browsing. */}
+}
+
 // ---- courses ----------------------------------------------------------------
 function course(id) { return (state.courses[id] ||= { done: {}, quiz: {}, last: '' }); }
 export function lessonDone(courseId, lessonId) { return !!state.courses[courseId]?.done?.[lessonId]; }
@@ -345,6 +368,7 @@ export function importData(json) {
   return copies?'Restored. Alternate versions in My notes · '+copies:'Backup restored';
 }
 export function wipe() {
+  try{localStorage.removeItem(LOCATION_KEY)}catch{}
   studyHooks?.disconnect();
   install({...structuredClone(DEFAULTS),settings},[]);
 }

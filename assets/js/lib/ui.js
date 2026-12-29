@@ -1,11 +1,13 @@
 // Shared interface pieces: toasts, modals, verse previews, passage picker, command palette.
-import { h, esc, $, $$, debounce } from './dom.js';
+import { h, esc, $, $$ } from './dom.js';
 import { icon } from './icons.js';
 import { BOOKS, parseRef, formatRef, refHref, expandRef, strongLabel } from './ref.js';
 import { getPassage, getLex, searchLexicon, localId } from './bible.js';
-import { settings, lastRead } from './store.js';
-import { animate } from './motion.js';
+import { settings, lastRead, rememberedVerse } from './store.js';
+import { animate,reduced } from './motion.js';
+import {containKeys,swipeSheet} from './experience.js';
 import {passageBrowser} from './passage-browser.js';
+import {renumber} from './reading-place.js';
 import {passageEntry} from './passage-entry.js';
 
 // ---------------------------------------------------------------- toast
@@ -33,20 +35,40 @@ export function openModal(build, { wide = false, label = 'Dialog', onClose = nul
   const scrim = h('div.scrim');
   const modal = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' });
   let closed = false;
+  const leave=()=>close();
   const close = () => {
     if (closed) return; closed = true; openModals--; onClose?.();
+    removeEventListener('hashchange',leave);
     scrim.classList.remove('in'); modal.classList.remove('in');
+    modal.inert=true;
     document.removeEventListener('keydown', onKey, true);
-    setTimeout(() => { scrim.remove(); modal.remove(); }, 320);
+    setTimeout(() => { scrim.remove(); modal.remove(); }, reduced()?0:300);
     if (prev && prev.focus) prev.focus({ preventScroll: true });
   };
-  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const onKey = e=>{
+    if(modal!==[...document.querySelectorAll('.modal[aria-modal="true"]:not([inert])')].at(-1))return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
+    else containKeys(modal,e);
+  };
   document.addEventListener('keydown', onKey, true);
   scrim.addEventListener('click', close);
   build(modal, close);
   document.body.append(scrim, modal);
   openModals++;
-  requestAnimationFrame(() => { scrim.classList.add('in'); modal.classList.add('in'); ((focus && modal.querySelector('input,textarea,button')) || modal).focus?.({ preventScroll: true }); });
+  if(modal.matches('.passage-browser,.command-search,.shortcuts')){
+    addEventListener('hashchange',leave,{once:true});
+    const handle=h('div.dialog-handle',{'aria-hidden':'true'},h('i'));
+    modal.prepend(handle);
+    swipeSheet(handle,modal,close);
+  }
+  // Keep keyboard focus inside the user gesture for mobile Safari.
+  const owner=(focus&&modal.querySelector('input,textarea,button'))||modal;
+  if(owner.matches('input,textarea'))owner.focus({preventScroll:true});
+  requestAnimationFrame(()=>{
+    if(closed)return;
+    scrim.classList.add('in');modal.classList.add('in');
+    if(!modal.contains(document.activeElement))owner.focus({preventScroll:true});
+  });
   return { close, modal };
 }
 export const modalOpen = () => openModals > 0;
@@ -151,6 +173,9 @@ export function openPicker({b=lastRead()?.b??0,c,onPick,initial=''}={}){
 const NAV = [
   { title: 'Home', href: '#/', icon: 'home' },
   { title: 'Read the Bible', href: '#/read', icon: 'book' },
+  { title: 'Listen', href: '#/listen', icon: 'headphones' },
+  { title: 'Bible atlas', href: '#/atlas', icon: 'map' },
+  { title: 'Practice', href: '#/practice', icon: 'target' },
   { title: 'Courses', href: '#/learn', icon: 'cap' },
   { title: 'Library — all 66 books', href: '#/library', icon: 'library' },
   { title: 'Explore — cross-reference map', href: '#/explore', icon: 'compass' },
@@ -168,13 +193,24 @@ let paletteOpen = false;
 export function openPalette(initial = '') {
   if (paletteOpen) return;
   paletteOpen = true;
-  let items = [], sel = 0, token = 0, courses = null;
+  let items = [], sel = 0, token = 0, courses = null, dispose;
   import('../content/courses/index.js').then((m) => m.loadAllCourses()).then((c) => { courses = c; }).catch(() => {});
   const { close } = openModal((modal, closeModal) => {
-    const input = h('input', { placeholder: 'Go to a passage, search the Bible, find a word or course…', 'aria-label': 'Command palette', autocomplete: 'off', spellcheck: 'false', value: initial });
+    modal.classList.add('command-search');
+    const input = h('input', { placeholder: 'Passage, word or course…', enterkeyhint:'search', 'aria-label': 'Command palette', autocomplete: 'off', spellcheck: 'false', value: initial });
     const body = h('div.modal-body');
-    modal.append(h('div.modal-head', { html: icon('search') }, input, h('kbd', 'esc')), body,
-      h('div.modal-foot', { html: '<span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span>Try “John 3:16”, “shalom”, “H7965”, or any phrase</span>' }));
+    const dismiss=h('button.palette-close',{'aria-label':'Close search',onclick:closeModal},h('kbd','esc'),h('i',{html:icon('x')}));
+    const help=h('button.palette-help',{onclick:()=>{closeModal();openShortcuts()}},h('kbd','?'),' Shortcuts');
+    modal.append(h('div.modal-head', { html: icon('search') }, input,dismiss),body,
+      h('div.modal-foot',h('span',h('kbd','↑'),h('kbd','↓'),' Move'),h('span',h('kbd','↵'),' Open'),h('span.spacer'),help));
+    const viewport=window.visualViewport;
+    const fit=()=>{
+      if(!viewport)return;
+      modal.style.setProperty('--vh-search',Math.floor(viewport.height)+'px');
+      modal.style.setProperty('--top-search',Math.floor(viewport.offsetTop)+'px');
+    };
+    fit();viewport?.addEventListener('resize',fit);viewport?.addEventListener('scroll',fit);
+    dispose=()=>{viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)};
     const go = (it) => { if (!it) return; closeModal(); if (it.run) it.run(); else location.hash = it.href; };
     const paint = () => {
       body.textContent = '';
@@ -192,7 +228,13 @@ export function openPalette(initial = '') {
       const out = [];
       if (!q) {
         const last = lastRead();
-        if (last) out.push({ group: 'Continue', icon: 'book', title: `Continue reading ${formatRef({ b: last.b, c: last.c, v: null, ce: last.c, ve: null })}`, href: refHref({ b: last.b, c: last.c, v: null, ce: last.c, ve: null }) });
+        if(last){
+          const place=rememberedVerse(last);
+          const saved=place&&renumber(place.b,place.c,place.v,place.tr,localId());
+          const v=saved>1?saved:null;
+          const chapter={b:last.b,c:last.c,ce:last.c};
+          out.push({group:'Continue',icon:'book',title:'Continue reading '+formatRef({...chapter,v,ve:v}),href:refHref(chapter)+(v?'?resume=1':'')});
+        }
         out.push({group:'Passage',icon:'book',title:'Choose a passage',sub:'Book & keypad',run:()=>openPicker()});
         NAV.forEach((n) => out.push({ group: 'Go to', ...n }));
         out.push({ group: 'Actions', icon: settings.theme === 'light' ? 'moon' : 'sun', title: 'Switch theme', run: () => window.dispatchEvent(new CustomEvent('emmaus:toggle-theme')) });
@@ -218,7 +260,7 @@ export function openPalette(initial = '') {
       if (my !== token) return;
       items = out; sel = Math.min(sel, Math.max(0, out.length - 1)); paint();
     };
-    input.addEventListener('input', debounce(build, 90));
+    input.addEventListener('input',()=>{sel=0;body.scrollTop=0;build()});
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -227,7 +269,7 @@ export function openPalette(initial = '') {
       } else if (e.key === 'Enter') { e.preventDefault(); go(items[sel]); }
     });
     build();
-  }, { label: 'Command palette', onClose: () => { paletteOpen = false; } });
+  }, { label: 'Command palette', onClose: () => { token++;dispose?.();paletteOpen = false; } });
   return close;
 }
 
@@ -244,3 +286,26 @@ export function errorBox(e, retry) {
     retry ? h('button.btn.btn-soft.btn-sm', { onclick: retry, style: { marginTop: '14px' } }, 'Try again') : null);
 }
 export { animate };
+
+/** A compact, keyboard-accessible map of reader commands. */
+export function openShortcuts(){
+  const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+  const groups=[
+    ['Anywhere',[
+      ['Open search',mac?'⌘ K':'Ctrl K','/'],['Show these shortcuts','?'],['Close a menu or selection','Esc']
+    ]],
+    ['In the reader',[
+      ['Choose a passage','G'],['Enter a chapter','0–9'],['Previous or next chapter','←','→'],
+      ['Previous or next verse','K','J'],['Play or pause','Space'],['Step through audio','[',']'],
+      ['Reading focus','F'],['Open or close study','S'],['Original words','I']
+    ]]
+  ];
+  return openModal((modal,close)=>{
+    modal.classList.add('shortcuts');
+    const dismiss=h('button.icon-btn',{onclick:close,'aria-label':'Close shortcuts',html:icon('x')});
+    modal.append(h('div.modal-head',h('h2','Keyboard shortcuts'),dismiss),
+      h('div.modal-body',groups.map(([title,keys])=>h('section',h('h3',title),
+        keys.map(([action,...labels])=>h('div.key-row',h('span',action),labels.map(key=>h('kbd',key))))))
+      ));
+  },{label:'Keyboard shortcuts'});
+}

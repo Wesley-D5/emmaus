@@ -20,7 +20,20 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
     if(entry.verse)return jump();
     if(entry.ref)fill(BOOKS[entry.b].name+' '+entry.c+':');
   }},':');
-  let entry,serial=0;
+  let entry,serial=0,scope='all',lastStep='';
+  const filter=h('div.book-scope',{role:'group','aria-label':'Browse books'});
+  const tabs=[['all','All books'],['ot','Old Testament'],['nt','New Testament']];
+  const buttons=tabs.map(([key,label],i)=>h('button',{
+    'aria-pressed':String(key===scope),
+    onclick:()=>{
+      if(scope===key){body.scrollTop=0;return}
+      scope=key;filter.style.setProperty('--tab',i);
+      buttons.forEach((node,n)=>node.setAttribute('aria-pressed',String(n===i)));
+      sync();
+      buttons[i].focus({preventScroll:true});
+    }
+  },label));
+  filter.append(...buttons);
   const digit=n=>{
     let text=input.value.trimEnd();
     if(!text)text=BOOKS[current].name;
@@ -56,7 +69,8 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
   function group(title){body.append(h('div.pal-group',title))}
   function showBooks(){
     const hits=matchingBooks(entry.filter||'');
-    if(!entry.filter){
+    if(!entry.filter)body.append(filter);
+    if(!entry.filter&&scope==='all'){
       const recent=state.history.filter(r=>BOOKS[r.b]?.v[r.c-1]).slice(0,5);
       if(recent.length){
         group('Recently opened');
@@ -64,6 +78,7 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
       }
     }
     for(const t of ['ot','nt']){
+      if(!entry.filter&&scope!=='all'&&t!==scope)continue;
       const ids=hits.filter(i=>BOOKS[i].t===t);
       if(!ids.length)continue;
       group(t==='ot'?'Old Testament':'New Testament');
@@ -120,6 +135,10 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
     instruction.classList.toggle('invalid',!!error);
     body.replaceChildren();body.scrollTop=0;serial++;
     if(b===-1)showBooks();else showNumbers(serial);
+    const step=b<0?(entry.filter?'search':scope):(verse?'verses':'chapters');
+    if(step!==lastStep)body.dataset.step=step;
+    else delete body.dataset.step;
+    lastStep=step;
   }
   input.addEventListener('input',sync);
   input.addEventListener('keydown',e=>{
@@ -127,7 +146,7 @@ export function passageBrowser(modal,close,{b:current=0,c:currentChapter,onPick,
   });
   // A hardware keyboard should still work after a book or pad button is tapped.
   modal.addEventListener('keydown',e=>{
-    if(e.target===input||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+    if(e.target===input||e.key==='Enter'&&e.target.closest?.('button')||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
     if(/^\d$/.test(e.key))digit(e.key);
     else if(e.key===':')key.click();
     else if(e.key==='Backspace')back.click();

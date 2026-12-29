@@ -31,6 +31,14 @@ export function trackToolbars(settings, blocked) {
     if(!queued){queued=true; requestAnimationFrame(read);}
   },{passive:true});
   addEventListener('focusin',e=>{if(e.target.closest?.('.nav,.tabbar') && e.target.matches(':focus-visible'))reset()});
+  // A mouse can recover the navigation without moving a carefully
+  // chosen scripture or lesson. The reader's control targets begin
+  // below this strip, so hovering over the verse ruler never shifts it.
+  addEventListener('pointermove',e=>{
+    if(!compact||e.pointerType!=='mouse'||e.buttons||e.clientY>5||innerWidth<=860)return;
+    if(blocked()||document.querySelector('.reader-menu,.player-menu,dialog[open]'))return;
+    reset();
+  },{passive:true});
   addEventListener('pageshow',reset);
   return reset;
 }
