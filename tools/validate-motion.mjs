@@ -121,6 +121,41 @@ function checkStars(scene,mask,view){
     }
   }
 }
+// Sample places that are easy to misclassify. Coordinates correspond
+// to the full uncropped 648 by 270 composition, including on a phone.
+const landmarks={
+  'base-exile':{fixed:[[81,126],[94,153],[119,85],[136,74],[202,42],[209,46],[245,35],[249,105],[238,140],[300,118],[358,167]],water:[[499,188],[434,143]],cloth:[[322,170]]},
+  'psa-137':{fixed:[[79,118],[193,73],[241,71],[436,191]],water:[[573,210]]},
+  'base-lamps':{fixed:[[296,171],[366,175]],water:[[462,166]]},
+  'rev-1':{fixed:[[296,174],[376,176]],water:[[483,160]]},
+  'jos-3':{fixed:[[210,172],[410,161]],water:[[565,143]]},
+  'mat-22':{fixed:[[448,157]]},
+  'jol-3':{fixed:[[324,165]],jet:[[325,85],[311,206]]},
+  'jdg-15':{fixed:[[439,178]],jet:[[467,90]]},
+  'psa-139':{fixed:[[431,184],[511,194]],water:[[132,159]]},
+  'base-dragon':{fixed:[[437,62]],cloth:[[218,96]]}
+};
+function checkEdges(scene,mask){
+  const {id,streams,parts}=scene;
+  for(const [area,points]of Object.entries(landmarks[id]||{})){
+    for(const [x,y]of points){
+      const i=Math.floor(y*mh/270)*mw+Math.floor(x*mw/648),v=mask[i];
+      const ok=area==='fixed'?[0,1,5].includes(v):area==='water'?v===3:area==='jet'?v===4:[3,4].includes(parts[v-8]?.[0]);
+      assert(ok,id+' at '+[x,y]+' must be '+area+', got '+v);
+    }
+  }
+  if(id==='base-exile'){
+    assert(parts.filter(p=>p[0]===0&&p[8]>p[6]).length>=16,'Willow sprays missing');
+  }
+  if(mask.includes(4))assert(streams?.length,id+' has no flow direction');
+  for(const trace of streams||[]){
+    assert(trace.length>=6&&trace.length%3===0,id+' malformed jet');
+    for(let n=0;n<trace.length;n+=3){
+      assert(trace[n]>=0&&trace[n]<=648&&trace[n+1]>=0&&trace[n+1]<=270&&trace[n+2]>0,id+' jet outside frame');
+      if(n)assert(trace[n+1]>trace[n-2],id+' flow should travel downhill');
+    }
+  }
+}
 for(const art of all){
   const id=paintingId(art.key),[main,extra]=rigFiles(id);
   const expected=art.hash||storyFiles[art.key][0];
@@ -140,6 +175,7 @@ for(const art of all){
   assert.equal(flags.includes('a'),!!scene.parts.length,note);
   const mask=inflateSync(Buffer.from(scene.mask,'base64'));
   assert.equal(mask.length,mw*mh,note);
+  checkEdges(scene,mask);
   const used=new Uint32Array(256);
   for(const i of mask)used[i]++;
   for(let i=6;i<256;i++)if(used[i])assert(i>=8&&i<8+scene.parts.length,note+' unknown material '+i);

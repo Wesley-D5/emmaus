@@ -1,6 +1,7 @@
-import {W,H,mw,mh,materials} from './surfaces.js';
+import {W,H,mw,mh,materials,surfaceWakes} from './surfaces.js';
 import {depthField} from './depth.js';
 import {Weather,stream} from './weather.js';
+import {environment} from './water.js';
 import {groundVertex,groundFragment} from './landscape.js';
 import {tessellate,clothVertex,clothFragment} from './bending.js';
 import {elements} from './elements.js';
@@ -123,9 +124,11 @@ export class Painter {
   const [mode,lx,ly]=s.info?.light||['d',1741,-148];
   const cold='nbrc'.includes(mode);
   this.light=new Float32Array([lx,ly,cold?1:0]);
-  this.sea=new Float32Array(s.info?.sea||[0,0,W,H]);
+  this.sea=new Float32Array(s.info?.sea||({
+   'mat-14':[0,311,W,H],'mat-6':[959,257,1481,323],'gen-2':[0,570,W,H]
+  }[s.id])||[0,0,W,H]);
   const flags=s.info?.env||'';
-  this.conditions=new Float32Array(['dasinbrcmlh'.indexOf(mode),flags.includes('B')?3:flags.includes('W')?2:1,Math.sign(this.weather.speed),flags.includes('U')?1:0]);
+  this.conditions=new Float32Array(['dasinbrcmlh'.indexOf(mode),flags.includes('B')?3:flags.includes('W')?2:s.info?.shallow ? .48 : 1,Math.sign(this.weather.speed),flags.includes('U')?1:0]);
   if(s.info){
     this.plate=this.atlas=this.texture(s.art,W,H);
     this.map=this.texture(s.controls,mw,mh,4,false);
@@ -136,6 +139,8 @@ export class Painter {
     this.map=this.texture(s.controls,W,H,2,false);
     this.fiber=this.map;
   }
+  this.reflection=environment(this,s);
+  this.wake=surfaceWakes(s.info);
   this.rect=this.geometry(...terrain(s.id,s),2);
   this.meshes=s.pieces.map((p,i)=>{
    const {v,tri}=tessellate(p,s.fiber,s.preview);
@@ -182,6 +187,9 @@ export class Painter {
   this.bind(1,this.map,u.map);
   this.bind(2,this.noise,u.grain);
   this.bind(3,this.fiber,u.fibers);
+  this.bind(5,this.reflection||this.map,u.reflection);
+  gl.uniform1i(u.hasReflection,Number(!!this.reflection));
+  gl.uniform4fv(u.wake,this.wake);
   gl.bindVertexArray(this.rect.vao);gl.drawElements(gl.TRIANGLES,this.rect.n,gl.UNSIGNED_SHORT,0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);

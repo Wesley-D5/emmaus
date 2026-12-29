@@ -257,6 +257,7 @@ async function navigate() {
   if (!route) { history.replaceState(history.state, '', '#/'); return navigate(); }
   closeSheet();                                                                        // leaving through a sheet tile puts the sheet away
   if (stale && current && current.route !== route) { location.reload(); return; }      // a new version is waiting: open the next screen on it
+  if(current&&current.route!==route)current.instance?.beforeLeave?.();
   const params = route.re.exec(path).slice(1);
   const ctx = { params, query, path, raw };
   const bar = $('.route-bar'); bar?.classList.add('on');

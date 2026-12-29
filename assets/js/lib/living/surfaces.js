@@ -136,10 +136,52 @@ export async function materialMap(info){
   if(v!==1||ids.length!==mw*mh||parts.length>64)throw Error('Unknown motion format');
   return ids;
 }
+// Wakes are lighting and displacement inside the water surface.
+// Locate each source on the wet side of a shore or point of impact.
+export function surfaceWakes(info){
+  const specified={
+    '2ki-6':[1281,523,687,505], 'luk-5':[1208,684,722,307],
+    'psa-36':[1253,605,1212,602], 'pro-20':[1381,569,1363,567],
+    'pro-4':[1027,525,1034,531], 'psa-42':[1033,605,1017,608],
+    'zec-13':[1368,518,1336,518], 'jos-3':[1498,647,1579,641],
+    'base-thirst':[1161,626,1139,624]
+  }[info?.id];
+  if(specified)return specified;
+  const list=[];
+  for(const a of info?.streams||[]){
+    if(a.at(-2)>150)list.push([a.at(-3)*W/648,a.at(-2)*H/270]);
+  }
+  for(const [id,x,y,h] of info?.events||[]){
+    if(id==='p'||id==='D')list.push([x,id==='p'?y:y+h]);
+  }
+  if(!list.length)return [0,0,0,0];
+  list.sort((a,b)=>b[1]-a[1]);
+  return [...list[0],...(list[1]||list[0])];
+}
+
 export function panels(info){
   return info.parts.map(([kind,x,y,w,h,a,b,c,d,amplitude,fringe,twigs])=>({
     material:materials[kind],box:[x,y,w,h,x,y],axis:[a,b,c,d],amplitude,fringe,twigs
   }));
+}
+// The two channels reserved for a lifting leaf's reveal coordinates
+// are free inside a cascade. Encode distance across the jet and the
+// direction downstream. The same guides drive the 2D renderer.
+export function flowFrame(streams,i){
+  const x=(i%mw+.5)*648/mw,y=((i/mw|0)+.5)*270/mh;
+  let best=Infinity,across=0,tangent=0;
+  for(const line of streams||[]){
+    for(let j=0;j+5<line.length;j+=3){
+      const v=line[j+4]-line[j+1],t=(y-line[j+1])/v;
+      if(t<0||t>=1)continue;
+      const dx=line[j+3]-line[j];
+      const d=x-line[j]-dx*t;
+      const w=line[j+2]+(line[j+5]-line[j+2])*t;
+      if(Math.abs(d)/w>=best)continue;
+      across=d;best=Math.abs(d)/w;tangent=dx/v;
+    }
+  }
+  return [across,tangent/Math.hypot(1,tangent)];
 }
 export function surfacesFromMap(info,img,ids,preview=false){
   const n=mw*mh;
@@ -166,10 +208,14 @@ export function surfacesFromMap(info,img,ids,preview=false){
       const q=rays[i];
       dx=q%mw-x;dy=Math.floor(q/mw)-y;
     }
+    if(id===4){
+      const [d,t]=flowFrame(info.streams,i);
+      dx=Math.round(clamp(d*2,-126,126));dy=Math.round(t*125);
+    }
     fiber[k+2]=128+dx;
     fiber[k+3]=128+dy;
   }
-  return {id:info.id,info,preview,art:img,controls,fiber,pieces:panels(info),aw:W,ah:H};
+  return {id:info.id,info,preview,falling:ids.includes(4),art:img,controls,fiber,pieces:panels(info),aw:W,ah:H};
 }
 export async function surfaces(key,img,signal,preview=false){
   const detail=!preview&&img.naturalWidth===W;

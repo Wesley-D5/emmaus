@@ -1,3 +1,4 @@
+import {readingPlace,renumber} from '../lib/reading-place.js';
 import {studyUrl} from '../lib/study-url.js';
 import {h,clamp,plural} from '../lib/dom.js';
 import {icon,iconEl} from '../lib/icons.js';
@@ -244,16 +245,30 @@ export default function view(ctx) {
   function chapter(r) {
     const {b,c,v}=r;
     pageTitle=formatRef(chapterRef(r));
+    const here=readingPlace();
+    const focus=here?.b===b&&here?.c===c&&here.focus?renumber(b,c,here.focus,here.tr,localId()):null;
     const list=linksFor(b,c,v);
     const mapped=list.filter(item=>item.p.point);
-    const fallback=mapped.length?[]:bookPlaces(b,6);
+    const inVerse=focus?linksFor(b,c,focus).filter(item=>item.p.point):[];
+    const nearby=v&&!mapped.length?linksFor(b,c).filter(item=>item.p.point).map(item=>item.p):[];
+    const fallback=mapped.length?[]:nearby.length?nearby:bookPlaces(b,6);
     const items=mapped.length?mapped.map(o=>o.p):fallback;
-    configure({places:items,selection:mapped.length?mapped[0].p:null});
-    const pick=()=>openPicker({b,onPick:(b,c,v)=>{location.hash=chapterMap(b,c,v);}});
-    stamp(mapped.length?pageTitle:items.length?BOOKS[b].name+' · book context':'Regional context only');
+    const selected=!v&&inVerse.length?inVerse[0].p:mapped[0]?.p;
+    configure({places:items,selection:selected||null});
+    const pick=()=>openPicker({b,c,onPick:(b,c,v)=>{location.hash=chapterMap(b,c,v);}});
+    stamp(mapped.length?pageTitle:nearby.length?formatRef(chapterRef({b,c}))+' · chapter context':items.length?BOOKS[b].name+' · book context':'Regional context only');
     panel.append(h('div.geo-between',label(v?'Verse map':'Chapter map'),button('book','Choose another chapter',pick)),
       h('h2.geo-reference',h('button',{onclick:pick},pageTitle,iconEl('chev-d'))),
-      h('a.geo-read',{href:refHref(chapterRef(r))},iconEl('book'),'Read '+pageTitle,iconEl('arrow-r')));
+      h('a.geo-read',{href:focus&&(!v||v===focus)?refHref(chapterRef({b,c})):refHref(chapterRef(r))},iconEl('book'),focus&&(!v||v===focus)?'Return to '+formatRef(chapterRef({b,c,v:focus})):'Read '+pageTitle,iconEl('arrow-r')));
+    if(focus&&(!v||v===focus)){
+      const edition=localId();
+      const text=h('p');
+      const origin=h('div.geo-origin',h('div.geo-between',label('From your reading'),h('b',formatRef(chapterRef({b,c,v:focus}))+' · '+edition)),text);
+      getPassage(chapterRef({b,c,v:focus}),edition).then(rows=>{text.textContent=rows[0]?.text||''}).catch(()=>{text.hidden=true});
+      if(!v&&inVerse.length)origin.append(h('a',{href:chapterMap(b,c,focus)},iconEl('pin'),'Only places in verse '+focus,iconEl('chev-r')));
+      else if(!v&&mapped.length)origin.append(h('small','No mapped place in this verse. The map shows the rest of the chapter.'));
+      panel.append(origin);
+    }
     const jumps=h('div.geo-shift');
     if(c>1)jumps.append(h('a',{href:chapterMap(b,c-1)},iconEl('chev-l'),'Previous'));
     if(v)jumps.append(h('a',{href:chapterMap(b,c)},'Whole chapter'));
@@ -266,7 +281,7 @@ export default function view(ctx) {
       panel.append(h('div.geo-chapter-site',placeItem(p,statusLabel(p)),
         h('div.geo-citations',refs.map(g=>h('a',{href:refHref(spanRef(g))},'v. '+spanRef(g).v)))));
     }
-    if (!mapped.length)panel.append(h('p.geo-muted',items.length?'This passage has no mapped sites. The following places occur elsewhere in '+BOOKS[b].name+'.':'This passage has no identifiable places in the map index.'),
+    if (!mapped.length)panel.append(h('p.geo-muted',nearby.length?'This verse has no mapped sites. These places appear elsewhere in the chapter.':items.length?'This passage has no mapped sites. The following places occur elsewhere in '+BOOKS[b].name+'.':'This passage has no identifiable places in the map index.'),
       ...fallback.map(p=>placeItem(p)));
     panel.append(moreLinks(chapterRef(r)));
   }

@@ -72,6 +72,7 @@ export function readingLayout(root) {
     const nodes=$$('.v',body);
     if(!nodes.length) return;
     const focus=document.activeElement;
+    const note=$('.numbering-note',body);
     const anchor=body===oldBody && !root.classList.contains('preview-sheet') && body.getBoundingClientRect().top<0 ?
       nodes.find(v=>v.getBoundingClientRect().bottom>innerHeight*.34) : null;
     const y=anchor?.getBoundingClientRect().top;
@@ -82,7 +83,7 @@ export function readingLayout(root) {
     body.dataset.columns=count;
     body.style.setProperty('--column-gap',gap+'px');
     if(count===1){
-      if(body.firstElementChild!==nodes[0])body.replaceChildren(...nodes);
+      if(body.firstElementChild!==nodes[0])body.replaceChildren(...(note?[note]:[]),...nodes);
     } else {
       const col=(width-(count-1)*gap)/count;
       pen.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
@@ -109,7 +110,7 @@ export function readingLayout(root) {
         row.append(column);
         start=end;
       });
-      body.replaceChildren(group);
+      body.replaceChildren(...(note?[note]:[]),group);
     }
     if (focus && body.contains(focus)) focus.focus({preventScroll:true});
     if (anchor && !document.body.classList.contains('resizing-study')) {

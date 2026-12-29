@@ -342,6 +342,12 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
         from=clamp(from??start,start,last);
       }
       const wanted=from!=null?cueIndex(marks,from):0;
+      if(from!=null&&wanted<0&&!lesson){
+        stop(false,false);
+        toast('No recorded verse remains in this chapter.','info');
+        return;
+      }
+      if(from!=null&&wanted>from&&!lesson)toast('This edition continues at verse '+(wanted+1)+'.','info');
       const seek=point!=null?point:(from!=null&&wanted>=0?marks[wanted]:quiet[0]);
       setTicks(duration,seek);
       if(position+startAt>0)audio.currentTime=startAt+position;
@@ -685,7 +691,12 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     return {verse,word};
   }
   function fromVerse(first,voice){
-    if(voice){preferred=voice;item.select?.(voice);prepare()}
+    if(!item||closed||!Number.isInteger(first)||first<0||first>=item.lines.length)return;
+    if(voice){
+      const match=item.tracks.find(t=>t.id===voice.id);
+      if(!match)return;
+      preferred=match;item.select?.(match);prepare();
+    }
     start(first,{fresh:true});
   }
   return {dock,strip,excerpt,fromVerse,configure,refresh:notify,toggle,stop,start,jump,skip,pause,voices,chooseTrack,

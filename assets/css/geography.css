@@ -424,3 +424,11 @@
 .mg-answer .mg-locations .geo-kicker { margin:20px 0 4px; }
 .geo-scroll .mg-route-note { margin:10px 0; display:flex; gap:8px; font-size:13px; color:var(--text-2); }
 .mg-route-note svg { flex:none; color:var(--gold); width:17px; height:17px; margin-top:2px; }
+
+.geo-origin{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:4px 0 14px;background:color-mix(in srgb,var(--gold) 4%,transparent)}
+.geo-origin b{color:var(--gold);font-size:12px;font-weight:600}
+.geo-origin .geo-kicker{margin:0}
+.geo-origin p{font:400 16px/1.58 var(--font-read);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:9px 0}
+.geo-origin a{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:13px;min-height:38px;font-weight:620}
+.geo-origin a svg{width:16px;height:16px}
+.geo-origin small{display:block;font-size:13px;line-height:1.45;color:var(--muted)}

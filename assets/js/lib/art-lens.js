@@ -18,7 +18,7 @@ export function expandArt(key,options={}) {
   btn.className='art-expand';
   return btn;
 }
-export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,opener=document.activeElement,sequence=null,paused=false,immersive=false}={}) {
+export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,opener=document.activeElement,sequence=null,paused=false,immersive=false,onDismiss=null}={}) {
   closeLast?.();
   let dead=false,index=-1,zoom=1,x=0,y=0,width=0,height=0,w=0,hh=0,max=5;
   let drag,frame=0,lastTap=null,startFrame=0;
@@ -350,12 +350,13 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     e.preventDefault();
   });
   const observer=new ResizeObserver(dimensions);
-  function finish(){
+  function finish(event){
     if(dead)return;
     immersion?.exitWorld();dead=true;
     removeEventListener('hashchange',finish);removeEventListener('pagehide',finish);
     observer.disconnect();study?.destroy();art.destroy();cancelAnimationFrame(frame);cancelAnimationFrame(startFrame);
     if(dlg.open)dlg.close();dlg.remove();closeLast=null;
+    if(event?.type!=='pagehide'&&event?.type!=='hashchange')onDismiss?.();
     if(opener?.isConnected)opener.focus?.({preventScroll:true});
   }
   dlg.addEventListener('close',finish);

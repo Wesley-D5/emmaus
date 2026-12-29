@@ -1,3 +1,4 @@
+import {waterSurface} from './water.js';
 import {cameras} from './bending.js';
 
 // Waves live in the horizontal plane. Foreshortening increases toward
@@ -164,6 +165,7 @@ vec3 sun(vec3 c,vec3 tint,float amount){
  // Bounded scattering keeps whites and the grain of the acrylic intact.
  return c+(1.-c)*tint*amount;
 }
+${waterSurface}
 vec3 road(vec3 c,vec2 p){
  float a=shafts(p,vec2(1904.,-98.),.83,.52,.189);
  float far=shafts(p,vec2(1760.,-300.),1.12,.31,.094);
@@ -308,26 +310,6 @@ vec3 revealed(vec2 p,vec3 base){
  float open=sm(.0,.62,f.g)*sm(3.63,1.18,length(off))*full*.87;
  return mix(base,under,open);
 }
-vec3 waterLight(vec3 c,vec2 p){
- float alive=sm(.02,.97,wet);
- float near=sm(lake.y,lake.w,p.y);
- float wave=sm(1.,2.,conditions.y);
- float width=max(24.,(lake.z-lake.x)*.13);
- vec2 q=vec2(p.x*.057,p.y*(.44-.17*near));
- q.y+=sin(q.x*.49)*.42;
- if(conditions.y>2.5)q=vec2(-p.y*.051,p.x*.13+sin(p.y*.047)*.7);
- float n=ns(q+vec2(-1.47*conditions.z,1.76)*time);
- float n2=ns(q*vec2(.54,1.45)+vec2(1.37,-1.19)*time);
- float sunPath=bell((p.x-source.x)/width);
- float glitter=sm(.66,.974,.64*n+.36*n2+.115*sparkle);
- float hue=lum(c);
- float skim=sm(.13,.72,hue);
- float slope=(.056*crest.x+.046*crest.y+.014*crest.z*wave);
- c*=1.+alive*(clamp(slope,-.12,.14)+.104*(n-.5));
- vec3 tone=mix(mix(vec3(.66,.92,1.),vec3(1.,.89,.59),sunPath),silver,source.z);
- float amount=(glitter*(.14+.24*sunPath+.28*skim+.11*wave)+.022*max(0.,sparkle));
- return sun(c,tone,amount*alive*1.17*motionScale);
-}
 // Solar elevation, openings in the canopy and the color of the ambient
 // sky belong to the painting. The camera and the land stay registered.
 vec3 daylight(vec3 c,vec2 p,vec4 mask){
@@ -350,17 +332,10 @@ vec3 daylight(vec3 c,vec2 p,vec4 mask){
  float breathing=.58*sin(dt*.558)+.27*sin(dt*.99+2.4)+.15*cos(dt*.328);
  float travel=conditions.z;
  float light=0.;
- if(wet>.001)c=waterLight(c,p);
- if(mask.a>.005){
-    // Filaments follow gravity. The vertical pull is proportional to
-    // sqrt(distance) instead of translating the entire waterfall.
-    float q=sqrt(max(0.,(p.y+1.)/809.));
-    vec2 flow=vec2(p.x*.086+air*.12,q*28.2-time*4.37);
-    float a=ns(flow),b=ns(flow*vec2(2.3,.79)+31.3);
-    float silk=(.63*a+.37*b-.5)*mask.a;
-    c*=1.+.23*silk;
-    c=sun(c,vec3(.72,.90,1.),.31*max(0.,silk));
- }
+ // Read the classification at each fragment rather than the four
+ // corners of the nearest wave cell. Keeps fine outlines intact.
+ if(mask.r>.002)c=openWater(c,p,mask.r);
+ if(mask.a>.005)c=cascade(c,p,mask.a);
  if(conditions.w>.5){
    // Two refracting wave fronts, with a caustic tracing the bright ridges.
    vec2 q=p*.017;
@@ -445,6 +420,7 @@ void main(){
    return;
  }
  float shield=properties.g;
+ if(properties.r>.001)c=openWater(c,p,properties.r*(1.-shield));
  if(scene==0)c=road(c,p);
  else if(scene==1)c=meadow(c,p);
  else if(scene==2)c=eden(c,p);

@@ -1,3 +1,4 @@
+import {restoringReading} from './reading-place.js';
 // Direction hysteresis filters elastic overscroll and tiny trackpad reversals.
 // Read scroll state once per animation frame. Header changes do not alter flow.
 export function trackToolbars(settings, blocked) {
@@ -17,6 +18,7 @@ export function trackToolbars(settings, blocked) {
     const top=Math.max(0,Math.min(max,window.scrollY));
     const delta=top-previous;
     previous=top;
+    if(restoringReading()){direction=distance=0;return;}
     if(settings.compactBars===false || top<=38) {distance=0;set(false);return;}
     if(!delta || blocked() || document.querySelector('.reader-menu,.player-menu') || document.body.classList.contains('resizing-study'))return;
     const sign=Math.sign(delta);

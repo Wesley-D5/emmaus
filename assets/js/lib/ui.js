@@ -1,10 +1,12 @@
 // Shared interface pieces: toasts, modals, verse previews, passage picker, command palette.
 import { h, esc, $, $$, debounce } from './dom.js';
 import { icon } from './icons.js';
-import { BOOKS, SECTIONS, parseRef, formatRef, refHref, expandRef, strongLabel, bookIndex } from './ref.js';
+import { BOOKS, parseRef, formatRef, refHref, expandRef, strongLabel } from './ref.js';
 import { getPassage, getLex, searchLexicon, localId } from './bible.js';
-import { settings, setSetting, lastRead, isRead } from './store.js';
-import { animate, stagger } from './motion.js';
+import { settings, lastRead } from './store.js';
+import { animate } from './motion.js';
+import {passageBrowser} from './passage-browser.js';
+import {passageEntry} from './passage-entry.js';
 
 // ---------------------------------------------------------------- toast
 let toastHost = null;
@@ -139,76 +141,10 @@ export function initPopovers() {
 }
 
 // ---------------------------------------------------------------- passage picker
-export function openPicker({ b = 0, onPick } = {}) {
-  return openModal((modal, close) => {
-    const input = h('input', { placeholder: 'Type a passage — “John 3”, “Ps 23”, “Rom 8:28”', 'aria-label': 'Passage', autocomplete: 'off', spellcheck: 'false' });
-    const body = h('div.modal-body.picker');
-    modal.append(h('div.modal-head', { html: icon('book') }, input, h('button.icon-btn', { 'aria-label': 'Close', html: icon('x'), onclick: close })), body);
-    const pick = (bi, c, v) => { close(); onPick ? onPick(bi, c, v) : (location.hash = refHref({ b: bi, c, v: v || null, ce: c, ve: v || null })); };
-
-    const pad=h('div.passage-pad');
-    const open=h('button.btn.btn-soft',{onclick:()=>{
-      const r=parseRef(input.value);
-      if(r&&!input.value.endsWith(':'))pick(r.b,r.c,r.v);
-      else toast('Check the book, chapter and verse','info');
-    }},'Open');
-    const key=h('button.btn.btn-accent',{'aria-label':'Add verse',onclick:()=>{
-      if(input.value.includes(':'))return open.click();
-      const r=parseRef(input.value);
-      if(!r)return toast('Choose a book and chapter first','info');
-      input.value=BOOKS[r.b].name+' '+r.c+':';sync();
-    }},':');
-    const sync=()=>{
-      const verse=input.value.includes(':');
-      key.textContent=verse?'↵':':';key.setAttribute('aria-label',verse?'Open passage':'Add verse');
-    };
-    const digit=n=>{
-      if(!input.value.trim())input.value=BOOKS[b].name;
-      input.value=input.value.trimEnd().replace(/([a-z])$/i,'$1 ')+n;sync();
-    };
-    pad.append(...[1,2,3,4,5,6,7,8,9,0].map(n=>h('button.btn.btn-soft',{onclick:()=>digit(n)},String(n))),
-      h('button.btn.btn-soft',{'aria-label':'Backspace',onclick:()=>{input.value=input.value.trimEnd().slice(0,-1);sync()}},'⌫'),key,open);
-    modal.insertBefore(pad,body);
-    input.addEventListener('input',sync);
-    const showBooks = (filter = '') => {
-      body.textContent = '';
-      const f = filter.trim().toLowerCase();
-      for (const t of ['ot', 'nt']) {
-        const books = BOOKS.map((bk, i) => ({ bk, i })).filter(({ bk }) => bk.t === t && (!f || bk.name.toLowerCase().includes(f) || bk.id.includes(f)));
-        if (!books.length) continue;
-        body.append(h('div.pal-group', t === 'ot' ? 'Old Testament' : 'New Testament'));
-        const grid = h('div.picker-books');
-        for (const { bk, i } of books) {
-          grid.append(h(`button.picker-book${i === b ? '.cur' : ''}`, { 'data-color': SECTIONS[bk.sec].color, onclick: () => showChapters(i) },
-            h('b', bk.code.replace(/^(\d)/, '$1 ')), h('span', bk.name)));
-        }
-        body.append(grid);
-        stagger(grid.children, [{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 380 }, 7);
-      }
-      if (!body.children.length) body.append(h('div.empty', h('p', 'No book matches that. Try a reference like “Isaiah 53”.')));
-    };
-    const showChapters = (bi) => {
-      const bk = BOOKS[bi];
-      input.value=bk.name+(bk.v.length===1?' 1:':' ');sync();input.blur();
-      body.textContent = '';
-      body.append(h('button.picker-back', { html: `${icon('chev-l')}<span>All books</span>`, onclick: () => {input.value='';sync();showBooks()} }),
-        h('h3.picker-title', { 'data-color': SECTIONS[bk.sec].color }, bk.name));
-      const grid = h('div.picker-chapters', { 'data-color': SECTIONS[bk.sec].color });
-      bk.v.forEach((_, i) => grid.append(h(`button${isRead(bi, i + 1) ? '.read' : ''}`, { onclick: () => pick(bi, i + 1) }, String(i + 1))));
-      body.append(grid);
-      stagger(grid.children, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 320 }, 5);
-    };
-    input.addEventListener('input', () => showBooks(input.value.replace(/[\d:.\-\s]+$/, '')));
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      if(input.value.endsWith(':'))return;
-      const r = parseRef(input.value);
-      if (r) return pick(r.b, r.c, r.v);
-      const bi = bookIndex(input.value.trim());
-      if (bi >= 0) showChapters(bi);
-    });
-    showBooks();
-  }, { wide: true, label: 'Choose a passage' });
+export function openPicker({b=lastRead()?.b??0,c,onPick,initial=''}={}){
+  let dispose;
+  return openModal((box,close)=>{dispose=passageBrowser(box,close,{b,c,onPick,initial})},
+    {wide:true,label:'Choose a passage',focus:!matchMedia('(pointer:coarse)').matches,onClose:()=>dispose?.()});
 }
 
 // ---------------------------------------------------------------- command palette
@@ -257,12 +193,16 @@ export function openPalette(initial = '') {
       if (!q) {
         const last = lastRead();
         if (last) out.push({ group: 'Continue', icon: 'book', title: `Continue reading ${formatRef({ b: last.b, c: last.c, v: null, ce: last.c, ve: null })}`, href: refHref({ b: last.b, c: last.c, v: null, ce: last.c, ve: null }) });
+        out.push({group:'Passage',icon:'book',title:'Choose a passage',sub:'Book & keypad',run:()=>openPicker()});
         NAV.forEach((n) => out.push({ group: 'Go to', ...n }));
         out.push({ group: 'Actions', icon: settings.theme === 'light' ? 'moon' : 'sun', title: 'Switch theme', run: () => window.dispatchEvent(new CustomEvent('emmaus:toggle-theme')) });
       } else {
         const lq = q.toLowerCase();
-        const r = parseRef(q);
+        const entry=passageEntry(q,lastRead()?.b??0);
+        const r = entry.ref||parseRef(q);
+        if(entry.b>=0&&!entry.ref)out.push({group:'Passage',icon:'book',title:'Choose '+(entry.verse?'verse':'chapter')+' in '+BOOKS[entry.b].name,sub:'Keypad',run:()=>openPicker({initial:q})});
         if (r) out.push({ group: 'Passage', icon: 'book', title: `Open ${formatRef(r)}`, href: refHref(r) });
+        if(entry.ref&&!entry.verse)out.push({group:'Passage',icon:'book',title:'Choose a verse in '+formatRef(entry.ref),sub:'Keypad',run:()=>openPicker({initial:BOOKS[entry.b].name+' '+entry.c+':'})});
         BOOKS.forEach((bk, i) => { if (bk.name.toLowerCase().startsWith(lq) && out.length < 6) out.push({ group: 'Books', icon: 'library', title: bk.name, sub: `${bk.v.length} chapters`, href: `#/library/${bk.id}` }); });
         NAV.filter((n) => n.title.toLowerCase().includes(lq)).forEach((n) => out.push({ group: 'Go to', ...n }));
         for (const c of courses || []) {

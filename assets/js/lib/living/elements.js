@@ -288,10 +288,10 @@ export function sources(info,preview=false){
      add(5,x,y,Math.max(18,h*(key==='V'?.63:.38)),h,key==='V'?.249:.205);
    }else if(key==='g')add(9,x,y,1,1);
    else if(key==='R')rain(x,y,h,d,false);
-   else if(key==='p')rings(x,y,104,.27);
+   // Surface wakes are rendered by the water material.
    else if(key==='D'){
      add(8,x,y,3,h);
-     rings(x,y+h,52,.215,.71);
+     if(!info.sea)rings(x,y+h,52,.215,.71);
    }else if(key==='o'){
      many(52,()=>add(10,x,y+d,h,Math.min(95,d*.68)));
      add(5,x,y+d,h*1.72,Math.min(112,d*.53),.15);

@@ -166,6 +166,9 @@ export default function view(ctx){
       list=books.find(x=>x.b===item.b).list;
       index=list.indexOf(item);
     }
+    // Store the exact illustration for refresh and sharing without
+    // moving the chapter that is reading aloud underneath the viewer.
+    const source=address(current.href);
     function display(direction,paused){
       const scene=list[index];
       const {story,art,reference}=scene;
@@ -173,12 +176,22 @@ export default function view(ctx){
       const read=story?(ref?{href:refHref(ref),text:reference}:null):
         {href:'#/read/'+scene.book.id+'/'+scene.c,text:'Read '+scene.label};
       const alt=story?scene.alt:art.alt;
+      const anchor=story?(read?.href?.replace('#/read/','#/gallery/').split('/').slice(0,4).join('/')||current.href):scene.href;
+      const target=address(anchor)+(collection==='book'?'?':'&')+'painting='+encodeURIComponent(scene.key||art.key);
+      const onDismiss=()=>{
+        if(!closed&&location.hash===target){
+          history.replaceState(history.state,'',source);
+          document.title=current.label+' · Chapter gallery · Emmaus';
+        }
+      };
       openArt(art.key,{title:story?scene.title:scene.label,caption:alt,alt,reading:read,
-        seed:scene.key||art.key,opener,paused,immersive:!direction&&immersive,
+        seed:scene.key||art.key,opener,paused,immersive:!direction&&immersive,onDismiss,
         sequence:list.length>1?{name,index,total:list.length,direction,turn(delta,frozen){
           index=(index+delta+list.length)%list.length;
           display(delta,frozen);
         }}:null});
+      history.replaceState(history.state,'',target);
+      document.title=(story?scene.title:scene.label)+' · Chapter gallery · Emmaus';
     }
     if(index>=0)display(0,paused);
   }
@@ -285,8 +298,8 @@ export default function view(ctx){
   function open(context){
     render(context);
     const requested=context.query?.get('painting');
-    if(requested&&collection==='story'){
-      const item=themedArt(collection,all).find(s=>s.art.key===requested);
+    if(requested){
+      const item=themedArt(collection,all).find(s=>(s.key||s.art.key)===requested)||all.find(s=>s.key===requested);
       if(item)viewShelf(item,viewAll);
     }
     const listen=context.query?.get('listen');

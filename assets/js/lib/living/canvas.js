@@ -3,6 +3,7 @@
 // and timing as the 3D renderer. The full-resolution art remains untouched.
 import {W,H,mw,mh,panels,materialMap,clamp,ease} from './surfaces.js';
 import {stream,Weather} from './weather.js';
+import {CanvasWater} from './water-canvas.js';
 import {NightSky} from './meteors.js';
 
 function layer(){
@@ -49,9 +50,10 @@ export class CanvasPainter {
       watch:point=>sky?.watch(this.weather.time,point),
       aim:point=>sky?.aim(point)
     };
-    this.points=[];this.fibers=[];this.water=[];this.rain=[];
+    this.points=[];this.fibers=[];this.water=null;this.rain=[];
     const [light]=info.light;
     if(ids){
+      if(ids.includes(3)||ids.includes(4))this.water=new CanvasWater(layer(),img,info,ids,preview);
       const g=this.shield=layer(),mask=g.createImageData(mw,mh);
       // Slightly inset the luminous wash around faces and hands. Keep
       // the edges of the source painting at native resolution.
@@ -59,7 +61,6 @@ export class CanvasPainter {
         if(ids[i]===1||ids[i+1]===1||ids[i-1]===1||ids[i+mw]===1||ids[i-mw]===1)continue;
         mask.data[4*i+3]=255;
         const x=(i%mw+.5)*W/mw,y=((i/mw|0)+.5)*H/mh;
-        if((ids[i]===3||ids[i]===4)&&rnd()<.012)this.water.push([x,y,rnd(),ids[i]===4]);
         if(ids[i]>=8&&rnd()<.0038)this.fibers.push([x,y,ids[i]-8,rnd()]);
       }
       g.putImageData(mask,0,0);
@@ -115,15 +116,6 @@ export class CanvasPainter {
       c.globalAlpha=clamp(.069+.063*k+.021*gust);
       c.beginPath();c.ellipse(x+wind*travel*8,y+twist*3,12+3*k,3.5+2*seed,seed*3+twist*.13,0,6.284);c.fill();
     }
-    c.fillStyle='#fffde0';
-    for(const [x,y,a,fall]of this.water){
-      const phase=(t*(fall?1.6:.36)+a)%1;
-      const k=Math.sin(phase*3.14159);
-      c.globalAlpha=k*k*(.064+.18*a+.068*gust);
-      const dx=wind*5*osc(1.37+1.4*a,y);
-      if(fall)c.fillRect(x+dx,y+phase*39-20,3,22*k);
-      else c.fillRect(x+dx,y+1.6*osc(3.1,a),5+24*k,2.2);
-    }
     c.fillStyle=night?'#abc6ff':'#fff6cf';
     for(const [x,y,a,b]of this.points){
       const age=(t/(15+a*16)+b)%1;
@@ -150,11 +142,6 @@ export class CanvasPainter {
           glow(x+wind*44*a+12*osc(1.1,i),y-h*a,h*(.19+.23*a),'#fff1d9',.096*Math.sin(a*3.14));
         }
       }else if(k==='g')glow(x,y,34,'#fff7d5',.15+.14*osc(2.11,x));
-      else if(k==='p'){
-        const f=t*.46%1;
-        c.globalAlpha=.25*Math.sin(f*3.14);
-        c.lineWidth=3;c.strokeStyle='#ddf5ff';c.beginPath();c.ellipse(x,y,78*f,14*f,0,0,6.284);c.stroke();
-      }
     }
     if(sky||info.stars?.length){
       c.fillStyle='#fffdec';
@@ -174,9 +161,11 @@ export class CanvasPainter {
       c.globalAlpha=1;c.drawImage(this.shield.canvas,0,0);
     }
     g.globalCompositeOperation='source-over';g.drawImage(img,0,0,width,height);
+    this.water?.draw(g,t,this.motionScale??1);
     g.globalCompositeOperation='lighter';g.drawImage(c.canvas,0,0,width,height);
   }
   dispose(){
+    this.water?.dispose();
     for(const c of [this.paint,this.shield])if(c)c.canvas.width=c.canvas.height=1;
   }
 }

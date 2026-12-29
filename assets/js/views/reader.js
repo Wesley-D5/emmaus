@@ -1,3 +1,5 @@
+import {shareSelection} from '../lib/share-verses.js';
+import {verseLink,linkedVerses} from '../lib/verse-message.js';
 import {studyRef,studyToken,numbering,compareLines,printedLast} from '../lib/numbering.js';
 import {entryHref} from '../lib/word-tools.js';
 import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
@@ -21,8 +23,8 @@ import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
 import {STORIES} from '../content/word-stories.js';
 import {studyLabel} from '../lib/word-pairs.js';
 import {notesAt,leadNote} from '../lib/reading-notes.js';
-import { toast, copyText, openModal, openPicker, loading, errorBox } from '../lib/ui.js';
-import { bibleTracks, humanAvailable, officialAudio } from '../lib/audio.js';
+import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
+import { bibleTracks, humanAvailable, officialAudio, trackType } from '../lib/audio.js';
 import {queueAt,queueBanner,addToPlaylist,selectedParts} from '../lib/playlist.js';
 import { verseView } from '../lib/verse-view.js';
 import { narrationPlayer } from '../lib/player.js';
@@ -31,7 +33,7 @@ import { editionKey } from '../lib/edition-text.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
-let returnFromSettings=null;
+import {leaveReadingAt,readingPlace,renumber,visiblePlace,preservePlace} from '../lib/reading-place.js';
 export default async function reader(ctx) {
   let art=null,panelStudy=null,mounted=false,afterMount=null,cinema=null,queue=null;
   function centerVerse(node,behavior='instant',unlessVisible=false){
@@ -56,7 +58,7 @@ export default async function reader(ctx) {
   let interlinear = false, speaking = false, loadToken = 0, loadedAt = 0;
 
   // ---------------------------------------------------------------- skeleton
-  const passageBtn = h('button.passage-btn', { 'aria-label': 'Choose a passage', onclick: () => openPicker({ b, onPick: (bi, ch, v) => go(bi, ch, v) }) });
+  const passageBtn = h('button.passage-btn', { 'aria-label': 'Choose a passage', onclick: () => openPicker({ b, c, onPick: go }) });
   const trBtn = h('button.tool-btn.tr-btn', { 'aria-label': 'Translation', onclick: (e) => trMenu(e.currentTarget, false) });
   const parBtn = h('button.tool-btn', { 'aria-label': 'Parallel translation', title: 'Compare side by side', onclick: (e) => trMenu(e.currentTarget, true) });
   const ilBtn = h('button.tool-btn', { 'aria-label': 'Interlinear', title: 'Hebrew / Greek word by word (I)', html: `${icon('lang')}<span>Original</span>`, onclick: () => setInterlinear(!interlinear) });
@@ -81,20 +83,24 @@ export default async function reader(ctx) {
   const el = h('div.reader', bar, h('div.reader-grid', main, curtain, panel), selBar);
   const applyPanelClass = () => el.classList.toggle('panel-open', !!settings.panelOpen);
   const layout = readingLayout(chapterEl);
+  const anchor=preservePlace(chapterEl,()=>({b,c,tr:currentEdition}));
+  const spot=()=>visiblePlace(chapterEl,{b,c,tr:currentEdition,active,playing:+audioNode?.dataset.v});
   studyDivider(el);
   applyPanelClass();
   applyType();
 
   // ---------------------------------------------------------------- navigation
-  function go(bi, ch, v) {
-    location.hash = refHref({ b: bi, c: ch, v: v || null, ce: ch, ve: v || null });
+  function go(bi, ch, v, ve=v) {
+    location.hash = refHref({ b: bi, c: ch, v: v || null, ce: ch, ve: ve || null });
   }
   function step(d) {
     const n = d > 0 ? nextChapter(b, c) : prevChapter(b, c);
     if (n) go(n.b, n.c);
   }
 
+  let readingHash=location.hash;
   async function load(cx, initial = false) {
+    readingHash=location.hash;
     const [bid, ch, v1, v2] = cx.params;
     if (!bid) { const l = lastRead(); location.replace(refHref(chRef(l ? l.b : 42, l ? l.c : 1))); return; }
     const nb = bookIndex(bid);
@@ -117,7 +123,7 @@ export default async function reader(ctx) {
     const keepPlaying = !changed && same && player.state.active && currentEdition===requestedTr;
     if(!keepPlaying && player.state.active)player.stop();
     closeMenu();
-    if (!same) { if (!initial) hideSheet(); sel = new Set(); active = null; activeWord = null; }
+    if (!same) { anchor.cancel();if (!initial) hideSheet(); sel = new Set(); active = null; activeWord = null; }
     updateBar();
     const token = ++loadToken;
     if (!same && !initial) await animate(chapterEl, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dir > 0 ? -28 : 28}px)` }], { duration: 160, easing: 'ease-in' })?.finished.catch(() => {});
@@ -138,6 +144,13 @@ export default async function reader(ctx) {
     }
     if (token !== loadToken) return;
     if (second?.error) { toast(second.error.message, 'alert'); second = null; setSetting('parallel', ''); updateBar(); }
+    if(same&&currentEdition!==requestedTr){
+      const translate=v=>renumber(b,c,v,currentEdition,requestedTr);
+      sel=new Set([...sel].map(translate).filter(v=>v&&verses[v-1]));
+      active=translate(active);
+      if(!sel.has(active))active=[...sel][0]||null;
+      activeWord=null;
+    }
     render();
     chapterEl.getAnimations().forEach((a) => a.cancel());
     if (!same) {
@@ -162,15 +175,16 @@ export default async function reader(ctx) {
       const path=location.hash.split('?')[0];
       history.replaceState(history.state,'',path+(query.size?'?'+query:''));
     }
+    readingHash=location.hash;
     if (fv && fv <= verses.length) {
       const to = clamp(+v2 || fv, fv, verses.length);
-      sel = new Set(); for (let i = fv; i <= to; i++) sel.add(i);
+      sel=new Set(linkedVerses(cx.query.get('verses'),fv,to,verses.length));
       active = fv; paintSelection(); renderPanel(); renderSelBar();
       const revealVerse=()=>requestAnimationFrame(()=>requestAnimationFrame(() => {
         if(token!==loadToken)return;
         const target = $(`[data-v="${fv}"]`, chapterEl);
         centerVerse(target,reduced()||initial?'instant':'smooth');
-        for (let i = fv; i <= to; i++) $(`[data-v="${i}"]`, chapterEl)?.classList.add('flash');
+        for (const i of sel) $(`[data-v="${i}"]`, chapterEl)?.classList.add('flash');
       }));
       if(mounted)revealVerse();else afterMount=revealVerse;
     } else {
@@ -336,35 +350,8 @@ export default async function reader(ctx) {
     const contiguous = list.every((v, i) => i === 0 || v === list[i - 1] + 1);
     return { b, c, v: list[0], ce: c, ve: contiguous ? list[list.length - 1] : list[0] };
   }
-  function selectionText() {
-    const list = selectedList();
-    const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' ');
-    const contiguous = list.every((v, i) => i === 0 || v === list[i - 1] + 1);
-    const label = contiguous ? formatRef(selectionRef()) : `${formatRef(chRef(b, c))}:${list.join(',')}`;
-    return `${body}\n— ${label} (${settings.translation})`;
-  }
   function shareVerses(list){
-    const tr=settings.translation,lines=list.map(v=>[formatRef({...chRef(b,c),v,ve:v}),verses[v-1]||'']);
-    const link=location.href.split('#')[0]+refHref(selectionRef())+'?t='+encodeURIComponent(tr);
-    openModal((box,close)=>{
-      const preview=h('textarea.share-preview',{rows:8,'aria-label':'Message'});
-      const format=h('select',{'aria-label':'Verse format',onchange:update},
-        ...['Separate verses','One passage','Text only'].map(name=>h('option',name)));
-      const include=h('input',{type:'checkbox',onchange:update});
-      function update(){
-        const body=format.selectedIndex===0?lines.map(([r,t])=>r+' ('+tr+')\n'+t).join('\n\n'):
-          format.selectedIndex===1?selectionText():lines.map(([,t])=>t).join('\n\n');
-        preview.value=body+(include.checked?'\n\n'+link:'');
-      }
-      update();
-      box.append(h('div.modal-head',h('h2','Share verses'),h('button.icon-btn',{'aria-label':'Close',onclick:close,html:icon('x')})),
-        h('div.modal-body.share-body',format,preview,h('label',include,' Include a link to the passage'),
-        h('button.btn.btn-accent',{onclick:async()=>{
-          try{if(navigator.share)await navigator.share({text:preview.value});else await copyText(preview.value,'Message copied')}
-          catch(e){if(e.name!=='AbortError')await copyText(preview.value,'Message copied')}
-        }},navigator.share?'Share':'Copy message'),
-        navigator.share?h('button.btn.btn-soft',{onclick:()=>copyText(preview.value,'Message copied')},'Copy message'):null));
-    },{label:'Share verses'});
+    shareSelection({b,c,list,tr:settings.translation,verses,key:passageArt(selectionRef())});
   }
   function renderSelBar() {
     const list = selectedList();
@@ -373,7 +360,7 @@ export default async function reader(ctx) {
     const gs = list.map((v) => gv(b, c, v));
     const marked = gs.every((g) => state.bookmarks[g]);
     const clip=list.length>1&&list.at(-1)-list[0]===list.length-1;
-    const playTitle=clip?'Listen to selected verses':'Listen from verse '+list[0];
+    const playTitle='Listen from verse '+list[0]+(clip?' or play selection':'');
     selBar.replaceChildren(
       h('span.sel-label', list.length === 1 ? formatRef(selectionRef(), { short: true }) : `${list.length} verses`),
       h('div.sel-colors', HL_COLORS.map((col) => h(`button.dot.dot-${col}`, { 'aria-label': `Highlight ${col}`, onclick: (e) => { gs.forEach((g) => setHighlight(g, col)); burstFrom(e.currentTarget, { count: 14, power: 0.45 }); } })),
@@ -385,10 +372,12 @@ export default async function reader(ctx) {
       }}),
       h('button.sel-btn.sel-hear', { 'aria-label':playTitle,title:playTitle,html:icon('volume'),onclick:e=>{
         const start=list[0]-1;
-        const choices=[personal,...bibleTracks(settings.translation,b,c)].filter(t=>t&&t.kind!=='embed');
+        const timed=t=>!!(t.meta||t.onDevice);
+        const choices=[personal,...bibleTracks(settings.translation,b,c)].filter(t=>t&&t.kind!=='embed')
+          .sort((a,z)=>Number(timed(z))-Number(timed(a)));
         popMenu(e.currentTarget,[h('div.menu-title','Read from verse '+list[0]),
           ...choices.map(t=>h('button.menu-item',{onclick:()=>{closeMenu();player.fromVerse(start,t)}},
-            h('b',{html:icon('volume')}),h('span',h('strong',t.name+' · '+(t.kind==='ai'?'AI':t.kind==='owned'?'My audio':'Human')),h('small',t.note)))),
+            h('b',{html:icon('volume')}),h('span',h('strong',t.name+' · '+trackType(t)),h('small',timed(t)?t.note:'Approximate start · '+t.note)))),
           ...(clip?[h('button.menu-item',{onclick:()=>{closeMenu();player.excerpt(start,list.at(-1)-1)}},'Only the selected verses')]:[]),
           h('button.menu-item',{'aria-pressed':String(settings.audioContinue),onclick:ev=>{
             setSetting('audioContinue',!settings.audioContinue);
@@ -399,10 +388,10 @@ export default async function reader(ctx) {
       h('button.sel-btn.sel-write', { title: 'Note', html: icon('pen'), onclick: () => { active = list[0]; tab = 'note'; openPanel(); renderPanel(); } }),
       h('button.sel-btn.sel-add', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
       h(`button.sel-btn.sel-bookmark${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
-      h('button.sel-btn.sel-copy', { title: 'Share or copy verses', 'aria-label':'Share or copy verses', html: icon('copy'), onclick: () => shareVerses(list) }),
+      h('button.sel-btn.sel-copy', { title: 'Share or copy verses', 'aria-label':'Share or copy verses', html: icon('share'), onclick: () => shareVerses(list) }),
       h('button.sel-btn.sel-memory', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
       h('button.sel-btn.sel-playlist', { title:'Add to playlist','aria-label':'Add to playlist',html:icon('list'),onclick:addSelection }),
-      h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
+      h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(verseLink(b,c,list,settings.translation), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
       h('button.sel-btn.sel-actions',{'aria-label':'More verse actions',html:icon('ellipsis'),onclick:e=>{
         const popup=(sel,ic,label)=>h('button.menu-item',{onclick:()=>{closeMenu();$('.sel-'+sel,selBar)?.click()}},h('b',{html:icon(ic)}),h('span',h('strong',label)));
@@ -627,16 +616,7 @@ export default async function reader(ctx) {
     popMenu(anchor, readingControls(applyType));
   }
   function pinPage(){
-    if(!mounted||scrollY<30)return ()=>{};
-    const aim=innerHeight*.38;
-    const near=$$('.v[data-v]',chapterEl).map(n=>({v:n.dataset.v,y:n.getBoundingClientRect().top}))
-      .sort((a,b)=>Math.abs(a.y-aim)-Math.abs(b.y-aim))[0];
-    const id=b+'-'+c;
-    return ()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      if(!near||id!==b+'-'+c||!el.isConnected)return;
-      const node=$('.v[data-v="'+near.v+'"]',chapterEl);
-      if(node)window.scrollBy({top:node.getBoundingClientRect().top-near.y,behavior:'instant'});
-    }));
+    return mounted&&scrollY>20?anchor.pin(spot()):()=>{};
   }
   function applyType() {
     const restore=pinPage();
@@ -808,18 +788,27 @@ export default async function reader(ctx) {
     subscribe('marks', () => { paintSelection(); renderSelBar(); }),
   ];
 
-  const back=returnFromSettings;
-  returnFromSettings=null;
-  if(back&&(!ctx.params[0]||ctx.params[0]===back.book&&+ctx.params[1]===back.chapter)){
-    const query=new URLSearchParams(ctx.query);query.delete('t');
-    history.replaceState(history.state,'','#/read/'+back.book+'/'+back.chapter+(query.size?'?'+query:''));
-    ctx={...ctx,params:[back.book,String(back.chapter)],query};
-    afterMount=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      const node=$('.v[data-v="'+back.verse+'"]',chapterEl);
-      if(node?.isConnected)window.scrollBy({top:node.getBoundingClientRect().top-back.y,behavior:'instant'});
-    }));
+  const back=readingPlace();
+  const sameChapter=back&&ctx.params[0]===BOOKS[back.b].id&&+ctx.params[1]===back.c;
+  const resume=back&&(!ctx.params[0]||sameChapter&&(!ctx.params[2]||back.hash===location.hash))
+    &&!['listen','study','view','range','queue'].some(k=>ctx.query.has(k));
+  if(resume){
+    const query=new URLSearchParams(ctx.query);
+    if(back.hash===location.hash)query.delete('t');
+    query.delete('verses');
+    const path=refHref(chRef(back.b,back.c));
+    history.replaceState(history.state,'',path+(query.size?'?'+query:''));
+    ctx={...ctx,params:[BOOKS[back.b].id,String(back.c)],query};
   }
+  leaveReadingAt(null);
   await load(ctx, true);
+  if(resume){
+    const map=v=>renumber(b,c,v,back.tr,currentEdition);
+    sel=new Set(back.selected.map(map).filter(v=>verses[v-1]));
+    active=map(back.active);if(!sel.has(active))active=[...sel][0]||null;
+    if(sel.size){paintSelection();renderSelBar();renderPanel()}
+    if(back.v)afterMount=()=>anchor.pin(back)();
+  }
 
   return {
     el,
@@ -831,19 +820,24 @@ export default async function reader(ctx) {
       if(e.key==='Escape'&&el.classList.contains('sheet-up')){hideSheet();return}
       if(e.key===' ' && !e.target.closest?.('button,a,[role="button"]')){e.preventDefault();listen();return;}
       if(speaking && (e.key==='['||e.key===']')){e.preventDefault();player.skip(e.key==='['?-1:1);return;}
-      if (e.key.toLowerCase() === 'f') toggleFocus();
+      if(e.key.toLowerCase()==='g'||/^\d$/.test(e.key)){
+        e.preventDefault();openPicker({b,c,onPick:go,initial:/^\d$/.test(e.key)?e.key:''});
+      }
+      else if (e.key.toLowerCase() === 'f') toggleFocus();
       else if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key.toLowerCase() === 'i') setInterlinear(!interlinear);
       else if (e.key.toLowerCase() === 's') togglePanel();
       else if (e.key === 'Escape' && sel.size) { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); }
     },
+    beforeLeave(){
+      if(!mounted||!verses.length)return;
+      const here=spot();
+      leaveReadingAt({b,c,tr:currentEdition,hash:readingHash,selected:selectedList(),active,...(scrollY>20?here:null),
+        focus:here?.v||active||null});
+    },
     destroy() {
-      if(location.hash.startsWith('#/settings')&&scrollY>30){
-        const aim=innerHeight*.38;
-        const node=$$('.v[data-v]',chapterEl).sort((a,b)=>Math.abs(a.getBoundingClientRect().top-aim)-Math.abs(b.getBoundingClientRect().top-aim))[0];
-        if(node)returnFromSettings={book:BOOKS[b].id,chapter:c,verse:node.dataset.v,y:node.getBoundingClientRect().top};
-      }
+      anchor.cancel();
       mounted=false;cinema?.close(false);loadToken++;panelToken++;art?.destroy();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
   };
 }
