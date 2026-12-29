@@ -43,10 +43,10 @@ const sets={
   chariot:     {center:[.703,.389],sun:[.411,.072],motif:'dust',tint:'#0a2834'},
   dawn:        {center:[.705,.499],sun:[.569,.386],motif:'morning',tint:'#0c2b3e'},
   lamps:       {center:[.50,.501],motif:'wicks',tint:'#121831',
-                flames:[[.149,.478],[.257,.431],[.372,.403],[.497,.375],[.635,.405],[.754,.443],[.864,.485]]},
+                flames:[[.267,.434],[.364,.435],[.461,.435],[.568,.415],[.674,.433],[.771,.435],[.868,.435]]},
   lamb:        {center:[.716,.443],sun:[.706,.386],motif:'dust',tint:'#0d2238'},
   gathering:   {center:[.746,.484],sun:[.662,.393],motif:'dawn',tint:'#092735'},
-  dragon:      {center:[.49,.46],sun:[.49,.42],motif:'sky',tint:'#101a41'},
+  dragon:      {center:[.656,.46],sun:[.65,.42],motif:'sky',tint:'#101a41'},
   merchant:    {center:[.755,.436],sun:[.479,.113],motif:'dust',tint:'#121f3c'},
   crosses:     {center:[.731,.465],sun:[.713,.585],motif:'dusk',tint:'#241934'},
   nets:        {center:[.505,.437],sun:[.527,.42],water:[.626,.688,.236,.152],motif:'lake',tint:'#092e44'},
@@ -256,20 +256,20 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     ctx.fillStyle=light;ctx.globalAlpha=opacity;
     ctx.fillRect(x-size,y-size,size*2,size*2);
   }
-  // Seven points are in the photograph. Complete the circlet with
-  // five lights on the near side, including when motion is disabled.
-  const places=key==='dragon'?[[922,163],[939,151],[961,146],[983,151],[1003,163]].map(([x,y])=>[x/1942,y/809]):[];
+  // Ten points are painted into the sky. Complete the circlet with
+  // two lights at its tips, including when motion is disabled.
+  const places=key==='dragon'?[[1146,149],[1426,166]].map(([x,y])=>[x/1942,y/809]):[];
   function brightStars(still=false) {
 
     for(let i=0;i<places.length;i++){
       const [x,y]=places[i];
-      const bow=0;
+
       const twinkle=still?.5:wave(t*.37+i*.27);
-      const r=clamp(ph*(.006+.002*twinkle),1.45,26);
+      const r=clamp(ph*(.012+.003*twinkle),1.45,26);
       ctx.save();
-      ctx.translate(pw*(x-bow*.011),ph*(y+bow*.042));
+      ctx.translate(pw*x,ph*y);
       glow(0,0,r*3.8,'#fffad9',.17+twinkle*.17);
-      ctx.rotate(-.63*bow);
+
       ctx.globalAlpha=.77+.22*twinkle;
       ctx.fillStyle='#fff6b9';
       ctx.beginPath();
