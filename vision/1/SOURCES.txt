@@ -1,0 +1,14 @@
+Emmaus optional on-device viewpoint tracking
+
+vision.js, loader.js and engine.wasm are unmodified vision_bundle.mjs,
+wasm/vision_wasm_internal.js and wasm/vision_wasm_internal.wasm from
+@mediapipe/tasks-vision 1.5.0. The license and notices distributed with
+that package are in LICENSE.txt and NOTICE.txt.
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/1.5.0
+
+eyes.bin is the unmodified MediaPipe Face Landmarker float16 task, version 1.
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+
+Only the optional camera feature requests these resources. No photos, video,
+eye measurements or head poses are stored here or uploaded to Emmaus.
