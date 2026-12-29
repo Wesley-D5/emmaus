@@ -20,7 +20,7 @@ export function verseRail({root,bar,title,playback,onGo,onPick}){
   const control=h('div.rail-control',thumb,slider);
   const el=h('div.verse-rail',marker,control,preview);
   let rows=[],pointer=null,holding=null,committed=-1,hover=-1;
-  let frame=0,box,voice=null,releaseAt=0;
+  let frame=0,box,voice=null,releaseAt=0,layoutWidth=innerWidth;
   const visible=new Set();
   const io=window.IntersectionObserver&&new IntersectionObserver(events=>{
     for(const {target,isIntersecting} of events){
@@ -50,7 +50,9 @@ export function verseRail({root,bar,title,playback,onGo,onPick}){
   }
   function update(){
     frame=0;
-    if(pointer!=null||!rows.length||!el.isConnected)return;
+    // WebKit can issue a scroll before the resize event on rotation.
+    // Never turn the old scroll offset into a verse in the new width.
+    if(innerWidth!==layoutWidth||pointer!=null||!rows.length||!el.isConnected)return;
     const audio=playback();
     const cue=audio.active&&!audio.failed&&!audio.embedded&&!audio.paused&&audio.index>=0;
     if(voice!==cue){voice=cue;el.classList.toggle('reading-voice',cue)}
@@ -112,7 +114,7 @@ export function verseRail({root,bar,title,playback,onGo,onPick}){
   function input(){
     const i=+slider.value;
     if(pointer==null)moveTo(i);
-    else{value(i);peek(i)}
+    else if(hover>=0)slider.value=String(hover);
   }
   // Use the same track bounds for preview and commit. Native range
   // thumbs vary across engines, and WebKit may only send the first input.
@@ -153,28 +155,27 @@ export function verseRail({root,bar,title,playback,onGo,onPick}){
   watch(slider,'pointerleave',()=>{if(pointer==null)cancelPreview()});
   watch(slider,'blur',cancelPreview);
   watch(slider,'keydown',e=>{
-    e.stopPropagation();
-    if(e.key==='Escape'){cancelPreview();slider.blur();return}
+    if(e.key==='Escape'){e.stopPropagation();cancelPreview();slider.blur();return}
     if(e.metaKey||e.ctrlKey||e.altKey||!rows.length)return;
     const page=Math.max(1,Math.round(count()/10));
     const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageUp:page,PageDown:-page,Home:-count(),End:count()}[e.key];
     if(typeof step==='number'){
-      e.preventDefault();
+      e.preventDefault();e.stopPropagation();
       relative(step);
     }
   });
   for(const event of ['wheel','touchmove','pointerdown','keydown']){
     watch(window,event,e=>{
       if(e.target===slider||e.type==='pointerdown'&&!root.contains(e.target))return;
-      if(e.target.closest?.('.menu,.modal,.reader-bar,.study,.sound-dock,.tabbar'))return;
+      if(e.target.closest?.('.menu,.modal,.reader-bar,.study,.study-divider,.sound-dock,.tabbar'))return;
       if(e.type==='keydown'&&!['PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes(e.key))return;
       if(holding!=null){holding=null;schedule()}
     },{capture:true,passive:true});
   }
   watch(window,'scroll',schedule,{passive:true});
-  watch(window,'resize',()=>{box=null;schedule()},{passive:true});
+  watch(window,'resize',()=>{layoutWidth=innerWidth;box=null;schedule()},{passive:true});
   function reset(){
-    cancelPreview();
+    layoutWidth=innerWidth;cancelPreview();
     io?.disconnect();visible.clear();
     committed=-1;holding=null;
     rows=Array.from(root.querySelectorAll('.v[data-v]')).filter(node=>node.querySelector('.vt')?.textContent.trim())
@@ -206,6 +207,7 @@ export function verseRail({root,bar,title,playback,onGo,onPick}){
       if(i<0||rows[i].v!==v)return false;
       moveTo(i);return true;
     },
+    get current(){return rows[committed]?.v},
     get pinned(){return holding==null?null:rows[holding]?.v},
     destroy(){lifetime.abort();io?.disconnect();visible.clear();cancelAnimationFrame(frame)}
   };

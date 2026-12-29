@@ -98,11 +98,12 @@ export default async function reader(ctx) {
   const layout = readingLayout(chapterEl);
   const anchor=preservePlace(chapterEl,()=>({b,c,tr:currentEdition}));
   const spot=()=>visiblePlace(chapterEl,{b,c,tr:currentEdition,active:rail?.pinned||active,playing:+audioNode?.dataset.v});
-  let memoryTimer=0;
+  let memoryTimer=0,windowWidth=innerWidth,lastPoint=null;
   function recordPlace(){
     clearTimeout(memoryTimer);
     if(!mounted||!verses.length||!chapterEl.isConnected||el.hasAttribute('aria-busy'))return;
     const point=scrollY>20?spot():null;
+    if(!cinema)lastPoint=point;
     const at=cinema&&player.state.index>=0?player.state.index+1:scroller.active&&rail.pinned||point?.v||1;
     rememberVerse(b,c,at,currentEdition);
     return point;
@@ -112,7 +113,21 @@ export default async function reader(ctx) {
     if(!cinema)memoryTimer=setTimeout(recordPlace,520);
   }
   function onHidden(){if(document.hidden)recordPlace()}
-  studyDivider(el);
+  // Resizing has already rewrapped lines when resize fires. Look back
+  // to the last stable reading position, never at the new line under it.
+  function reflowPage(){
+    if(windowWidth===innerWidth)return;
+    windowWidth=innerWidth;
+    if(!mounted||!verses.length||cinema||viewingArt()||el.hasAttribute('aria-busy'))return;
+    const last=lastPoint?.b===b&&lastPoint.c===c&&lastPoint.tr===currentEdition?lastPoint:null;
+    const v=player.state.active&&!settings.audioFollow&&last?last.v:rail.current;
+    if(!v||scrollY<=20&&(!rail.pinned||v===1))return;
+    scroller.cancel();
+    const fraction=last?.v===v?clamp(last.y/last.height,.25,.56):.33;
+    rail.indicate(v);
+    anchor.pin({b,c,v,tr:currentEdition,fraction,y:innerHeight*fraction})();
+  }
+  studyDivider(el,pinPage);
   applyPanelClass();
   applyType();
 
@@ -150,7 +165,7 @@ export default async function reader(ctx) {
     const keepPlaying = !changed && same && player.state.active && currentEdition===requestedTr;
     if(!keepPlaying && player.state.active)player.stop();
     closeMenu();
-    if (!same) { anchor.cancel();if (!initial) hideSheet(); sel = new Set(); active = null; activeWord = null; }
+    if (!same) { lastPoint=null;anchor.cancel();if (!initial) hideSheet(); sel = new Set(); active = null; activeWord = null; }
     updateBar();
     clearTimeout(memoryTimer);scroller.cancel();
     const token = ++loadToken;
@@ -438,7 +453,7 @@ export default async function reader(ctx) {
       h('button.sel-btn.sel-add', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
       h(`button.sel-btn.sel-bookmark${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
       h('button.sel-btn.sel-copy', { title: 'Share or copy verses', 'aria-label':'Share or copy verses', html: icon('share'), onclick: () => shareVerses(list) }),
-      h('button.sel-btn.sel-memory', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
+      h('button.sel-btn.sel-memory', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget.offsetWidth?e.currentTarget:$('.sel-actions',selBar), { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
       h('button.sel-btn.sel-playlist', { title:'Add to playlist','aria-label':'Add to playlist',html:icon('list'),onclick:addSelection }),
       h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(verseLink(b,c,list,settings.translation), 'Link copied') }),
       h('button.sel-btn.sel-study', { title: 'Study', html: `${icon('sparkle')}<span>Study</span>`, onclick: () => { active = list[0]; openPanel(); renderPanel(); } }),
@@ -463,7 +478,10 @@ export default async function reader(ctx) {
   }
   function openPanel(){
     if(settings.readerFocus)toggleFocus();
-    if(!settings.panelOpen){setSetting('panelOpen',true);applyPanelClass();updateBar()}
+    if(!settings.panelOpen){
+      const restore=narrow()?null:pinPage();
+      setSetting('panelOpen',true);applyPanelClass();updateBar();restore?.();
+    }
     if(narrow())el.classList.add('sheet-up');
   }
   function showChapterStudy(){
@@ -484,7 +502,8 @@ export default async function reader(ctx) {
   function togglePanel() {
     if (settings.readerFocus) {openPanel();renderPanel();return;}
     const open = !settings.panelOpen || (matchMedia('(max-width: 1099px)').matches && !el.classList.contains('sheet-up'));
-    setSetting('panelOpen', open); applyPanelClass(); updateBar();
+    const restore=narrow()?null:pinPage();
+    setSetting('panelOpen', open); applyPanelClass(); updateBar();restore?.();
     if(open&&narrow())el.classList.add('sheet-up');else hideSheet();
     if (open) renderPanel();
   }
@@ -914,6 +933,8 @@ export default async function reader(ctx) {
     el,
     mounted(){
       mounted=true;art?.mount();layout.schedule();rail.schedule();afterMount?.();afterMount=null;
+      windowWidth=innerWidth;
+      addEventListener('resize',reflowPage,{passive:true});
       addEventListener('scroll',queuePlace,{passive:true});
       addEventListener('pagehide',recordPlace);
       document.addEventListener('visibilitychange',onHidden);
@@ -944,6 +965,7 @@ export default async function reader(ctx) {
         focus:here?.v||active||null});
     },
     destroy() {
+      removeEventListener('resize',reflowPage);
       removeEventListener('scroll',queuePlace);
       removeEventListener('pagehide',recordPlace);
       document.removeEventListener('visibilitychange',onHidden);

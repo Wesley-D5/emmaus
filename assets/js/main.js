@@ -8,7 +8,7 @@ import {startProgress} from './lib/progress.js';
 import { h, $, $$ } from './lib/dom.js';
 import { icon, LOGO } from './lib/icons.js';
 import { settings, setSetting, subscribe } from './lib/store.js';
-import { reveal, viewTransition, applyMotionPreference, reduced } from './lib/motion.js';
+import { reveal, endReveals, viewTransition, applyMotionPreference, reduced } from './lib/motion.js';
 import { initPopovers, openPalette, openPicker, openShortcuts, hydrateWords, modalOpen, errorBox, toast } from './lib/ui.js';
 
 const view = $('#view');
@@ -283,7 +283,7 @@ async function navigate() {
     if(old)routeDirection(old.route.nav,route.nav,depth<priorDepth,old.instance.el,instance.el);
     current = { route, mod, instance, path };
     await viewTransition(() => {
-      old?.instance?.destroy?.();
+      endReveals();old?.instance?.destroy?.();
       view.replaceChildren(instance.el);
       if(!restoreStudyEdition(view,location.hash)&&!resumeReturn(view,backPlace))window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       setActiveNav(route.nav);
@@ -309,7 +309,7 @@ const titleOf = (inst) => (inst?.title ? `${inst.title} · ${CONFIG.name}` : `${
 // ---------------------------------------------------------------- keyboard
 addEventListener('keydown', (e) => {
   if(document.querySelector('dialog[open]'))return;
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  const typing = document.activeElement?.matches('input:not(.rail-input),textarea,select') || document.activeElement?.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();if(!modalOpen()){closeSheet();openPalette()}return;
   }
@@ -350,7 +350,14 @@ initPopovers();
 subscribe('storage-failed',()=>toast('Changes could not be saved. Save a backup in Settings before closing.','alert'));
 subscribe('settings', (key) => { if (key === 'theme') applyTheme(); if (key === 'accent') applyAccent(); if (key === 'reduceMotion') applyMotionPreference(); });
 addEventListener('hashchange', navigate);
-addEventListener('resize', () => setActiveNav(current?.route?.nav || ''));
+// Changes to the mobile address bar and software keyboard only affect height.
+let navWidth=innerWidth,navFrame=0;
+addEventListener('resize',()=>{
+  if(navWidth===innerWidth||navFrame)return;
+  navFrame=requestAnimationFrame(()=>{
+    navFrame=0;navWidth=innerWidth;setActiveNav(current?.route?.nav||'');
+  });
+},{passive:true});
 document.fonts?.ready.then(() => setActiveNav(current?.route?.nav || ''));
 // The home-screen app always launches at its start page, and a phone drops it from memory quickly:
 // pick up where the reader was if they were here in the last half hour.

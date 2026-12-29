@@ -8,11 +8,14 @@ export function applyMotionPreference() { document.documentElement.classList.tog
 
 // ---- reveal on scroll -------------------------------------------------------
 let io = null;
+// Drop old route nodes, including items far below the fold that never
+// entered the viewport. Incremental lesson reveals keep their observer.
+export function endReveals(){io?.disconnect();io=null}
 export function reveal(root = document) {
   const els = root.querySelectorAll('[data-reveal]:not(.in), .split-target:not(.in)');
   if (reduced() || !('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('in')); return; }
-  io ||= new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  io ||= new IntersectionObserver((entries,observer) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); observer.unobserve(e.target); }
   }, { rootMargin: '0px 0px -7% 0px', threshold: 0.06 });
   els.forEach((el) => io.observe(el));
 }
@@ -42,7 +45,7 @@ export function splitWords(el, delay = 0) {
 export function animate(el, keyframes, opts) {
   if (!el || !el.animate) return null;
   const o = typeof opts === 'number' ? { duration: opts } : { ...opts };
-  if (reduced()) o.duration = 1;
+  if (reduced()) { o.duration=1;o.delay=0;o.iterations=1; }
   o.easing ||= 'cubic-bezier(.16,1,.3,1)'; o.fill ||= 'both';
   return el.animate(keyframes, o);
 }
@@ -55,6 +58,7 @@ export function countUp(el, to, { dur = 1500, format = (n) => Math.round(n).toLo
   const t0 = performance.now();
   const tick = (t) => {
     const p = Math.min(1, (t - t0) / dur);
+    if(!el.isConnected||reduced()){el.textContent=format(to);return}
     const e = 1 - Math.pow(1 - p, 4);
     el.textContent = format(to * e);
     if (p < 1) requestAnimationFrame(tick);
@@ -104,9 +108,18 @@ function fxCanvas() {
   const c = document.createElement('canvas'); c.className = 'fx-canvas';
   document.body.append(c);
   const ctx = c.getContext('2d');
-  const size = () => { const d = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
-  size(); addEventListener('resize', size);
-  fx = { c, ctx, parts: [], running: false };
+  c.setAttribute('aria-hidden','true');
+  function size(){
+    // A burst only needs a short-lived surface, even on an ultrawide.
+    const d=Math.min(2,devicePixelRatio||1,Math.sqrt(4200000/Math.max(1,innerWidth*innerHeight)));
+    c.width=Math.ceil(innerWidth*d);c.height=Math.ceil(innerHeight*d);
+    c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
+    ctx.setTransform(d,0,0,d,0,0);
+  }
+  size();addEventListener('resize',size);
+  fx = { c, ctx, parts: [], running:false, release(){
+    removeEventListener('resize',size);c.remove();c.width=c.height=1;fx=null;
+  }};
   return fx;
 }
 /** Burst of light particles from a point (viewport coordinates). */
@@ -119,13 +132,20 @@ export function burst(x, y, { count = 70, colors = ['#f9df9b', '#ecbb4f', '#ffff
   }
   if (f.running) return;
   f.running = true;
-  const step = () => {
+  let previous=performance.now();
+  const step = now => {
     const { ctx, parts } = f;
+    if(reduced()||document.hidden||now-previous>600)return f.release();
+    // Integrate in units of a 60 Hz frame. Gravity, drag and lifespan
+    // stay consistent on standard and high-refresh displays.
+    const dt=Math.max(0,Math.min(3,(now-previous)*.06)),drag=.975**dt;
+    previous=now;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     ctx.globalCompositeOperation = 'lighter';
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
-      p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.16; p.x += p.vx; p.y += p.vy; p.life -= p.decay; p.spin += 0.2;
+      p.vx*=drag;p.vy=p.vy*drag+6.4*(1-drag);
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=p.decay*dt;p.spin+=.2*dt;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
@@ -137,7 +157,7 @@ export function burst(x, y, { count = 70, colors = ['#f9df9b', '#ecbb4f', '#ffff
       } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, 6.283); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
-    if (parts.length) requestAnimationFrame(step); else { f.running = false; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+    if(parts.length)requestAnimationFrame(step);else f.release();
   };
   requestAnimationFrame(step);
 }

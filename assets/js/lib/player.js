@@ -1,6 +1,7 @@
 // One player for chapters and classes. Cues are zero-based. Only a matching
 // edition can play. A browser voice is an explicit opt-in and is always labelled.
 import { h, $, $$, clamp } from './dom.js';
+import { seekPreview } from './seek-preview.js';
 import { icon } from './icons.js';
 import { toast } from './ui.js';
 import { settings, setSetting, POSITION_KEY, readPositions, emit } from './store.js';
@@ -73,6 +74,14 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   const retry=h('div.sound-retry',{hidden:true});
   const announcement=h('span.sr',{role:'status','aria-live':'polite'});
   const dock=h('div.sound-dock',{role:'region','aria-label':gallery?'Gallery player':journey?'Journey player':lesson?'Lesson player':'Bible player',hidden:true},row,timeline,embedded,retry,announcement);
+  const peek=seekPreview(dock,slider,fraction=>{
+    if(!readyToSeek()||usingDevice())return;
+    const time=Math.min(duration*fraction,Math.max(0,duration-.04));
+    const i=cueAt(marks,time);
+    const heading=i<0?item.title:gallery||journey?item.cueLabel?.(i)||item.title:
+      lesson?item.sectionLabel?.(i)||'Line '+(i+1):item.title+':'+(i+1);
+    return {index:i,heading,time,line:i<0?'':item.lines?.[i]?.trim()||''};
+  });
   root.append(dock);
   const mainPlay=h('button.listen-now',{onclick:()=>toggle()});
   const choose=h('button.voice-choice',{'aria-label':'Choose narrator',onclick:e=>voices(e.currentTarget)});
@@ -249,7 +258,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     loadedBlob=null;
     embedded.replaceChildren();
     retry.replaceChildren();
-    seekingTo=null; dragging=false;
+    seekingTo=null; dragging=false;peek.clear();
     if(active)clearMedia();
   }
   function stop(keepTimer=false,save=true){
@@ -672,12 +681,22 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     }
     menu.open(anchor,rows);
   }
+  slider.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||!readyToSeek())return;
+    const step=e.shiftKey?15:5;
+    const delta={ArrowRight:step,ArrowLeft:-step,ArrowUp:step,ArrowDown:-step,PageUp:30,PageDown:-30}[e.key];
+    if(typeof delta!=='number')return;
+    e.preventDefault();e.stopPropagation();
+    dragging=false;sectionPause=-1;parked=false;
+    seekTo(position+delta);
+  });
+  slider.setAttribute('aria-description','Use the arrow keys to move 5 seconds, or hold Shift to move 15 seconds.');
   slider.addEventListener('input',()=>{
-    dragging=true;
+    dragging=true;peek.update();
     now.textContent=fmtTime(+slider.value*duration/10000);
     paintTime();
   });
-  const commitSeek=()=>{if(dragging){dragging=false;sectionPause=-1;parked=false;seekTo(+slider.value*duration/10000);}};
+  const commitSeek=()=>{peek.clear();if(dragging){dragging=false;sectionPause=-1;parked=false;seekTo(+slider.value*duration/10000);}};
   slider.addEventListener('change',commitSeek);
   slider.addEventListener('pointercancel',()=>{dragging=false;paintTime();});
   const save=()=>remember(true);

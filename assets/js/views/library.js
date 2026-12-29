@@ -6,7 +6,6 @@ import { icon } from '../lib/icons.js';
 import { BOOKS, SECTIONS, bookIndex, parseRef, formatRef, refHref, chapterCount } from '../lib/ref.js';
 import { getPassage, localId } from '../lib/bible.js';
 import { settings, setSetting, bookReadCount, isRead, state } from '../lib/store.js';
-import { onVisible } from '../lib/motion.js';
 import { ring } from '../lib/ui.js';
 
 const ids = (s) => s.split(' ').map((id) => BOOKS.findIndex((b) => b.id === id));
@@ -115,7 +114,7 @@ async function bookPage(b) {
     // outline: a proportional bar plus the parts
     const parts = intro.outline.map((p) => { const r = parseRef(p.range); return { ...p, r, w: r ? Math.max(1, (r.ce ?? r.c) - r.c + 1) : 1 }; });
     const bar = h('div.outline-bar', parts.map((p, i) => h('i', { title: `${p.label} · ${p.range}`, style: { '--w': p.w, '--i': i, '--k': parts.length > 1 ? 1 - i / (parts.length - 1) * 0.75 : 1 } })));
-    onVisible(bar, () => bar.classList.add('in'));
+    bar.dataset.reveal='';
     left.append(h('section.card.book-card', { 'data-reveal': '' }, h('h2', 'How it’s built'), bar,
       h('div.outline', parts.map((p) => h('a', { href: p.r ? refHref(p.r) : `#/read/${book.id}/1` },
         h('small', p.r ? formatRef(p.r, { short: true }) : p.range), h('div', h('b', p.label), h('span', p.text)))))));

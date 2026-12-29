@@ -1,6 +1,7 @@
 // Responsive typesetting. Preserve one semantic, selectable copy of every verse.
 import { h, $, $$, clamp } from './dom.js';
 import { settings, setSetting } from './store.js';
+import { restoringReading } from './reading-place.js';
 import { icon } from './icons.js';
 
 export const READING = {
@@ -74,7 +75,7 @@ export function readingLayout(root) {
     if(!nodes.length) return;
     const focus=document.activeElement;
     const note=$('.numbering-note',body);
-    const anchor=body===oldBody && !root.classList.contains('preview-sheet') && body.getBoundingClientRect().top<0 ?
+    const anchor=!restoringReading() && body===oldBody && !root.classList.contains('preview-sheet') && body.getBoundingClientRect().top<0 ?
       nodes.find(v=>v.dataset.v===root.dataset.place&&v.getBoundingClientRect().bottom>=0&&v.getBoundingClientRect().top<=innerHeight)
         ||nodes.find(v=>v.getBoundingClientRect().bottom>innerHeight*.34) : null;
     const y=anchor?.getBoundingClientRect().top;
@@ -251,7 +252,8 @@ export function readingControls(change, compact=true, mode="bible") {
 
 // Keep the side panel useful at many sizes. A keyboard user can resize it
 // with the arrow keys, or restore the flexible width with Home.
-export function studyDivider(el) {
+export function studyDivider(el,pinPage) {
+  let restore=null;
   let dragging=false, left=0, start=0, max=700;
   const grid=$('.reader-grid',el);
   const handle=h('button.study-divider',{role:'separator', 'aria-label':'Resize study panel',
@@ -263,12 +265,12 @@ export function studyDivider(el) {
     if(persist)setSetting('studyWidth',width);
     handle.setAttribute('aria-valuenow',String(width||Math.round(clamp(innerWidth*.255,345,540))));
   };
-  const reset=()=>update(0,true);
+  const reset=()=>{const done=pinPage();update(0,true);done()};
   const size=()=>$('.study',el).getBoundingClientRect().width;
   update(+settings.studyWidth||0);
   handle.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
-    dragging=true;
+    restore=pinPage();dragging=true;
     start=size(); left=e.clientX; max=grid.clientWidth*.46;
     document.body.classList.add('resizing-study');
     handle.setPointerCapture(e.pointerId);
@@ -276,13 +278,14 @@ export function studyDivider(el) {
   handle.addEventListener('pointermove',e=>{if(dragging)update(Math.min(max,start+left-e.clientX));});
   handle.addEventListener('lostpointercapture',()=>{
     dragging=false;document.body.classList.remove('resizing-study');update(size(),true);
+    restore?.();restore=null;
   });
   handle.addEventListener('dblclick',reset);
   handle.addEventListener('keydown',e=>{
     if(!['ArrowLeft','ArrowRight','Home','Enter'].includes(e.key))return;
     e.stopPropagation();e.preventDefault();
     if(e.key==='Home'||e.key==='Enter')reset();
-    else update(Math.min(grid.clientWidth*.46,size()+(e.key==='ArrowLeft'?24:-24)),true);
+    else {const done=pinPage();update(Math.min(grid.clientWidth*.46,size()+(e.key==='ArrowLeft'?24:-24)),true);done()}
   });
   grid.insertBefore(handle,$('.study',grid));
 }

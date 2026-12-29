@@ -49,7 +49,9 @@ export function preservePlace(root,edition){
       const node=root.querySelector('.v[data-v="'+v+'"]')||
         Array.from(root.querySelectorAll('.v[data-v]')).find(x=>+x.dataset.v>=v);
       if(!node)return;
-      const y=Math.min(target.y,innerHeight*.78);
+      // During a resize keep a screen fraction, even through a run of
+      // intermediate widths from split view or a phone rotating.
+      const y=target.fraction!=null?Math.max(104,innerHeight*target.fraction):Math.min(target.y,innerHeight*.78);
       const diff=node.getBoundingClientRect().top-y;
       if(Math.abs(diff)>1)window.scrollBy({top:diff,behavior:'instant'});
     }
