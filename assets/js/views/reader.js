@@ -6,6 +6,7 @@ import {studyRef,studyToken,numbering,compareLines,printedLast} from '../lib/num
 import {entryHref} from '../lib/word-tools.js';
 import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
 import {readingAt,learningHref} from '../lib/reading-notes.js';
+import { peek } from '../lib/living/peek.js';
 import { painting, artThumb } from '../lib/painting.js';
 import { expandArt,viewingArt,openArt } from '../lib/art-lens.js';
 import { storyArt,storyTitle,passageArt } from '../lib/story-art.js';
@@ -28,6 +29,7 @@ import {notesAt,leadNote} from '../lib/reading-notes.js';
 import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
 import { bibleTracks, humanAvailable, officialAudio, trackType } from '../lib/audio.js';
 import {queueAt,queueBanner,addToPlaylist,selectedParts} from '../lib/playlist.js';
+import { effectsFor } from '../lib/art-motion.js';
 import { verseView } from '../lib/verse-view.js';
 import { narrationPlayer } from '../lib/player.js';
 import { ownTrack, personalDialog } from '../lib/personal-audio.js';
@@ -37,7 +39,7 @@ const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
 import {leaveReadingAt,readingPlace,renumber,visiblePlace,preservePlace} from '../lib/reading-place.js';
 export default async function reader(ctx) {
-  let art=null,panelStudy=null,mounted=false,afterMount=null,cinema=null,queue=null;
+  let art=null,panelStudy=null,mounted=false,afterMount=null,cinema=null,queue=null,picture=null;
   function centerVerse(node,behavior='instant',unlessVisible=false){
     if(!node?.isConnected)return;
     const rect=node.getBoundingClientRect();
@@ -165,6 +167,8 @@ export default async function reader(ctx) {
 
     const fv = clamp(Math.trunc(+v1)||0,0,verses.length);
     const immersive=cx.query.get('view')==='verse';
+    const supplied=cx.query.get('painting');
+    if(!same||immersive)picture=immersive&&/^[a-z0-9-]+$/.test(supplied||'')&&effectsFor(supplied)?supplied:null;
     if (cx.query.get('listen')==='1'||immersive) {
       if(queue){
         queue.record();
@@ -173,7 +177,7 @@ export default async function reader(ctx) {
       else if(fv)player.start(fv-1,{fresh:true});
       else player.start();
       const query=new URLSearchParams(cx.query);
-      query.delete('listen');query.delete('range');if(immersive)query.delete('view');
+      query.delete('listen');query.delete('range');if(immersive){query.delete('view');query.delete('painting')}
       const path=location.hash.split('?')[0];
       history.replaceState(history.state,'',path+(query.size?'?'+query:''));
     }
@@ -227,15 +231,20 @@ export default async function reader(ctx) {
     return cls.join(' ');
   }
   const symbol=id=>h('i',{'aria-hidden':'true',html:icon(id)});
+  let stopLooking;
+  function removeArt(){
+    stopLooking?.();stopLooking=null;art?.destroy();art=null;
+  }
   function updateArt(){
     const target=$('.ch-paint',chapterEl);
     if(!target)return;
     if(settings.readerFocus||!settings.readerArt){
-      art?.destroy();art=null;target.replaceChildren();return;
+      removeArt();target.replaceChildren();return;
     }
     if(!art){
       art=painting(storyArt(b,c),{seed:BOOKS[b].id+c});
       target.replaceChildren(art.el);
+      stopLooking=peek(target.closest('.ch-head'),art,$('.ch-tilt',chapterEl),$('.ch-moving',chapterEl));
       if(mounted)art.mount();
     }
   }
@@ -253,7 +262,7 @@ export default async function reader(ctx) {
   function render() {
     const bk = BOOKS[b];
     const greek = b >= 39;
-    art?.destroy();art=null;
+    removeArt();
     const sub=storyTitle(b,c)||outlineAt(b,c)?.label||'';
     const version=translation(settings.translation).name+(settings.parallel?' · '+translation(settings.parallel).name:'');
     const text=h('div.ch-name',
@@ -263,11 +272,17 @@ export default async function reader(ctx) {
     const quick=h('div.ch-guide-tools',
       h('button.ch-guide-open',{onclick:showChapterStudy,title:'Chapter study','aria-label':'Study this chapter'},symbol('target'),h('span','Study')),
       h('a.ch-map-open',{href:chapterMap(b,c),title:'Open in the atlas','aria-label':'Open in the atlas'},symbol('map'),h('span','Map')));
-    const illustration={title:title(),caption:sub,seed:bk.id+c};
+    const illustration={title:title(),caption:sub,seed:bk.id+c,readAlong:openVerseView};
+    const along=h('button.ch-along.art-expand',{type:'button',title:'Read along in full screen',
+      'aria-label':'Read along in full screen',onclick:openVerseView},symbol('quote'),h('span','Read along'));
     const panorama=h('button.ch-world.art-expand',{title:'Full screen panorama','aria-label':'Explore chapter panorama',type:'button',
       onclick:e=>openArt(storyArt(b,c),{...illustration,immersive:true,opener:e.currentTarget})},symbol('compass'),h('span','Panorama'));
+    const tilt=h('button.ch-tilt.art-expand',{type:'button',hidden:true},symbol('tilt'));
+    const tools=h('div.ch-art-actions',along,panorama,tilt,expandArt(storyArt(b,c),illustration));
+    const label=text.firstElementChild;
+    text.prepend(h('div.ch-eyebrow',label,tools));
     const head=h('header.ch-head',{'data-color':SECTIONS[bk.sec].color},
-      h('div.ch-paint'),text,expandArt(storyArt(b,c),illustration),panorama,h('div.ch-controls',player.strip,quick));
+      h('div.ch-paint'),text,h('span.ch-moving',{role:'status',hidden:true}),h('div.ch-controls',player.strip,quick));
     const body = h(`div.verses${settings.parallel && !interlinear ? '.parallel' : ''}${interlinear ? '.interlinear' : ''}`, { 'data-layout': settings.layout, class: settings.verseNumbers ? '' : 'no-nums' });
     body.setAttribute('aria-label',title()+' · '+version);
     const aligned=compareLines(b,c,settings.translation,settings.parallel,second);
@@ -703,7 +718,7 @@ export default async function reader(ctx) {
     },autoplay);
   }
   function verseData(){
-    return {b,c,edition:currentEdition,verses,ref:queue?.label||title(),queue,first:queue?.clip?.first??(sel.size?selectedList()[0]-1:0)};
+    return {b,c,picture,edition:currentEdition,verses,ref:queue?.label||title(),queue,first:queue?.clip?.first??(sel.size?selectedList()[0]-1:0)};
   }
   function openVerseView(){
     if(cinema||!verses?.length)return;
@@ -711,7 +726,7 @@ export default async function reader(ctx) {
     const focus=document.activeElement;
     cinema=verseView({player,
       onClose:(restore,current)=>{
-        cinema=null;
+        cinema=null;picture=null;
         if(restore&&mounted){
           if(focus?.isConnected)focus.focus({preventScroll:true});
           const node=current>=0?$('.v[data-v="'+(current+1)+'"]',chapterEl):null;
@@ -844,6 +859,6 @@ export default async function reader(ctx) {
     },
     destroy() {
       anchor.cancel();
-      mounted=false;cinema?.close(false);loadToken++;panelToken++;art?.destroy();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
+      mounted=false;cinema?.close(false);loadToken++;panelToken++;removeArt();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
   };
 }

@@ -6,6 +6,7 @@ import {painting,artDescription,artCenter} from './painting.js';
 import {icon} from './icons.js';
 import {reduced} from './motion.js';
 import {motionControls} from './living/controls.js';
+import {tiltPreferred,preferTilt} from './living/peek.js';
 import {orientation} from './living/tilt.js';
 import {magnifier} from './living/magnifier.js';
 
@@ -18,7 +19,7 @@ export function expandArt(key,options={}) {
   btn.className='art-expand';
   return btn;
 }
-export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,opener=document.activeElement,sequence=null,paused=false,immersive=false,onDismiss=null}={}) {
+export function openArt(key,{title='Illustration',alt='',spots=[],caption='',start=-1,seed='',reading=null,readAlong=null,opener=document.activeElement,sequence=null,paused=false,immersive=false,onDismiss=null}={}) {
   closeLast?.();
   let dead=false,index=-1,zoom=1,x=0,y=0,width=0,height=0,w=0,hh=0,max=5;
   let drag,frame=0,lastTap=null,startFrame=0;
@@ -81,7 +82,16 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       pause.replaceChildren(glyph(live.paused?'play':'pause'));
     }
     art.el.addEventListener('paintingstate',showPause,opts);showPause();
-    const bar=h('div.world-buttons',canTilt?tilt:null,pause,home,leave);
+    const startReading=readAlong||(/^#\/read\//.test(reading?.href||'')?()=>{
+      const [base,query]=reading.href.split('?');
+      const params=new URLSearchParams(query||'');
+      params.set('view','verse');
+      if(/^[a-z0-9-]+$/.test(key))params.set('painting',key);
+      window.location.hash=base+'?'+params;
+    }:null);
+    const sing=startReading?h('button.world-follow',{type:'button','aria-label':'Read along',title:'Read along',
+      onclick:()=>{finish();startReading()}},glyph('quote'),h('span','Read along')):null;
+    const bar=h('div.world-buttons',sing,canTilt?tilt:null,pause,home,leave);
     const ui=h('div.world-controls',bar,hint);
     if(key==='dragon'||key==='dreamer')ui.classList.add('left-tools');
     const sensor=orientation(move,()=>{
@@ -89,6 +99,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       announce('Tilt unavailable here. Drag to explore.',true);
     });
     function setTilt(value){
+      preferTilt(value);
       tilted=value;
       tilt.setAttribute('aria-pressed',String(value));
       tilt.lastChild.textContent=value?'Tilt on':'Enable tilt';
@@ -181,6 +192,9 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       else if(entered)exitWorld();
     },opts);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)sensor.reset()},opts);
+    if(canTilt&&tiltPreferred()&&!reduced()){
+      sensor.start(false).then(on=>{if(on&&!session.signal.aborted){setTilt(true);guide()}});
+    }
     fitWorld();leave.focus({preventScroll:true});
     // A CSS viewport cover is retained on iPhone and in embedded tabs.
     try{if(document.fullscreenEnabled)area.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{})}catch{}

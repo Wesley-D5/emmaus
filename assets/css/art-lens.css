@@ -131,3 +131,88 @@ html:has(.art-lens[open]) { overflow:hidden;overscroll-behavior:none; }
 @media(max-width:640px){
   .reader:not(.reading-focus,.plain-heading) .ch-head>.art-expand.ch-world {right:54px;width:36px;padding:0}
 }
+
+.ch-head>.ch-art-actions {
+ position:absolute;top:clamp(12px,1.2vw,24px);right:clamp(12px,1.3vw,26px);display:flex;align-items:center;gap:7px;z-index:3;
+}
+.ch-head .ch-art-actions .art-expand {position:static;gap:8px;font:570 14px var(--font-ui);border-radius:30px}
+.ch-head .ch-art-actions :is(.ch-along,.ch-world),
+.art-lens .world-controls .world-follow {padding-inline:15px;gap:8px;width:auto}
+.ch-head .ch-art-actions .ch-along svg,.world-follow svg {color:#ffdc99}
+@container reading (max-width:960px){
+ .ch-head .ch-art-actions button.ch-world {width:44px;padding:0}
+ .ch-head .ch-art-actions .ch-world span {display:none}
+}
+@container reading (max-width:700px){
+ .ch-head>.ch-art-actions {top:10px;right:10px;gap:4px}
+ .ch-head .ch-art-actions button.ch-along {width:44px;padding:0}
+ .ch-head .ch-art-actions .ch-along span {display:none}
+}
+@container reading (max-width:480px){
+ .ch-head>.ch-art-actions {top:7px;right:8px;gap:5px}
+ .ch-head .ch-art-actions button.art-expand {width:36px;height:36px}
+ .ch-head .ch-art-actions button.art-expand svg {width:16px;height:16px}
+}
+@media(max-width:550px){
+ .art-lens .world-controls :is(.world-follow,.world-tilt) {padding-inline:0;width:44px}
+ .world-controls .world-buttons {gap:6px}
+ .world-buttons :is(.world-follow,.world-tilt) span {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+
+/* Keep the viewing controls on the reading side of the composition. */
+.ch-eyebrow,.ch-eyebrow .ch-art-actions {display:flex;align-items:center;flex:none}
+.ch-eyebrow {gap:clamp(10px,1.6cqw,26px);min-height:26px;position:relative;z-index:2;line-height:1}
+.ch-eyebrow .ch-art-actions {gap:1px;border-left:1px solid #ffe4ac42;padding-left:clamp(7px,.84cqw,14px);margin-block:-6px}
+.reader:not(.reading-focus,.plain-heading) .ch-head .ch-eyebrow .ch-kicker {max-width:none;white-space:nowrap}
+.reader:is(.reading-focus,.plain-heading) .ch-eyebrow {justify-content:center}
+.reader:is(.reading-focus,.plain-heading) .ch-art-actions {display:none}
+.ch-head .ch-eyebrow .ch-art-actions .art-expand {
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;color:#ffeed0;
+ background:transparent;box-shadow:none;font-size:clamp(13px,.71vw,19px);padding:0;
+ backdrop-filter:none;-webkit-backdrop-filter:none;width:40px;height:40px;flex:none;
+}
+.ch-head .ch-art-actions button.art-expand[hidden] {display:none!important}
+.ch-head .ch-eyebrow .ch-art-actions :is(.ch-along,.ch-world) {width:auto;padding-inline:9px}
+.ch-head .ch-eyebrow .ch-art-actions .art-expand:is(:hover,:focus-visible,[aria-pressed=true]) {
+ color:#ffe8a8;background:#f4d48f22;
+}
+.ch-head .ch-eyebrow .art-expand svg {height:17px;width:17px}
+.reader:not(.reading-focus,.plain-heading) .ch-head .ch-name h1 {margin-top:.135em}
+.reader:not(.reading-focus,.plain-heading) .ch-head .ch-controls {margin-top:clamp(14px,1.7cqw,34px)}
+.ch-paint.with-depth,.vv-art.with-depth {overflow:hidden}
+:is(.ch-paint,.vv-art).with-depth .illumination {scale:1.045;transform-origin:50% 50%}
+.ch-moving,.vv-moving {
+ position:absolute;z-index:4;left:50%;translate:-50% 0;bottom:10%;padding:.65em 1.1em;
+ background:#071524ef;color:#ffedc9;font:550 13px/1.3 var(--font-ui);
+ text-align:center;width:max-content;max-width:96%;border-radius:20px;pointer-events:none
+}
+@container reading (max-width:965px){
+ .ch-head .ch-eyebrow .ch-art-actions .ch-world {width:40px;padding:0}
+ .ch-head .ch-eyebrow .ch-world span {display:none}
+}
+@container reading (max-width:785px){
+ .reader:not(.reading-focus,.plain-heading) .ch-head .ch-eyebrow {margin-block:0 2px}
+ .reader:not(.reading-focus,.plain-heading) .ch-head .ch-controls {margin-top:3px}
+ .ch-head .ch-eyebrow .ch-art-actions {border:0;padding:0;margin-block:-4px;gap:2px}
+ .ch-head .ch-eyebrow .ch-art-actions .art-expand {height:39px;width:39px;background:#0716287a;color:white}
+ .ch-head .ch-eyebrow .ch-art-actions .art-expand svg {width:16px;height:16px}
+ .ch-head .ch-eyebrow .ch-art-actions .ch-along {width:auto;padding-inline:12px;gap:5px}
+ .ch-head .ch-eyebrow .ch-art-actions .ch-along span {display:inline}
+}
+@container reading (max-width:580px){
+ .reader:not(.reading-focus,.plain-heading) .ch-eyebrow .ch-kicker {display:none}
+ .ch-head .ch-eyebrow .ch-art-actions .art-expand {width:38px;height:38px}
+ .ch-head .ch-eyebrow .ch-art-actions button.ch-along {width:auto;padding:0 9px 0 7px;font-size:12.5px}
+ .ch-head .ch-eyebrow .ch-art-actions .art-expand {border:1px solid #fff9eb25}
+ .reader:not(.reading-focus,.plain-heading) .ch-head .ch-name h1 {margin-top:.25em}
+}
+@container reading (max-width:348px){
+ .ch-head .ch-eyebrow .ch-art-actions button.ch-along {width:38px;padding:0}
+ .ch-head .ch-eyebrow .ch-art-actions .ch-along span {display:none}
+}
+@media print {.ch-eyebrow,.ch-moving {display:none!important}}
+
+.ch-head .ch-moving {left:auto;right:var(--art-pad);translate:none;bottom:12px}
+@container reading (max-width:785px) {
+ .ch-head .ch-moving {right:8px;bottom:67px;padding:6px 10px;font-size:12px}
+}

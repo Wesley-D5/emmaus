@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 export const READING = {
   fontSize: 19, readerFace: 'book', readWeight: 370, readHeight: 1.78, readSpacing: 0,
   readWidth: 96, readColumns: 'auto', readPaper: 'auto', layout: 'paragraph',
+  verseSeek:true, verseScene:'cinema', verseAlign:'start', verseShade:53, verseTone:'gold',
   verseNumbers: true, compactBars: true, readerFocus: false, readGuide: false, readerArt: true,
   scaleText: true, artStrength: 'natural', shootingStars: true, reduceMotion: false,
 };
@@ -182,6 +183,11 @@ export function readingControls(change, compact=true, mode="bible") {
         h('button', {onclick:()=>{for(const [key,value] of Object.entries(READING))setSetting(key,value);change('reset');render();}},'Reset')),
       choice('Typeface','readerFace',[['book','Literata'],['clear','Atkinson'],['sans','Inter']]),
       scale('Text size','fontSize',14,38,1,v=>v+' px'),
+      mode==='verse' && choice('View','verseScene',[['cinema','Full picture'],['split','Side by side']]),
+      mode==='verse' && toggle('Scroll to play','verseSeek','Set the voice to the verse where you stop scrolling.'),
+      mode==='verse' && choice('Text position','verseAlign',[['start','Left'],['center','Center']]),
+      mode==='verse' && scale('Background shade','verseShade',20,90,1,v=>v+'%'),
+      mode==='verse' && choice('Follow color','verseTone',[['gold','Gold'],['pearl','Pearl'],['mint','Mint']]),
       !lesson && choice('Page','readPaper',[['auto','Theme'],['parchment','Paper'],['contrast','Contrast'],['night','Night']]),
       !lesson && choice('Layout','layout',[['paragraph','Paragraphs'],['lines','Verse per line']]),
       !lesson && choice('Columns','readColumns',[['auto','Auto'],['1','1'],['2','2'],['3','3'],['4','4']]),

@@ -252,3 +252,213 @@ body:has(.verse-view[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce) {
   .verse-view,.verse-view * {transition:none!important}
 }
+
+.vv-seek-hint {
+ position:absolute;bottom:5%;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;
+ background:#101b2af0;color:var(--vv-accent);padding:.68em 1em;white-space:nowrap;
+ border-radius:2em;font:580 .87em var(--font-ui);box-shadow:0 3px 18px #030c1c55;
+}
+.vv-line[data-preview] {color:var(--vv-bright)}
+.vv-line[data-preview] .vv-no {color:var(--vv-accent)}
+.vv-selecting .vv-line[aria-current]:not([data-preview]) {color:var(--vv-soft)}
+.vv-selecting .vv-line .is-word {color:inherit;box-shadow:none}
+.verse-view .vv-copy::before,.verse-view .vv-copy::after {height:46%}
+.verse-view .vv-copy::after {height:57%}
+.verse-view[data-tone=pearl] {--vv-accent:#fff}
+.verse-view[data-tone=mint] {--vv-accent:#9bf1dd}
+.verse-view[data-align=center] .vv-line {text-align:center;grid-template-columns:1.6em minmax(0,1fr) 1.6em}
+
+/* The uninterrupted view leaves the subject on the open side of the frame.
+   Font, shade, alignment and highlighting remain independent preferences. */
+.verse-view[data-scene=cinema][open] {
+ --vv-space:clamp(18px,3.55vw,94px);
+ --vv-left:max(var(--safe-l),var(--vv-space));
+ --vv-right:max(var(--safe-r),var(--vv-space));
+ --vv-gutter:clamp(16px,3.1dvh,46px);
+ --vv-ink:5 13 23;
+ --vv-chrome:#fff6e7;--vv-soft:#dddde2;--vv-bright:#fffaf0;
+ grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) auto;
+ grid-template-areas:'art tools' 'verse verse' 'foot foot';
+ background:#0b1726;transition:none;
+}
+.verse-view[data-scene=cinema] .vv-cover {display:contents}
+.verse-view[data-scene=cinema] .vv-art {z-index:-2;overflow:hidden}
+.verse-view[data-scene=cinema] .vv-cover::after {
+ inset:0;z-index:-1;
+ background:linear-gradient(180deg,#020916be,transparent 22%,transparent 65%,#030b17de 98%),
+ linear-gradient(94deg,rgb(var(--vv-ink)/calc(var(--vv-shade) + .31)),rgb(var(--vv-ink)/calc(var(--vv-shade) + .13)) 42%,
+ rgb(var(--vv-ink)/calc(var(--vv-shade) * .69)) 64%,rgb(var(--vv-ink)/calc(var(--vv-shade) * .12)) 85%);
+}
+.verse-view[data-scene=cinema] .vv-actions {
+ grid-area:art;justify-content:flex-start;align-items:center;
+ padding:max(var(--safe-t),var(--vv-gutter)) 1em .72em var(--vv-left);gap:.8em;
+ min-width:0;transition:padding .26s;
+}
+.verse-view[data-scene=cinema] .vv-caption {display:block;min-width:0;position:static;padding:0 .55em;text-align:start}
+.verse-view[data-scene=cinema] .vv-actions .vv-reference {
+ display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+ font:670 .79em/1.3 var(--font-ui);color:var(--vv-accent);letter-spacing:.1em;text-transform:uppercase;
+}
+.verse-view[data-scene=cinema] .vv-caption h1 {
+ font:490 clamp(18px,1.52vw,39px)/1.26 var(--font-display);text-wrap:nowrap;
+ letter-spacing:-.016em;max-width:26em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ margin-top:.12em;display:block;
+}
+.verse-view[data-scene=cinema] .vv-tools {
+ padding:max(var(--safe-t),var(--vv-gutter)) var(--vv-right) .72em 0;
+ justify-content:flex-end;max-width:54vw;gap:clamp(5px,.57vw,20px);
+}
+.verse-view[data-scene=cinema] :is(.vv-tool,.vv-narrator,.vv-queue) {
+ margin-right:0;background:#09162266;color:var(--vv-bright);border:1px solid #ffffff30;
+ backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);
+}
+.verse-view[data-scene=cinema] .vv-tool {flex:none}
+.verse-view[data-scene=cinema] .vv-narrator {padding-inline:1em}
+.verse-view[data-scene=cinema] .vv-tool[aria-pressed=true] {color:var(--vv-accent);border-color:color-mix(in srgb,var(--vv-accent) 53%,transparent)}
+.verse-view[data-scene=cinema] :is(.vv-tool,.vv-narrator,.vv-queue):hover {background:#182433ad}
+.verse-view[data-scene=cinema] .vv-copy {
+ padding-inline:var(--vv-left) var(--vv-right);
+ font-size:calc(var(--read-size) * 1.29 + clamp(0px,1.06vw - 5px,42px));
+ mask-image:linear-gradient(transparent,#000 13%,#000 83%,transparent);
+ -webkit-mask-image:linear-gradient(transparent,#000 13%,#000 83%,transparent);
+ scrollbar-color:#f7dfab42 transparent;
+}
+.verse-view[data-scene=cinema] .vv-copy::before {height:43%}
+.verse-view[data-scene=cinema] .vv-line {
+ width:min(62%,26em);grid-template-columns:1.5em minmax(0,1fr);
+ padding:.56em .1em .56em 0;
+ line-height:calc(var(--read-lh) * .865);color:#fff8ecd1;
+ opacity:.63;text-shadow:0 2px 15px #031124ae,0 1px 3px #03091995;
+ transition:color .36s,opacity .38s;
+}
+.verse-view[data-scene=cinema] .vv-no {
+ font-size:.48em;line-height:1.25;color:inherit;font-weight:600;font-variant-numeric:tabular-nums;
+ justify-self:start;position:relative;min-width:1.37em;
+}
+.verse-view[data-scene=cinema] .vv-line:is([aria-current=true],[data-preview]) {
+ opacity:1;color:var(--vv-bright);text-shadow:0 1px 4px #0008,0 4px 22px #0205168a;
+}
+.verse-view[data-scene=cinema] .vv-line:is([aria-current=true],[data-preview]) .vv-no {color:var(--vv-accent)}
+.verse-view[data-scene=cinema] .vv-line:is([aria-current=true],[data-preview]) .vv-no::after {
+ content:'';height:1.65em;display:block;border-left:2px solid currentColor;margin:.55em 0 0 .24em;position:absolute;
+}
+.verse-view[data-scene=cinema].vv-selecting .vv-line[aria-current]:not([data-preview]) {color:#fff8ecc7;opacity:.61}
+.verse-view[data-scene=cinema].vv-selecting .vv-line[aria-current]:not([data-preview]) .vv-no::after {display:none}
+.verse-view[data-scene=cinema]:not(.vv-selecting) .is-word {
+ color:var(--vv-accent);text-shadow:0 2px 16px #30140099;
+ box-shadow:inset 0 -.05em color-mix(in srgb,var(--vv-accent) 73%,transparent);
+}
+@media(hover:hover){
+ .verse-view[data-scene=cinema] .vv-line:hover:not([aria-current]) {color:white;opacity:.88}
+}
+.verse-view[data-scene=cinema] .vv-bottom {
+ padding:1em var(--vv-right) max(var(--safe-b),var(--vv-gutter)) var(--vv-left);
+}
+.verse-view[data-scene=cinema] .vv-bottom .sound-dock {
+ --muted:#e0dfdf;--line:#e8e7ed59;max-width:2200px;margin:auto;
+}
+.verse-view[data-scene=cinema] .sound-time {color:var(--vv-bright);font-variant-numeric:tabular-nums}
+.verse-view[data-scene=cinema] .vv-bottom .sound-btn:not(.sound-play) {color:var(--vv-bright)}
+.verse-view[data-scene=cinema] .vv-bottom .sound-play {box-shadow:0 5px 36px #ffba4830}
+.verse-view[data-scene=cinema].vv-compact {--vv-gutter:clamp(7px,1.34dvh,20px)}
+.verse-view[data-scene=cinema].vv-compact :is(.vv-actions,.vv-tools) {padding-bottom:.28em}
+.verse-view[data-scene=cinema].vv-compact .vv-bottom {padding-top:.2em}
+.verse-view[data-scene=cinema].vv-compact .vv-caption h1 {display:none}
+.verse-view[data-scene=cinema][data-align=center] .vv-cover::after {
+ background:linear-gradient(180deg,#050e19ae,transparent 30%,transparent 65%,#040e1aca),
+ radial-gradient(ellipse 63% 95% at 50% 50%,rgb(var(--vv-ink)/calc(var(--vv-shade) + .23)),rgb(var(--vv-ink)/calc(var(--vv-shade) * .31)));
+}
+.verse-view[data-scene=cinema][data-align=center] .vv-line {
+ margin-inline:auto;grid-template-columns:1.5em minmax(0,1fr) 1.5em;width:min(88%,29em);text-align:center;
+}
+.verse-view[data-align=center] .vv-verse {text-wrap:balance}
+@media(min-width:2400px) {
+ .verse-view[data-scene=cinema] .vv-line {width:min(59%,31em)}
+}
+@media(max-width:1150px) {
+ .verse-view[data-scene=cinema] .vv-line {width:72%}
+ .verse-view[data-scene=cinema] .vv-actions {gap:.3em}
+ .verse-view[data-scene=cinema] .vv-caption {padding-inline:.4em}
+ .verse-view[data-scene=cinema] .vv-close span {display:none}
+ .verse-view[data-scene=cinema] .vv-close {width:44px;padding:.58em;justify-content:center}
+}
+@media(max-width:920px) {
+ .verse-view[data-scene=cinema] .vv-line {width:79%}
+ .verse-view[data-scene=cinema] .vv-copy {font-size:calc(var(--read-size) * 1.19)}
+}
+@media(max-width:820px) and (min-height:501px),(max-aspect-ratio:8/9) and (min-height:501px){
+ .verse-view[data-scene=cinema][open] {
+  grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr);
+  grid-template-areas:'art' 'tools' 'verse' 'foot';
+  --vv-gutter:clamp(11px,1.9dvh,25px);
+ }
+ .verse-view[data-scene=cinema].vv-compact[open] {--vv-gutter:6px}
+ .verse-view[data-scene=cinema] .vv-actions {padding-inline:var(--vv-left) var(--vv-right);gap:.5em}
+ .verse-view[data-scene=cinema] .vv-caption {flex:1}
+ .verse-view[data-scene=cinema] .vv-tools {padding:0 var(--vv-right) .57em var(--vv-left);max-width:none;gap:.31em}
+ .verse-view[data-scene=cinema] .vv-narrator {margin-right:auto}
+ .verse-view[data-scene=cinema] .vv-actions .vv-reference {font-size:.8em}
+ .verse-view[data-scene=cinema] .vv-copy {font-size:calc(var(--read-size) * 1.2 + clamp(0px,2.2vw - 8px,12px))}
+ .verse-view[data-scene=cinema][data-align] .vv-line {width:100%;padding-block:.62em}
+ .verse-view[data-scene=cinema][data-align] .vv-cover::after {
+  background:linear-gradient(#020a17bc,transparent 25%,rgb(var(--vv-ink)/calc(var(--vv-shade) + .10)) 43%,rgb(var(--vv-ink)/calc(var(--vv-shade) + .20)) 74%,#040b19eb),
+  linear-gradient(100deg,#05121d54,transparent 82%);
+ }
+}
+@media(max-width:560px) {
+ .verse-view[data-scene=cinema][open] {--vv-space:clamp(9px,3.5vw,20px)}
+ .verse-view[data-scene=cinema] .vv-copy {font-size:calc(var(--read-size) * 1.159)}
+ .verse-view[data-scene=cinema] .vv-line {grid-template-columns:1.35em minmax(0,1fr)}
+ .verse-view[data-scene=cinema] .vv-narrator {padding-inline:.6em;gap:.35em}
+ .verse-view[data-scene=cinema] .vv-actions {gap:6px;padding-bottom:.44em}
+ .verse-view[data-scene=cinema] .vv-caption h1 {font-size:17px}
+ .verse-view[data-scene=cinema] .vv-caption {padding-inline:4px}
+ .verse-view[data-scene=cinema] .vv-tools {gap:5px}
+ .verse-view[data-scene=cinema] .vv-no {font-size:.55em}
+ .verse-view[data-scene=cinema] .vv-bottom {padding-top:.3em}
+ .verse-view[data-scene=cinema].vv-compact .vv-actions .vv-reference {font-size:.84em;letter-spacing:.04em}
+}
+@media(max-width:369px) {
+ .verse-view[data-scene=cinema] .vv-tools {gap:2px}
+ .verse-view[data-scene=cinema] .vv-tools .vv-tool {width:39px;min-height:42px;padding:.45em}
+ .verse-view[data-scene=cinema] .vv-narrator {font-size:.82em}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .verse-view[data-scene=cinema][open] {--vv-space:clamp(9px,2.4vw,26px);--vv-gutter:5px}
+ .verse-view[data-scene=cinema] .vv-actions,.verse-view[data-scene=cinema] .vv-tools {padding-bottom:.21em;gap:3px}
+ .verse-view[data-scene=cinema] .vv-actions {padding-right:4px}
+ .verse-view[data-scene=cinema] .vv-caption h1 {display:none}
+ .verse-view[data-scene=cinema] .vv-narrator {padding-inline:.62em;font-size:.81em}
+ .verse-view[data-scene=cinema] .vv-tools {max-width:51vw}
+ .verse-view[data-scene=cinema] .vv-bottom {padding-block:.14em max(3px,var(--safe-b))}
+ .verse-view[data-scene=cinema] .vv-copy {font-size:calc(var(--read-size) * 1.08)}
+ .verse-view[data-scene=cinema] .vv-line {padding-block:.37em;line-height:calc(var(--read-lh) * .81)}
+ .verse-view[data-scene=cinema] .vv-actions .vv-reference {font-size:.78em;letter-spacing:.05em}
+}
+@media(max-height:500px) and (max-width:692px) {
+ .verse-view[data-scene=cinema] .vv-tools {max-width:54vw}
+ .verse-view[data-scene=cinema] .vv-tools .vv-tool {width:36px;padding:.36em;min-height:40px}
+ .verse-view[data-scene=cinema] .vv-actions .vv-tool {width:38px;min-height:40px;padding:.36em}
+}
+
+/* Leave the portrait's crown below the two-row controls on a phone. */
+@media(max-aspect-ratio:8/9) and (min-height:501px){
+ .verse-view[data-scene=cinema] .vv-art {
+  top:calc(max(48px,min(7.7dvh,83px)) + var(--safe-t) * .46);
+  mask-image:linear-gradient(transparent,#000 min(8.8dvh,74px));
+  -webkit-mask-image:linear-gradient(transparent,#000 min(8.8dvh,74px));
+ }
+ .verse-view[data-scene=cinema] .vv-cover::after {
+   background:linear-gradient(#02091ac2,transparent 28%,rgb(var(--vv-ink)/calc(var(--vv-shade) + .12)) 42%,rgb(var(--vv-ink)/calc(var(--vv-shade) + .20)) 74%,#040b19eb);
+ }
+}
+
+@media(max-height:433px) and (orientation:landscape) {
+ .verse-view[data-scene=cinema] .vv-art {
+  top:21px;mask-image:linear-gradient(transparent,#000 30px);
+  -webkit-mask-image:linear-gradient(transparent,#000 30px);
+ }
+}
+@media(max-height:650px) and (orientation:portrait) {
+ .verse-view[data-scene=cinema] .vv-art {top:64px}
+}

@@ -1,6 +1,8 @@
 // Verse view shares a single media element, transport, bookmarks and passage
 // limits with the reader. It can be opened or closed without a seek or a restart.
 import {h} from './dom.js';
+import {peek} from './living/peek.js';
+import {verseScroll} from './verse-scroll.js';
 import {icon} from './icons.js';
 import {settings,setSetting,state,toggleBookmark} from './store.js';
 import {prevChapter,nextChapter,gv,BOOKS} from './ref.js';
@@ -21,8 +23,8 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   const ctl=new AbortController(),{signal}=ctl;
   const dlg=h('dialog.verse-view',{'aria-label':'Verse view'});
   let unit,art,rows=[],words=[],current=-1,lit=null,frame=0,last=0,closed=false,asleep=false;
-  let away=settings.audioFollow===false,manual=false,previousTop=0,travel=0,scrollTimer=0;
-  let observing=0;
+  let away=settings.audioFollow===false,queued=null,pointed=-1;
+  let observing=0,stopLooking;
   const prev=tool('prev','Previous chapter','chev-l',()=>onStep(-1));
   const next=tool('next','Next chapter','chev-r',()=>onStep(1));
   const back=tool('close','Return to reader','shrink',()=>close(),'Reader');
@@ -44,9 +46,13 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     onStudy(v);
   },'Study verse');
   const list=h('a.vv-queue',{hidden:true},glyph('list'));
-  const artwork=h('div.vv-cover',artBox,
-    h('div.vv-actions',back,list,h('div.vv-step',prev,next)),caption);
+  const actions=h('div.vv-actions',back,list,h('div.vv-step',prev,next));
+  const artwork=h('div.vv-cover',artBox,actions,caption);
+  const tilt=tool('tilt','Tilt your phone to look around','tilt',null);
+  tilt.hidden=true;
+  const moving=h('span.vv-moving',{hidden:true,role:'status'});
   const lines=h('div.vv-copy',{tabindex:'0','aria-label':'Verses. Select a verse to hear it.'});
+  const hint=h('span.vv-seek-hint',{role:'status',hidden:true});
   const reset=h('button.vv-reset',{onclick:()=>follow(true),hidden:true});
   const voice=h('button.vv-narrator',{onclick:e=>player.voices(e.currentTarget),'aria-label':'Choose narrator'});
   const guide=tool('guide','Highlight spoken words','marker',()=>{
@@ -56,18 +62,48 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   },'Words');
   const font=tool('font','Reading comfort','type',e=>{
     menu.open(e.currentTarget,readingControls(()=>{
+      travel.stop();applyStyle();
       applyReading(dlg);onType();
       if(!settings.compactBars)dlg.classList.remove('vv-compact');
       if(!away)requestAnimationFrame(()=>center(true));
     },true,'verse'));
   });
-  const buttons=h('div.vv-tools',voice,guide,font,save,study);
-  const canvas=h('div.vv-canvas',lines,reset);
-  const wake=h('button.vv-listen',{onclick:()=>player.toggle()},glyph('play'),'Listen');
+  const buttons=h('div.vv-tools',voice,tilt,guide,font,save,study);
+  const canvas=h('div.vv-canvas',lines,reset,hint,moving);
+  const wake=h('button.vv-listen',{onclick:()=>current>=0&&!unit?.queue?hear(current):player.toggle()},glyph('play'),'Listen');
   const standBy=h('div.vv-idle',wake);
   const bottom=h('div.vv-bottom',standBy);
   dlg.append(artwork,buttons,canvas,bottom);
 
+  function applyStyle(){
+    dlg.dataset.scene=settings.verseScene==='split'?'split':'cinema';
+    if(dlg.dataset.scene==='cinema')back.after(caption);
+    else artwork.append(caption);
+    dlg.dataset.align=settings.verseAlign==='center'?'center':'start';
+    dlg.dataset.tone=['pearl','mint'].includes(settings.verseTone)?settings.verseTone:'gold';
+    dlg.style.setProperty('--vv-shade',Math.min(.90,Math.max(.20,(Number(settings.verseShade)||53)/100)));
+    dlg.dataset.seek=String(settings.verseSeek!==false);
+    if(dlg.open)art?.resize();
+    lines.setAttribute('aria-label',settings.verseSeek===false?'Verses. Choose a verse to hear it.':'Verses. Scroll or choose a verse to move the narration.');
+  }
+  function preview(i){
+    if(pointed>=0)rows[pointed]?.removeAttribute('data-preview');
+    pointed=i;
+    hint.hidden=i<0;
+    dlg.classList.toggle('vv-selecting',i>=0);
+    if(i>=0){
+      rows[i]?.setAttribute('data-preview','');
+      hint.textContent=unit.ref+' · Verse '+(i+1);
+    }
+  }
+  const travel=verseScroll(lines,{
+    signal,rows:()=>rows,
+    canSeek:()=>settings.verseSeek!==false&&!player.state.embedded&&!!unit,
+    browse:enabled=>{away=true;queued=null;if(enabled)reset.hidden=true;else returnButton()},
+    preview,
+    read:i=>hear(i,false),
+    bars:compact=>dlg.classList.toggle('vv-compact',!!settings.compactBars&&compact),
+  });
   function updateBookmark(){
     if(current<0||!unit)return;
     const saved=!!state.bookmarks[gv(unit.b,unit.c,current+1)];
@@ -104,24 +140,23 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     returnButton();
   }
   function returnButton(){
-    reset.hidden=!away||current<0||!player.state.active||player.state.embedded;
+    reset.hidden=travel.moving&&settings.verseSeek!==false||!away||current<0||!player.state.active||player.state.embedded;
     if(!reset.hidden)reset.replaceChildren(glyph('target'),'Return to verse '+(current+1));
   }
   function center(immediate=false,onlyIfNeeded=false){
-    if(!rows[current]||!dlg.open||away)return;
+    if(!rows[current]||!dlg.open||away||travel.active||queued)return;
     const bounds=lines.getBoundingClientRect();
     const r=rows[current].getBoundingClientRect();
     const long=r.height>bounds.height*.78;
     const point=long?(lit||words[current][0]||rows[current]).getBoundingClientRect():r;
     if(onlyIfNeeded&&point.top>bounds.top+bounds.height*.08&&point.bottom<bounds.bottom-bounds.height*.10)return;
-    const offset=point.top-bounds.top - Math.max(0,(bounds.height-point.height)*.39);
+    const offset=point.top-bounds.top - Math.max(0,(bounds.height-point.height)*.43);
     if(Math.abs(offset)<3)return;
-    manual=false;
     lines.scrollTo({top:Math.max(0,lines.scrollTop+offset),behavior:immediate||reduced()?'instant':'smooth'});
   }
   function follow(now=false){
     away=false;
-    manual=false;
+    if(now)travel.stop();
     returnButton();
     if(now)center();
   }
@@ -147,8 +182,10 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     if(!unit||closed)return;
     const s=player.state;
     const {verse,word}=player.sync;
-    if(verse>=0&&s.active&&!s.embedded&&!s.failed)mark(verse,word,force);
-    else if(current>=0)mark(current,-1);
+    if(!travel.moving&&!queued){
+      if(verse>=0&&s.active&&!s.embedded&&!s.failed)mark(verse,word,force);
+      else if(current>=0)mark(current,-1);
+    }
     asleep=s.paused||s.embedded||s.failed||s.loading||!s.active||document.hidden;
     if(!asleep&&!frame)frame=requestAnimationFrame(tick);
   }
@@ -160,6 +197,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   }
   function cue(i,scroll,force){
     if(!unit||closed)return;
+    if(travel.moving||queued)return;
     if(!scroll&&i>=0)away=true;
     if(force&&scroll)follow();
     update();
@@ -168,6 +206,12 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   function change(){
     if(!unit||closed)return;
     controls();
+    if(queued&&!player.state.loading){
+      const pending=queued;queued=null;
+      if(player.state.active&&!player.state.failed&&!player.state.embedded){
+        queueMicrotask(()=>{if(!closed&&unit===pending.unit&&!travel.moving)hear(pending.index,pending.play)});
+      }
+    }
     dlg.classList.toggle('vv-segment',!!unit.queue?.clip&&(!player.state.active||
       player.state.passage?.first===unit.queue.clip.first&&player.state.passage?.last===unit.queue.clip.last));
     const note=player.postscript;
@@ -180,16 +224,34 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     }
     update();
   }
-  function hear(i){
-    if(player.state.loading)return;
+  function hear(i,play=true){
+    if(!rows[i]||closed)return;
+    travel.stop();
+    const s=player.state;
+    if(s.embedded){
+      hint.hidden=false;hint.textContent='Choose Cedar to start at a verse';
+      player.voices(voice);return;
+    }
+    if(s.loading){
+      queued={unit,index:i,play};
+      preview(i);
+      return;
+    }
+    queued=null;preview(-1);
     follow();
+    const same=player.sync.verse===i;
+    if(!s.active&&!play){
+      mark(i,-1);center();
+      return;
+    }
     mark(i,-1);
-    player.jump(i);
+    if(play||!same)player.jump(i,play);
     center();
   }
   function chapter(data){
     if(closed)return;
-    unit=data;
+    travel.stop();preview(-1);queued=null;
+    unit=data;applyStyle();
     const {b,c,ref,edition,verses,first,queue}=unit;
     list.hidden=!queue;
     dlg.classList.toggle('vv-playlist',!!queue);
@@ -197,8 +259,8 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       button.title=dir+(queue?' reading':' chapter');
       button.setAttribute('aria-label',button.title);
     }
-    art?.destroy();
-    art=painting(storyArt(b,c),{seed:BOOKS[b].id+c});
+    stopLooking?.();art?.destroy();
+    art=painting(unit.picture||storyArt(b,c),{seed:BOOKS[b].id+c});
     artBox.replaceChildren(art.el);
     chapterLabel.textContent=ref+'  ·  '+edition;
     title.textContent=storyTitle(b,c)||BOOKS[b].name;
@@ -208,7 +270,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     dlg.setAttribute('aria-label',ref+' · '+edition+' · Verse view');
     dlg.classList.remove('vv-compact');
     words=[];lit=null;current=-1;
-    manual=false;away=settings.audioFollow===false;
+    away=settings.audioFollow===false;
     rows=verses.map((text,i)=>{
       if(!text?.trim())return null;
       const parts=[];
@@ -238,6 +300,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       dlg.focus({preventScroll:true});
     }
     art.mount();
+    stopLooking=peek(dlg,art,tilt,moving);
     const start=player.sync.verse;
     const initial=rows[start]?start:rows[first]?first:rows.findIndex(Boolean);
     mark(initial,-1,true);
@@ -245,30 +308,6 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     requestAnimationFrame(()=>center(true));
   }
 
-  function handScroll(){
-    if(!manual){
-      previousTop=lines.scrollTop;
-      manual=true;travel=0;
-    }
-    clearTimeout(scrollTimer);
-    scrollTimer=setTimeout(()=>manual=false,1000);
-  }
-  for(const type of ['touchmove','wheel','pointerdown'])lines.addEventListener(type,handScroll,{passive:true});
-  lines.addEventListener('scroll',()=>{
-    if(!manual)return;
-    const now=lines.scrollTop;
-    const delta=now-previousTop;
-    previousTop=now;
-    travel=Math.sign(travel)===Math.sign(delta)?travel+delta:delta;
-    if(Math.abs(travel)<10)return;
-    if(!away){away=true;returnButton();}
-    handScroll();
-    const compact=now>50&&travel>0;
-    if(settings.compactBars&&(travel<-11||travel>26||now<8)){
-      dlg.classList.toggle('vv-compact',compact);
-      travel=0;
-    }
-  },{passive:true});
   dlg.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key===' '&&(!e.target.closest('button')||e.target.closest('.vv-line'))){
@@ -283,7 +322,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     }
     if(e.key.toLowerCase()==='f'){e.preventDefault();close();return;}
     if(['PageUp','PageDown','ArrowDown','ArrowUp','Home','End'].includes(e.key)){
-      e.preventDefault();handScroll();
+      e.preventDefault();travel.begin();
       const step=['PageUp','PageDown'].includes(e.key)? .76*lines.clientHeight:60;
       const top=e.key==='Home'?0:e.key==='End'?lines.scrollHeight:lines.scrollTop+(e.key.endsWith('Up')?-step:step);
       lines.scrollTo({top,behavior:reduced()?'instant':'smooth'});
@@ -299,12 +338,12 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   function close(restore=true){
     if(closed)return;
     closed=true;
-    clearTimeout(scrollTimer);
+    travel.stop();queued=null;
     cancelAnimationFrame(frame);cancelAnimationFrame(observing);
     ctl.abort();
     observer.disconnect();
     menu.close();player.closeMenu();
-    art?.destroy();
+    stopLooking?.();art?.destroy();
     home.append(dock);
     oldLabel.title='Open verse view';
     dlg.close();

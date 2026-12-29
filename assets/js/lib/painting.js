@@ -1,6 +1,8 @@
 // Full paintings, small prints and the illustrated reader share one set
 // of scene coordinates. Keep the original image in place for print, still
 // mode, offline fallbacks and browsers without WebGL 2.
+import {centers} from '../content/portrait-centers.js';
+import {paintingId} from './art-motion.js';
 import {storyFiles} from '../content/story-files.js';
 import {storyPrints} from '../content/story-prints.js';
 import {Living} from './living/engine.js';
@@ -211,6 +213,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   let io=null,ro=null,unsub=null;
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
   const {motif,sun,water,center}=state;
+  const subject=centers[paintingId(key)];
   const constellation=key==='dragon';
   // Preserve the exact constellation counts and the original story details
   // that follow a specific painted path. Do not double the weather layer.
@@ -232,6 +235,15 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     // At the gallery’s native ratio retain both edges. The source widths vary slightly.
     if(fullHeight&&Math.abs(pw-w)<w*.07)pw=w;
     ox=pw>=w?Math.round((w-pw)*center[0]):w-pw;
+    if(pw>w&&el.closest('.vv-art')){
+      // Percentage object-position drifts by half a screen in portrait.
+      // Put the subject itself at a stable point within the visible frame.
+      const full=el.closest('[data-scene=cinema]');
+      const place=full?(w/height>1.05?.835:.566):.50;
+      const aim=subject?subject[0]/1000:center[0];
+      const target=Math.round(w*place-pw*aim);
+      ox=clamp(target,w-pw,0);
+    }
     oy=(height-ph)*center[1];
     if(pw<w-.01&&!fullHeight){
       pic.style.maskImage='linear-gradient(90deg,transparent,#000 26%)';
@@ -833,7 +845,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     }
     last=performance.now();raf=requestAnimationFrame(frame);
   }
-  return {el,living,
+  return {el,living,resize:size,
     mount(){
       if(closed||ro)return;
       pic.addEventListener('load',size);

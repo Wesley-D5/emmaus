@@ -17,6 +17,7 @@ export function parallax(home,current,angle){
   const settle=value=>Math.tanh(Math.sign(value)*Math.max(0,Math.abs(value)-.009)*3.37);
   return [settle(x*c+y*s),settle(x*s-y*c)];
 }
+let approved=false;
 export function orientation(onMove,onFailure){
   let home,heading,listener,timer;
   const reset=()=>{home=null;onMove(0,0)};
@@ -25,13 +26,16 @@ export function orientation(onMove,onFailure){
     listener?.abort();listener=null;
     reset();
   };
-  async function start(){
+  async function start(prompt=true){
     stop();
     const request=listener=new AbortController();
     try{
       const api=window.DeviceOrientationEvent;
       if(!api)throw Error();
-      if(api.requestPermission&&(await api.requestPermission())!=='granted')throw Error();
+      if(api.requestPermission&&!approved){
+        if(!prompt||(await api.requestPermission())!=='granted')throw Error();
+        approved=true;
+      }
       if(request.signal.aborted)return false;
       // Desktops and some embedded browsers expose the interface but
       // never send readings. Keep drag and keyboard controls available.
