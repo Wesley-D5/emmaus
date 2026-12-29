@@ -283,6 +283,11 @@ export default function view(ctx){
   }
   function open(context){
     render(context);
+    const requested=context.query?.get('painting');
+    if(requested&&collection==='story'){
+      const item=themedArt(collection,all).find(s=>s.art.key===requested);
+      if(item)viewShelf(item,viewAll);
+    }
     const listen=context.query?.get('listen');
     if(listen){
       history.replaceState(history.state,'',current.href);

@@ -36,7 +36,8 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   const prev=control('Previous detail','chev-l',()=>move(-1));
   const next=control('Next detail','chev-r',()=>move(1));
   const info=h('div.lens-info',spots.length?prev:null,line,spots.length?next:null);
-  const dock=h('div.lens-zoom',minus,percent,plus,reset);
+  const world=h('button.lens-fit',{'aria-label':'Full screen panorama',onclick:enterWorld},'Full screen');
+  const dock=h('div.lens-zoom',minus,percent,plus,reset,world);
   const chapter=key.match(/^folio\/([a-z0-9]+)-(\d+)-/);
   const gallery=chapter&&!window.location.hash.startsWith('#/gallery')?
     h('a.lens-gallery',{href:'#/gallery/'+chapter[1]+'/'+chapter[2],title:'Chapter gallery','aria-label':'Open chapter gallery'},glyph('grid'),h('span','Gallery')):null;
@@ -55,6 +56,62 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     control('Next painting','chev-r',()=>turn(1))):null;
   const header=h('header',h('h2',{title},title),pages,controls,gallery,closeBtn);
   const dlg=h('dialog.art-lens',{'aria-label':title},header,area,study?.root,h('footer',info,dock));
+  let immersion=null;
+  function enterWorld(){
+    if(immersion)return;
+    const session=new AbortController(),opts={signal:session.signal};
+    const hint=h('span','Turn your phone sideways · Drag to explore');
+    const leave=h('button',{'aria-label':'Exit panorama',onclick:exitWorld},glyph('x'));
+    const tilt=h('button',{onclick:enableTilt},'Tilt');
+    const ui=h('div.world-controls',hint,window.DeviceOrientationEvent&&!reduced()?tilt:null,leave);
+    let rx=0,ry=0,ax=0,ay=0,raf=0,origin=null;
+    function move(px,py){
+      if(reduced()||session.signal.aborted)return;
+      rx=clamp(px,-1,1);ry=key==='dreamer'?0:clamp(py,-1,1);
+      if(!raf)raf=requestAnimationFrame(tick);
+    }
+    function tick(){
+      raf=0;ax+=(rx-ax)*.12;ay+=(ry-ay)*.12;
+      art.living.look=[-ax*43,-ay*19];
+      canvas.style.translate=(-ax*width*zoom*.012)+'px '+(-ay*height*zoom*.012)+'px';
+      if(Math.abs(ax-rx)+Math.abs(ay-ry)>.002)raf=requestAnimationFrame(tick);
+    }
+    async function enableTilt(){
+      try{
+        const perm=window.DeviceOrientationEvent.requestPermission;
+        if(perm&&await perm.call(window.DeviceOrientationEvent)!=='granted')throw Error();
+        if(session.signal.aborted)return;
+        tilt.hidden=true;hint.textContent='Tilt gently or drag to explore';
+        addEventListener('deviceorientation',e=>{
+          if(e.gamma==null||e.beta==null)return;
+          const angle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
+          const a=e.beta*Math.PI/180,b=e.gamma*Math.PI/180;
+          const x=Math.sin(b)*Math.cos(a),y=Math.sin(a);
+          const u=x*Math.cos(angle)+y*Math.sin(angle),v=y*Math.cos(angle)-x*Math.sin(angle);
+          origin??=[u,v];move((u-origin[0])*4,(v-origin[1])*4);
+        },opts);
+      }catch{hint.textContent='Tilt unavailable · Drag to explore'}
+    }
+    function exitWorld(){
+      session.abort();cancelAnimationFrame(raf);immersion=null;
+      art.living.look=null;canvas.style.translate='';ui.remove();dlg.classList.remove('in-world');
+      if(document.fullscreenElement===area)document.exitFullscreen().catch(()=>{});
+      w=0;zoom=1;dimensions();world.focus({preventScroll:true});
+    }
+    function fitWorld(){
+      origin=null;w=0;zoom=1;dimensions();
+      zoom=Math.max(w/width,hh/height)*(key==='dreamer'?1.025:1.09);max=Math.max(max,zoom*1.6);
+      x=(w-width*zoom)/2;y=(hh-height*zoom)/2;paint();
+      hint.textContent=w<hh?'Turn sideways · Drag to explore':'Move the pointer or drag to explore';
+    }
+    immersion={exitWorld,fitWorld};
+    dlg.classList.add('in-world');area.append(ui);
+    ui.addEventListener('pointerdown',e=>e.stopPropagation(),opts);
+    area.addEventListener('pointermove',e=>move(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1),opts);
+    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)exitWorld()},opts);
+    fitWorld();leave.focus({preventScroll:true});
+    if(area.requestFullscreen)area.requestFullscreen().catch(()=>{});
+  }
   const center=()=>[w*.5,hh*.5];
   function location(){
     const [a,b]=center();
@@ -63,6 +120,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   function dimensions() {
     const W=area.clientWidth,H=area.clientHeight;
     if(!W||!H||dead||W===w&&H===hh)return;
+    if(immersion&&w)return immersion.fitWorld();
     let [fx,fy]=w?location():[.5,.5];
     const first=!w;
     w=W;hh=H;
@@ -71,13 +129,15 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     canvas.style.width=width+'px';canvas.style.height=height+'px';
     zoom=clamp(zoom,1,max);
     x=w/2-fx*width*zoom;y=hh/2-fy*height*zoom;
-    if(first&&spots[start]){focus(start);return;}
+    if(first&&!immersion&&spots[start]){focus(start);return;}
     paint();
   }
   function paint(){
     if(dead)return;
     const gap=w-width*zoom,v=hh-height*zoom;
-    x=gap>=0?gap/2:clamp(x,gap,0);y=v>=0?v/2:clamp(y,v,0);
+    const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.037)):0;
+    const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.038)):0;
+    x=gap>=0?gap/2:clamp(x,gap+mx,-mx);y=v>=0?v/2:clamp(y,v+my,-my);
     canvas.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')';
     reset.setAttribute('aria-pressed',String(zoom===1));
     area.classList.toggle('pannable',gap<-.1||v<-.1);
@@ -167,6 +227,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     }
     if(!touches.size&&drag.tap&&e.type==='pointerup'&&time-drag.start<420){
       if(lastTap&&time-lastTap.t<360&&Math.hypot(point[0]-lastTap.x,point[1]-lastTap.y)<34){
+        if(immersion){begin();return}
         if(zoom<=1.02)scale(Math.min(3.25,max),point);else focus(-1);
         lastTap=null;
       }else{
@@ -174,7 +235,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
         const xAt=clamp((point[0]-x)/(width*zoom),0,1);
         if(point[0]>=x&&point[0]<=x+width*zoom&&point[1]>=y&&point[1]<=y+height*zoom){
           art.living.breeze(xAt);
-          if(point[1]<y+height*zoom*.4)art.living.star(zoom>1?[xAt*1942,(point[1]-y)*809/(height*zoom)]:null);
+          if(!immersion&&point[1]<y+height*zoom*.4)art.living.star(zoom>1?[xAt*1942,(point[1]-y)*809/(height*zoom)]:null);
         }
       }
     }
@@ -189,7 +250,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   dlg.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.metaKey||e.ctrlKey||e.altKey)return;
-    if(e.key==='Escape'){finish();return;}
+    if(e.key==='Escape'){if(immersion){e.preventDefault();immersion.exitWorld()}else finish();return;}
     if(['+','='].includes(e.key))scale(zoom*1.5);
     else if(e.key==='-')scale(zoom/1.5);
     else if(['0','Home'].includes(e.key))focus(-1);
@@ -213,7 +274,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   const observer=new ResizeObserver(dimensions);
   function finish(){
     if(dead)return;
-    dead=true;
+    immersion?.exitWorld();dead=true;
     removeEventListener('hashchange',finish);removeEventListener('pagehide',finish);
     observer.disconnect();study?.destroy();art.destroy();cancelAnimationFrame(frame);cancelAnimationFrame(startFrame);
     if(dlg.open)dlg.close();dlg.remove();closeLast=null;

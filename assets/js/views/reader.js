@@ -12,13 +12,16 @@ import { makePopover } from '../lib/popover.js';
 // The reader: chapter text, parallel translations, interlinear, and the study panel.
 import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { BOOKS, SECTIONS, bookIndex, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
+import { BOOKS, SECTIONS, bookIndex, parseRef, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
 import { addToNote } from '../lib/notebook.js';
 import { translation, availableTranslations, isAvailable, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
 import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead, addMemoryCard } from '../lib/store.js';
 import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
-import { toast, copyText, openPicker, loading, errorBox } from '../lib/ui.js';
+import {STORIES} from '../content/word-stories.js';
+import {studyLabel} from '../lib/word-pairs.js';
+import {notesAt,leadNote} from '../lib/reading-notes.js';
+import { toast, copyText, openModal, openPicker, loading, errorBox } from '../lib/ui.js';
 import { bibleTracks, humanAvailable, officialAudio } from '../lib/audio.js';
 import {queueAt,queueBanner,addToPlaylist,selectedParts} from '../lib/playlist.js';
 import { verseView } from '../lib/verse-view.js';
@@ -28,6 +31,7 @@ import { editionKey } from '../lib/edition-text.js';
 
 const chRef = (b, c) => ({ b, c, v: null, ce: c, ve: null });
 
+let returnFromSettings=null;
 export default async function reader(ctx) {
   let art=null,panelStudy=null,mounted=false,afterMount=null,cinema=null,queue=null;
   function centerVerse(node,behavior='instant',unlessVisible=false){
@@ -336,6 +340,29 @@ export default async function reader(ctx) {
     const label = contiguous ? formatRef(selectionRef()) : `${formatRef(chRef(b, c))}:${list.join(',')}`;
     return `${body}\n— ${label} (${settings.translation})`;
   }
+  function shareVerses(list){
+    const tr=settings.translation,lines=list.map(v=>[formatRef({...chRef(b,c),v,ve:v}),verses[v-1]||'']);
+    const link=location.href.split('#')[0]+refHref(selectionRef())+'?t='+encodeURIComponent(tr);
+    openModal((box,close)=>{
+      const preview=h('textarea.share-preview',{rows:8,'aria-label':'Message'});
+      const format=h('select',{'aria-label':'Verse format',onchange:update},
+        ...['Separate verses','One passage','Text only'].map(name=>h('option',name)));
+      const include=h('input',{type:'checkbox',onchange:update});
+      function update(){
+        const body=format.selectedIndex===0?lines.map(([r,t])=>r+' ('+tr+')\n'+t).join('\n\n'):
+          format.selectedIndex===1?selectionText():lines.map(([,t])=>t).join('\n\n');
+        preview.value=body+(include.checked?'\n\n'+link:'');
+      }
+      update();
+      box.append(h('div.modal-head',h('h2','Share verses'),h('button.icon-btn',{'aria-label':'Close',onclick:close,html:icon('x')})),
+        h('div.modal-body.share-body',format,preview,h('label',include,' Include a link to the passage'),
+        h('button.btn.btn-accent',{onclick:async()=>{
+          try{if(navigator.share)await navigator.share({text:preview.value});else await copyText(preview.value,'Message copied')}
+          catch(e){if(e.name!=='AbortError')await copyText(preview.value,'Message copied')}
+        }},navigator.share?'Share':'Copy message'),
+        navigator.share?h('button.btn.btn-soft',{onclick:()=>copyText(preview.value,'Message copied')},'Copy message'):null));
+    },{label:'Share verses'});
+  }
   function renderSelBar() {
     const list = selectedList();
     selBar.classList.toggle('show', list.length > 0);
@@ -353,11 +380,23 @@ export default async function reader(ctx) {
           [...HL_COLORS,null].map(col=>h('button.dot.dot-'+(col||'none'),{'aria-label':col?'Highlight '+col:'Clear color',html:col?'':icon('x'),
             onclick:()=>{closeMenu();gs.forEach(g=>setHighlight(g,col))}})))]);
       }}),
-      h('button.sel-btn.sel-hear', { 'aria-label':playTitle,title:playTitle,html:icon('volume'),onclick:()=>clip?player.excerpt(list[0]-1,list.at(-1)-1):player.jump(list[0]-1) }),
+      h('button.sel-btn.sel-hear', { 'aria-label':playTitle,title:playTitle,html:icon('volume'),onclick:e=>{
+        const start=list[0]-1;
+        const choices=[personal,...bibleTracks(settings.translation,b,c)].filter(t=>t&&t.kind!=='embed');
+        popMenu(e.currentTarget,[h('div.menu-title','Read from verse '+list[0]),
+          ...choices.map(t=>h('button.menu-item',{onclick:()=>{closeMenu();player.fromVerse(start,t)}},
+            h('b',{html:icon('volume')}),h('span',h('strong',t.name+' · '+(t.kind==='ai'?'AI':t.kind==='owned'?'My audio':'Human')),h('small',t.note)))),
+          ...(clip?[h('button.menu-item',{onclick:()=>{closeMenu();player.excerpt(start,list.at(-1)-1)}},'Only the selected verses')]:[]),
+          h('button.menu-item',{'aria-pressed':String(settings.audioContinue),onclick:ev=>{
+            setSetting('audioContinue',!settings.audioContinue);
+            ev.currentTarget.setAttribute('aria-pressed',String(settings.audioContinue));
+            ev.currentTarget.textContent='Continue to next chapter · '+(settings.audioContinue?'On':'Off');
+          }},'Continue to next chapter · '+(settings.audioContinue?'On':'Off'))]);
+      } }),
       h('button.sel-btn.sel-write', { title: 'Note', html: icon('pen'), onclick: () => { active = list[0]; tab = 'note'; openPanel(); renderPanel(); } }),
       h('button.sel-btn.sel-add', { title: 'Add to one of your notes', 'aria-label': 'Add to one of your notes', html: icon('note-add'), onclick: () => addToNote(gs) }),
       h(`button.sel-btn.sel-bookmark${marked ? '.on' : ''}`, { title: 'Bookmark', html: icon('bookmark'), onclick: () => { const on = !marked; gs.forEach((g) => { if (!!state.bookmarks[g] !== on) toggleBookmark(g); }); toast(on ? 'Bookmarked' : 'Bookmark removed', 'bookmark'); } }),
-      h('button.sel-btn.sel-copy', { title: 'Copy', html: icon('copy'), onclick: () => copyText(selectionText(), 'Verse copied') }),
+      h('button.sel-btn.sel-copy', { title: 'Share or copy verses', 'aria-label':'Share or copy verses', html: icon('copy'), onclick: () => shareVerses(list) }),
       h('button.sel-btn.sel-memory', { title: 'Memorize', 'aria-label': 'Add to memory cards', html: icon('seed'), onclick: (e) => { const body = list.map((v) => (list.length > 1 ? `${v} ` : '') + (verses[v - 1] || '')).join(' '); if (addMemoryCard({ ref: selectionRef(), text: body, tr: settings.translation })) { toast('Added to Memory cards', 'seed'); burstFrom(e.currentTarget, { count: 14, power: 0.4 }); } else toast('Already in your deck', 'info'); } }),
       h('button.sel-btn.sel-playlist', { title:'Add to playlist','aria-label':'Add to playlist',html:icon('list'),onclick:addSelection }),
       h('button.sel-btn.sel-link', { title: 'Copy link', html: icon('link'), onclick: () => copyText(location.href.split('#')[0] + refHref(selectionRef()), 'Link copied') }),
@@ -366,7 +405,7 @@ export default async function reader(ctx) {
         const popup=(sel,ic,label)=>h('button.menu-item',{onclick:()=>{closeMenu();$('.sel-'+sel,selBar)?.click()}},h('b',{html:icon(ic)}),h('span',h('strong',label)));
         popMenu(e.currentTarget,[h('div.menu-title',list.length===1?formatRef(selectionRef()):list.length+' selected verses'),
           h('button.menu-item',{onclick:()=>{closeMenu();location.hash=learningHref(selectionRef(),settings.translation)}},h('b',{html:icon('people')}),h('span',h('strong','Verse context'))),
-          popup('copy','copy','Copy text'),popup('bookmark','bookmark',marked?'Remove bookmarks':'Bookmark'),
+          popup('copy','copy','Share or copy verses'),popup('bookmark','bookmark',marked?'Remove bookmarks':'Bookmark'),
           popup('playlist','list','Add to playlist'),popup('memory','seed','Memorize'),popup('add','note-add','Add to a notebook page'),popup('link','link','Copy link')]);
       }}),
       h('button.sel-btn.sel-cancel', { title: 'Clear selection', html: icon('x'), onclick: () => { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); } }));
@@ -481,16 +520,27 @@ export default async function reader(ctx) {
       detail.replaceChildren(loading(''));
       const lex = w[3] ? await getLex(w[3]).catch(() => null) : null;
       if (activeWord !== i) return;
-      const plain = (lex?.d || '').replace(/<br>/g, ' · ').replace(/<[^>]+>/g, '');
+      const address=studyRef(ref,settings.translation,i);
+      const story=STORIES[lex?.id||w[3]]?.find(([label])=>{
+        const a=parseRef(label);return a&&a.b===address.b&&a.c===address.c&&a.v===address.v;
+      });
+      const note=leadNote(await notesAt(address),studyToken(ref,settings.translation,i));
+      if(activeWord!==i)return;
+      const sense=story?.[1]||studyLabel(w[2])||lex?.g;
+      const alternatives=(lex?.x||[]).map(([g])=>studyLabel(g)).filter(g=>g&&g.toLowerCase()!==sense?.toLowerCase()).slice(0,4);
+      const plain=(lex?.d||'').replace(/<br[^>]*>/gi,' · ').replace(/<[^>]+>/g,'').trim();
       detail.replaceChildren(h('div.wd-card', { 'data-color': greek ? 'lapis' : 'gold' },
-        h('div.wd-top', h(`div.wd-lemma.${greek ? 'grk' : 'heb'}`, lex?.w || w[0]), h('div', h('div.wd-tl', lex?.t || w[1]), h('div.wd-gloss', lex?.g || w[2]))),
+        h('div.wd-top', h(`div.wd-lemma.${greek ? 'grk' : 'heb'}`, lex?.w || w[0]), h('div', h('div.wd-tl', lex?.t || w[1]), h('div.wd-gloss',sense))),
         h('dl.wd-facts',
           h('dt', 'In this verse'), h('dd', h(`span.${greek ? 'grk' : 'heb'}`, w[0]), ` — “${w[2]}”`),
           h('dt', 'Grammar'), h('dd', parseMorph(w[4], w[3]) || '—'),
           w[3] ? [h('dt', 'Strong’s'), h('dd', `${strongLabel(w[3])}${lex?.m ? ` · ${lexPos(lex.m)}` : ''}`)] : null,
           lex?.n ? [h('dt', 'Used'), h('dd', `${plural(lex.n, 'time')} in ${plural(lex.verses.length, 'verse')}`)] : null),
-        plain ? h('p.wd-def', plain.length > 300 ? `${plain.slice(0, 298)}…` : plain) : null,
-        w[5] ? h('p.wd-note', 'This word appears in the traditional (Textus Receptus) text behind the KJV, not in the earliest manuscripts.') : null,
+        story?.[2]?h('p.wd-def',story[2]):null,
+        note?.[3]?h('details.wd-def',h('summary','Translator’s note'),h('p',note[3])):null,
+        alternatives.length?h('p.wd-def',h('b','Other uses · '),alternatives.join(' · ')):null,
+        plain?h('details.wd-def',h('summary','Dictionary entry'),h('p',plain)):null,
+        w[5] ? h('p.wd-note', 'This word appears in the traditional Greek text used by the KJV. Greek editions differ here.') : null,
         w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(studyRef(ref,settings.translation,i)),settings.translation,studyToken(ref,settings.translation,i)), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
       animate(detail.firstChild, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
     };
@@ -573,17 +623,30 @@ export default async function reader(ctx) {
   function typeMenu(anchor) {
     popMenu(anchor, readingControls(applyType));
   }
+  function pinPage(){
+    if(!mounted||scrollY<30)return ()=>{};
+    const aim=innerHeight*.38;
+    const near=$$('.v[data-v]',chapterEl).map(n=>({v:n.dataset.v,y:n.getBoundingClientRect().top}))
+      .sort((a,b)=>Math.abs(a.y-aim)-Math.abs(b.y-aim))[0];
+    const id=b+'-'+c;
+    return ()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!near||id!==b+'-'+c||!el.isConnected)return;
+      const node=$('.v[data-v="'+near.v+'"]',chapterEl);
+      if(node)window.scrollBy({top:node.getBoundingClientRect().top-near.y,behavior:'instant'});
+    }));
+  }
   function applyType() {
+    const restore=pinPage();
     applyReading(el);
     if (settings.readerFocus) hideSheet();
     updateArt();
-    layout.schedule();
+    layout.schedule();restore();
   }
   function toggleFocus(){
     setSetting('readerFocus', !settings.readerFocus);
     applyType();
   }
-  function reload() { load({ params: [BOOKS[b].id, String(c)], query:new URLSearchParams(queue?{queue:queue.id,at:queue.at}:{}) },false); }
+  async function reload() { const restore=pinPage();await load({ params: [BOOKS[b].id, String(c)], query:new URLSearchParams(queue?{queue:queue.id,at:queue.at}:{}) },false);restore(); }
   async function setInterlinear(on) {
     interlinear = on;
     if (on && settings.parallel) setSetting('parallel', '');
@@ -742,6 +805,17 @@ export default async function reader(ctx) {
     subscribe('marks', () => { paintSelection(); renderSelBar(); }),
   ];
 
+  const back=returnFromSettings;
+  returnFromSettings=null;
+  if(back&&(!ctx.params[0]||ctx.params[0]===back.book&&+ctx.params[1]===back.chapter)){
+    const query=new URLSearchParams(ctx.query);query.delete('t');
+    history.replaceState(history.state,'','#/read/'+back.book+'/'+back.chapter+(query.size?'?'+query:''));
+    ctx={...ctx,params:[back.book,String(back.chapter)],query};
+    afterMount=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const node=$('.v[data-v="'+back.verse+'"]',chapterEl);
+      if(node?.isConnected)window.scrollBy({top:node.getBoundingClientRect().top-back.y,behavior:'instant'});
+    }));
+  }
   await load(ctx, true);
 
   return {
@@ -761,6 +835,12 @@ export default async function reader(ctx) {
       else if (e.key.toLowerCase() === 's') togglePanel();
       else if (e.key === 'Escape' && sel.size) { sel = new Set(); active = null; paintSelection(); renderSelBar(); renderPanel(); }
     },
-    destroy() { mounted=false;cinema?.close(false);loadToken++;panelToken++;art?.destroy();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
+    destroy() {
+      if(location.hash.startsWith('#/settings')&&scrollY>30){
+        const aim=innerHeight*.38;
+        const node=$$('.v[data-v]',chapterEl).sort((a,b)=>Math.abs(a.getBoundingClientRect().top-aim)-Math.abs(b.getBoundingClientRect().top-aim))[0];
+        if(node)returnFromSettings={book:BOOKS[b].id,chapter:c,verse:node.dataset.v,y:node.getBoundingClientRect().top};
+      }
+      mounted=false;cinema?.close(false);loadToken++;panelToken++;art?.destroy();panelStudy?.destroy();layout.destroy(); player.destroy(); closeMenu(); endObs?.disconnect(); unsub.forEach((u) => u()); },
   };
 }

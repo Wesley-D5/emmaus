@@ -11,7 +11,7 @@ export class NightSky {
   this.window=null;this.lastWatch=-Infinity;
   this.rand=stream(seed);
   this.tracks=[];
-  this.next=1.77;
+  this.next=34+this.rand()*58;
   this.count=0;
   this.lastDir=0;
   this.lastStart=0;
@@ -95,7 +95,7 @@ export class NightSky {
    if(point&&this.next-t<.49)this.next=t+.59;
    return;
   }
-  if(t-this.lastWatch<1.4||this.tracks.some(e=>t-e.start<e.seconds+.18&&(!this.window||this.window.near(e.points)<=1)))return;
+  if(t-this.lastWatch<12||this.tracks.some(e=>t-e.start<e.seconds+.18&&(!this.window||this.window.near(e.points)<=1)))return;
   this.lastWatch=t;
   this.next=t+1.16;
  }
@@ -103,10 +103,10 @@ export class NightSky {
   if(t>=this.next){
    do{
     this.track(this.next,this.first);
-    if(!this.first&&this.rand()<.137)this.track(this.next+1.84+1.71*this.rand(),false,true);
+
     this.first=false;
-    let wait=12.8+20.7*this.rand();
-    if(Math.abs(wait-this.lastWait)<4.3)wait=12.8+(wait-12.8+9.87)%20.7;
+    let wait=76+110*this.rand();
+    if(Math.abs(wait-this.lastWait)<4.3)wait=76+(wait-76+49)%110;
     this.lastWait=wait;
     this.next+=wait;
    }while(t>=this.next);

@@ -81,7 +81,7 @@ void main(){
    float f=.5+.22*sin(k+time*(1.59+q*1.5))+.22*sin(seed.y*14.+time*(1.32+q*3.35))+.06*sin(seed.x*24.+time*.69);
    float bright=power2(power2(f));
    tint=mix(vec3(.58,.79,1.),vec3(1.,.845,.589),sm(.61,1.,q));
-   lum=.041+bright*.71;
+   lum=.06+bright*1.21;
    radii=vec2(1.07,.88)*(4.+8.*bright)*emit.z;
    basis=vec2(.989,.148);
  }

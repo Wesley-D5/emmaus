@@ -56,7 +56,7 @@ function checkStars(scene,mask,view){
     const t=sky.next;
     const tracks=sky.at(t);
     const wait=sky.next-t;
-    assert(wait>=12.79&&wait<=33.51&&Math.abs(wait-previous)>4.29,id+' timing');
+    assert(wait>=76&&wait<=186&&Math.abs(wait-previous)>4.29,id+' timing');
     previous=wait;
     for(const e of tracks){
       const [x,y,a,b]=e.points;
@@ -68,7 +68,7 @@ function checkStars(scene,mask,view){
     assert(tracks.length>0&&tracks.length<=2,id+' tracks not retired');
   }
   totals.simulated+=sky.count;
-  assert(sky.count>=109&&sky.count===valid.size,id+' schedule');
+  assert(sky.count>=18&&sky.count<=48&&sky.count===valid.size,id+' schedule');
   const [,x,y]=view;
   const zoom=new NightSky(seed,routes);
   zoom.watch(0,[x,y]);

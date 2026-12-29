@@ -8,7 +8,7 @@ import {atmosphere} from './air.js';
 const names=['gen-33','mat-6','gen-2','mat-14','psa-8'];
 export const settings={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power'};
 function terrain(id,s){
- const [nx,ny]=s.info?(s.info.sea?s.preview?[88,47]:[228,121]:[1,1]):id==='mat-14'?[234,117]:id==='gen-2'?[246,151]:id==='mat-6'?[142,88]:[1,1];
+ const [nx,ny]=s.info?(s.info.sea?s.preview?[88,47]:[228,121]:[2,48]):id==='mat-14'?[234,117]:id==='gen-2'?[246,151]:id==='mat-6'?[142,88]:[2,48];
  const verts=new Float32Array(2*(ny+1)*(nx+1));
  const triangles=new Uint16Array(6*nx*ny);
  let a=0,b=0;
@@ -144,6 +144,7 @@ export class Painter {
   const gl=this.gl,{prog,u}=shader;
   gl.useProgram(prog);
   gl.uniform3f(u.uView,...this.view);
+  if(u.uLook)gl.uniform2fv(u.uLook,this.look||[0,0]);
   if(u.uFrame)gl.uniform2f(u.uFrame,gl.drawingBufferWidth,gl.drawingBufferHeight);
   gl.uniform1f(u.time,this.weather.time);
   if(u.air)gl.uniform1f(u.air,this.weather.pressure);

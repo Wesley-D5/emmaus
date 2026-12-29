@@ -30,7 +30,7 @@ const sets={
   whirlwind:   {center:[.772,.47],sun:[.786,.404],motif:'vortex',tint:'#142644'},
   banquet:     {center:[.695,.138],sun:[.54,.17],motif:'dust',tint:'#241729'},
   cup:         {center:[.496,.538],sun:[.855,.19],motif:'silver',tint:'#221831'},
-  dreamer:     {center:[.612,.324],sun:[.675,.072],motif:'sheaves',tint:'#101935'},
+  dreamer:     {center:[.78,.4],sun:[.373,.04],motif:'sheaves',tint:'#101935'},
   mirror:      {center:[.664,.402],sun:[.496,.276],motif:'dust',tint:'#182345'},
   corinth:     {center:[.722,.491],sun:[.58,.12],motif:'dust',tint:'#321821'},
   thirst:      {center:[.675,.566],sun:[.966,.03],motif:'spring',tint:'#13233b'},
@@ -42,11 +42,11 @@ const sets={
                 flames:[[.232,.352],[.323,.366],[.438,.431],[.544,.365],[.72,.332],[.856,.331],[.948,.344]]},
   chariot:     {center:[.703,.389],sun:[.411,.072],motif:'dust',tint:'#0a2834'},
   dawn:        {center:[.705,.499],sun:[.569,.386],motif:'morning',tint:'#0c2b3e'},
-  lamps:       {center:[.648,.501],motif:'wicks',tint:'#121831',
-                flames:[[.412,.452],[.486,.425],[.565,.409],[.649,.394],[.733,.406],[.810,.424],[.883,.447]]},
+  lamps:       {center:[.50,.501],motif:'wicks',tint:'#121831',
+                flames:[[.149,.478],[.257,.431],[.372,.403],[.497,.375],[.635,.405],[.754,.443],[.864,.485]]},
   lamb:        {center:[.716,.443],sun:[.706,.386],motif:'dust',tint:'#0d2238'},
   gathering:   {center:[.746,.484],sun:[.662,.393],motif:'dawn',tint:'#092735'},
-  dragon:      {center:[.65,.393],sun:[.65,.424],water:[.68,.905,.104,.083],motif:'sky',tint:'#101a41'},
+  dragon:      {center:[.49,.46],sun:[.49,.42],motif:'sky',tint:'#101a41'},
   merchant:    {center:[.755,.436],sun:[.479,.113],motif:'dust',tint:'#121f3c'},
   crosses:     {center:[.731,.465],sun:[.713,.585],motif:'dusk',tint:'#241934'},
   nets:        {center:[.505,.437],sun:[.527,.42],water:[.626,.688,.236,.152],motif:'lake',tint:'#092e44'},
@@ -210,7 +210,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   let io=null,ro=null,unsub=null;
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
   const {motif,sun,water,center}=state;
-  const constellation=motif==='sheaves'||key==='dragon';
+  const constellation=key==='dragon';
   // Preserve the exact constellation counts and the original story details
   // that follow a specific painted path. Do not double the weather layer.
   const story={speech,stairs,sowing:sow,morning:flock,vortex:whirlwind,ravine};
@@ -256,20 +256,16 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     ctx.fillStyle=light;ctx.globalAlpha=opacity;
     ctx.fillRect(x-size,y-size,size*2,size*2);
   }
-  // Joseph sees eleven stars bow. In Revelation the crown has twelve.
-  // Anchor them to the picture even when motion is turned off.
-  const places=key==='dragon'?Array.from({length:12},(_,n)=>{
-    const a=Math.PI*(1.055+.89*n/11);
-    return [.65+.115*Math.cos(a),.398+.282*Math.sin(a)];
-  }):motif==='sheaves'?[[.713,.092],[.729,.172],[.747,.058],[.755,.125],[.776,.191],[.79,.083],
-    [.804,.151],[.823,.05],[.837,.114],[.854,.178],[.876,.08]]:[];
+  // Seven points are in the photograph. Complete the circlet with
+  // five lights on the near side, including when motion is disabled.
+  const places=key==='dragon'?[[922,163],[939,151],[961,146],[983,151],[1003,163]].map(([x,y])=>[x/1942,y/809]):[];
   function brightStars(still=false) {
-    const phase=still?0:mod(t,12);
+
     for(let i=0;i<places.length;i++){
       const [x,y]=places[i];
-      const bow=key==='dragon'?0:wave(clamp((phase-4-i*.16)/4.9,0,1));
+      const bow=0;
       const twinkle=still?.5:wave(t*.37+i*.27);
-      const r=clamp(ph*(.009+.003*(i%3)+.004*twinkle),1.45,26);
+      const r=clamp(ph*(.006+.002*twinkle),1.45,26);
       ctx.save();
       ctx.translate(pw*(x-bow*.011),ph*(y+bow*.042));
       glow(0,0,r*3.8,'#fffad9',.17+twinkle*.17);

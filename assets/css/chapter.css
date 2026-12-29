@@ -338,3 +338,17 @@
  .reader:not(.reading-focus,.plain-heading) .ch-head {min-height:0;background:none;display:block}
  .reader:not(.reading-focus,.plain-heading) .ch-head .ch-name {min-height:0;width:auto;max-width:none}
 }
+
+.passage-pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px 14px;flex:none}
+.passage-pad .btn{min-width:0;padding:4px;font-size:17px;min-height:40px}
+.passage-pad .btn:last-child{grid-column:1/-1;font-size:14px;min-height:32px}
+.share-body{display:grid;gap:14px;padding:18px}
+.share-body select,.share-preview{font:inherit;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+.share-preview{line-height:1.55;resize:vertical}
+@media(max-height:540px){.passage-pad{grid-template-columns:repeat(13,minmax(0,1fr))}.passage-pad .btn:last-child{grid-column:auto}}
+.belief-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:24px;margin-block:24px}
+.beliefs{line-height:1.55;border:1px solid var(--line);border-radius:18px;padding:clamp(15px,2vw,30px)}
+.beliefs p,.wd-def p{margin-block:14px}
+.beliefs summary,.wd-def summary{cursor:pointer;font-weight:600;padding:10px 0}
+.beliefs details{border-top:1px solid var(--line);padding:5px 0}
+.beliefs a{text-decoration:underline;text-underline-offset:4px}

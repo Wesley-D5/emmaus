@@ -419,7 +419,8 @@ void main(){
    // must never carry a pixel onto a foot, even on the coarsest mesh.
    vec2 screen=gl_FragCoord.xy/uFrame;
    screen.y=1.-screen.y;
-   vec2 fixedUV=(screen-.5)/uView.z+uView.xy/size;
+   // The protection map travels with the camera, including foreground faces.
+   vec2 fixedUV=(screen-.5)/uView.z+(uView.xy-uLook*sceneDepth(uv.y))/size;
    float lock=textureLod(map,fixedUV,0.).b;
    vec2 factor=vec2(textureSize(paint,0))/(uFrame*uView.z);
    float lod=max(0.,log2(max(factor.x,factor.y)));

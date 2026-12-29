@@ -684,7 +684,11 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     }
     return {verse,word};
   }
-  return {dock,strip,excerpt,configure,refresh:notify,toggle,stop,start,jump,skip,pause,voices,chooseTrack,
+  function fromVerse(first,voice){
+    if(voice){preferred=voice;item.select?.(voice);prepare()}
+    start(first,{fresh:true});
+  }
+  return {dock,strip,excerpt,fromVerse,configure,refresh:notify,toggle,stop,start,jump,skip,pause,voices,chooseTrack,
     get sync(){return sync();},closeMenu:()=>menu.close(),
     get wordTiming(){return !!info?.w;},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},

@@ -259,7 +259,7 @@ export class Living {
     const width=img.offsetWidth||this.host.offsetWidth;
     const ratio=img.naturalWidth/img.naturalHeight||2.4;
     const lens=this.host.closest('.lens-canvas');
-    const samples=lens?Math.max(1850,width):width;
+    const samples=lens?img.naturalWidth:width;
     const target=Math.round(Math.max(288,Math.min(2048,img.naturalWidth,samples*(lens?1:Math.min(2,devicePixelRatio||1)))));
     if(canvas.width!==target||canvas.height!==Math.round(target/ratio)){
       canvas.width=target;canvas.height=Math.round(target/ratio);
@@ -272,6 +272,7 @@ export class Living {
     try{
       const dt=this.last&&!this.paused&&!still?Math.min(.22,Math.max(0,(now-this.last)/1000)):0;
       this.last=now;
+      this.artist.look=this.look;
       this.artist.draw(dt);
       if(this.gpu.shared&&!this.gpu.software)this.ctx.drawImage(this.gpu.canvas,0,0);
       if(this.canvas.hidden){

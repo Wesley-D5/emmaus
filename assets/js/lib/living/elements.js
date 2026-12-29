@@ -44,11 +44,11 @@ void main(){
    k=.32*sm(.0,.18,life)*sm(1.,.79,life)*(.56+.44*abs(u))*reach/px;
    k*=design.y*(1.+gust*.66);
  }else if(kind==1){
-   float flash=sin(t*(1.64+2.38*a)+seed)+.57*sin(t*(4.33+1.47*c)+7.3*b);
+   float flash=sin(t*(.75+1.35*a)+seed)+.57*sin(t*(2.81+1.47*c)+7.3*b);
    life=sm(-.67,1.51,flash);
    float rad=extent.x*(.8+life*.76);
    dims=vec2(5.6*max(rad,pixel*.53));
-   k=(.19+.46*life)*min(1.,rad/pixel*1.64);
+   k=(.09+.86*life)*min(1.,rad/pixel*1.64);
    hue=mix(ice,vec3(1.,.906,.64),a*.76);
  }else if(kind==2){
    float dirty=.61*sin(t*7.34+seed)+.36*sin(4.62*t+7.*a)+.23*sin(t*12.16+seed);
@@ -173,7 +173,8 @@ void main(){
  if(kind==0){
   shape=bell(dist*4.2)*.87+bell(dist*1.72)*.18;
  }else if(kind==1){
-  shape=(bell(dist*5.99)+.23*bell(dist*2.34))*(1.-limits.g);
+  float glimmer=sm(.69,1.,life)*(bell(q.x*20.)*bell(q.y*2.8)+bell(q.y*24.)*bell(q.x*3.5));
+  shape=(bell(dist*5.99)+.32*bell(dist*2.34)+.38*glimmer)*(1.-limits.g);
  }else if(kind==2){
   shape=bell(dist*2.13)*.53+bell(dist*4.7)*.57;
  }else if(kind==3){

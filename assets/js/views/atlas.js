@@ -90,7 +90,7 @@ export default function view(ctx) {
   function redrawTabs() {
     const read=lastRead() || {b:41,c:4};
     tabs.replaceChildren(
-      tab('path','Journeys','#/atlas',browseMode==='journeys'),
+      tab('path','Journeys','#/atlas?journeys=all',browseMode==='journeys'),
       tab('pin','Places','#/atlas?places=all',browseMode==='places'),
       tab('book','Chapter',chapterMap(read.b,read.c),browseMode==='chapter'),
       tab('target','Play',mapGameHref(),browseMode==='play'));
@@ -357,7 +357,7 @@ export default function view(ctx) {
     el.classList.remove('geo-touring');
     panel.replaceChildren();panel.scrollTop=0;search.value='';caption.hidden=true;badge.hidden=true;
     chosen=null;route=null;reading=null;guide=null;stepBody=null;routeSteps=null;
-    const selected=sites.get(query.get('place')),r=atlasChapter(query),j=journeys.get(query.get('journey'));
+    const selected=sites.get(query.get('place')),r=atlasChapter(query)||(!query.size&&!params[0]?lastRead():null),j=journeys.get(query.get('journey'));
     browseMode=query.has('game')?'play':r?'chapter':selected||query.has('places')?'places':'journeys';
     redrawTabs();
     if(browseMode!=='play'&&j&&query.has('listen')){

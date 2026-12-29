@@ -47,15 +47,21 @@ export const cameras=`
 precision highp int;
 uniform vec3 uView; // centre in rest coordinates, enlargement
 uniform vec2 uFrame;
+uniform vec2 uLook;
 uniform float time;
 uniform float air;
 uniform float gust;
 uniform int scene;
 const vec2 size=vec2(1942.,809.);
 const float PI=3.14159265;
+float sceneDepth(float y){
+ return .12+.3*smoothstep(.06,.42,y)+.58*smoothstep(.67,1.,y);
+}
 vec4 project(vec3 p){
  float w=1.-p.z/3700.;
- vec2 s=(p.xy-size*.5-(uView.xy-size*.5)*w)*uView.z;
+ // The distant sky moves least. Keep the middle plane nearly rigid.
+ float z=sceneDepth(p.y/size.y);
+ vec2 s=(p.xy-size*.5+uLook*z-(uView.xy-size*.5)*w)*uView.z;
  return vec4(s*vec2(2.,-2.)/size,0.,w);
 }
 float sat(float x){return clamp(x,0.,1.);}
@@ -145,15 +151,20 @@ void main(){
    // Pinned cloth. Transverse and longitudinal travelling modes have
    // separate responses to pressure, inertia, torsion and local flutter.
    bool cape=kind==4;
-   float freq=cape?4.72:3.45;
-   float phi=t*freq-6.75*u+phase+.009*v;
+   float freq=cape?3.32:2.48;
+   // A gust takes time to reach the hem. Neighboring folds share its phase.
+   float delay=u*(.83+.28*abs(b));
+   t-=delay;
+   float swell=sin(t*1.27+phase+.31*sin(.74*t))*.45+.55;
+
+   float phi=t*freq-3.82*u+phase+.009*v;
    float strand=sin(v*.072+.78*sin(.017*along)+freq*t*.52-u*3.2+phase);
    float sec=sin(phi*1.441-v*.024+.71*tw);
    float run=sm(.03,1.11,u);
    float release=run*min(1.18,.60+u*.56);
    float load=.61*b+.24*tw-.23*vel*u;
    float flap=.53*sin(phi)+.17*sec+.16*strand+.14*tw;
-   float pull=amp*release;
+   float pull=amp*release*(1.12+.56*swell);
    float loose=sm(.69,1.13,u)*params.z;
    vec2 tangent=vec2(1.,.02);
    if(cape){
@@ -165,7 +176,11 @@ void main(){
     delta.y=pull*(.42*flap-.14*abs(b)+.15*tw-.115*strand);
     delta.z=pull*(.64*strand+.49*cos(phi)+.35*tw);
    }
-   float fringe=sin(v*.25+t*7.+phase);
+   // Billow normal to the hanging edge, drawing the free end in.
+   float bow=sin(phi+.54*strand)*(.26+.27*swell);
+   delta.xy+=pull*(n*bow-d*bow*bow*.48);
+   delta.z+=pull*bow;
+   float fringe=sin(v*.145+t*5.2+phase);
    delta.xy+=loose*vec2(fringe*.62+f,sec*.85+f*.7);
    delta.z+=loose*fringe*.57;
    gloss=.028*release*(flap+.53*strand);
@@ -193,10 +208,14 @@ void main(){
  // Large sections have a bounded tip speed even as pressure peaks.
  if(scene<0){
    float lengthXY=length(delta.xy);
-   float maxStep=kind==3?5.9:8.3;
+   float maxStep=kind==3?7.8:9.5;
    delta.xy*=maxStep/max(maxStep,lengthXY);
    delta.z=clamp(delta.z,-7.,7.);
  }
+ // Pin every outer frame edge, including high-resolution cutouts.
+ float border=min(min(p.x,size.x-p.x),min(p.y,size.y-p.y));
+ free*=sm(2.,38.,border);
+ if(kind<=2||kind==5)delta*=1.24;
  delta*=free;
  world=vec3(p,0.)+delta;
  rest=p;

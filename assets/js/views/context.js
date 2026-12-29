@@ -1,3 +1,4 @@
+import {compareFaiths} from '../lib/traditions.js';
 // Enter from the reader or a word. Every word, parallel and neighbour carries
 // the exact verse and edition, including duplicate words in the same verse.
 import {h,clamp} from '../lib/dom.js';
@@ -140,7 +141,7 @@ export default async function view({params,query}){
   // continuous text and historic voices independent room on wide displays.
   const left=h('div.cx-left',around,originalWords,threads);
   const more=lessonLinks(b,c,2);
-  const right=h('div.cx-right',compare,source,frame,more?h('div.cx-box.pv-more',more):null);
+  const right=h('div.cx-right',compare,compareFaiths(r),source,frame,more?h('div.cx-box.pv-more',more):null);
   root.append(top,intro,h('div.cx-context',h('div.cx-duet',left,right)));
   return {el:root,title:title+' in context',mounted:()=>art.mount(),destroy:()=>{player.destroy();art.destroy()},
     key:e=>{if(!e.shiftKey&&!e.defaultPrevented&&['ArrowLeft','ArrowRight'].includes(e.key)){move(e.key==='ArrowRight'?1:-1);e.preventDefault()}}};

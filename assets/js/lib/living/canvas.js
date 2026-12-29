@@ -158,8 +158,12 @@ export class CanvasPainter {
       c.fillStyle='#fffdec';
       for(const [x,y,power]of info.stars){
         const s=3+power*.019;
-        c.globalAlpha=clamp(.32+.25*osc(1.1+y*.006,x)+.14*osc(3.68,y));
-        c.fillRect(x-s*.5,y-s*.5,s,s);
+        c.globalAlpha=clamp(.36+.34*osc(.86+y*.003,x)+.21*osc(2.68,y));
+        c.beginPath();c.arc(x,y,s*.49,0,Math.PI*2);c.fill();
+        if(c.globalAlpha>.72){
+          c.globalAlpha=(c.globalAlpha-.72)*2;
+          c.fillRect(x-s*1.4,y-.65,s*2.8,1.3);c.fillRect(x-.65,y-s*1.65,1.3,s*3.3);
+        }
       }
       for(const trail of sky.at(t))train(c,trail,t);
     }

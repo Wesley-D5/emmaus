@@ -1,3 +1,4 @@
+import {compareFaiths} from './traditions.js';
 import {readingRef,studyRef,studyToken,numbering} from './numbering.js';
 import {wordGame} from './word-game.js';
 import {studyLabel} from './word-pairs.js';
@@ -324,6 +325,8 @@ export function wordEncounter(d,language,query,root,goAll){
   update();
   const shared=sharedReading(fromGv(d.g),read,d.tr,1);
   const frame=chapterScope(d);
+  const traditions=compareFaiths(fromGv(d.g));
+  if(traditions)right.append(traditions);
   if(shared){
     right.append(shared);
     if(quiz)left.append(quiz);

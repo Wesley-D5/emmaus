@@ -1,3 +1,4 @@
+import {faithShelf} from '../lib/traditions.js';
 import {studyUrl} from '../lib/study-url.js';
 import {h,plural} from '../lib/dom.js';
 import {BOOKS,bookIndex,formatRef} from '../lib/ref.js';
@@ -8,7 +9,7 @@ import {CLASSROOM,ONLINE_CLASSES,bookResources,SERIES} from '../content/resource
 import {ic,courseHref,lessonHref,subject,subjects,nextUnit,inProgress,saved,courseCard,learningPaths,classMatches,external,timeLabel} from '../lib/school.js';
 
 import {startHere} from '../lib/start-here.js';
-const tabs=[['start','Start here','Start here'],['courses','Courses'],['mine','My learning','Mine'],['paths','Learning paths','Paths'],['online','BibleProject']];
+const tabs=[['start','Start here','Start here'],['courses','Courses'],['mine','My learning','Mine'],['paths','Learning paths','Paths'],['faiths','Faiths & traditions','Faiths'],['online','BibleProject']];
 const tokens=t=>t.trim().toLowerCase().split(/\s+/).filter(Boolean);
 const search=(label,value='')=>h('input',{type:'search',placeholder:label,'aria-label':label,value,autocomplete:'off',spellcheck:'false',maxlength:150});
 const select=(name,values,chosen)=>h('select',{'aria-label':name},values.map(([key,label])=>h('option',{value:key,selected:chosen===key},label)));
@@ -131,7 +132,7 @@ export default async function view({query}){
   const active=inProgress(courses);
   const feature=tab==='courses'&&courses.length?spotlight(active[0]||courses.find(c=>c.id==='ruth')||courses[0],!!active.length):null;
   const head=h('header.school-head',h('h1','Classroom'),h('nav',{'aria-label':'Classroom'},tabs.map(([key,label,short])=>h('a',{href:addr(key),'aria-current':tab===key?'page':null},short?[h('span.large-label',label),h('span.phone-label',short)]:label))));
-  const content=tab==='mine'?personal(courses):tab==='paths'?paths(courses):tab==='online'?online(query):catalog(courses,query);
+  const content=tab==='faiths'?faithShelf():tab==='mine'?personal(courses):tab==='paths'?paths(courses):tab==='online'?online(query):catalog(courses,query);
   const el=h('div.school',head,feature?.el,guide?.el,guide?h('h2.starter-more','All courses'):null,courses.length||tab==='online'?content:empty('Courses unavailable','Check that the course files are available, then reopen Learn.'));
   return {el,title:'Classroom',mounted(){guide?.mount();feature?.art.mount();const nav=head.querySelector('nav'),here=nav.querySelector('[aria-current]');
     nav.scrollLeft=Math.max(0,here.offsetLeft-nav.clientWidth+here.clientWidth+14);
