@@ -7,7 +7,23 @@ export function writtenParts(raw='') {
   return value?value.split(/\s+/u):[];
 }
 
-export function pronounce(line,tags,words) {
+// Keep indexes in the printed verse. A dash can split one printed word
+// into several spoken units. A detached possessive can join the previous
+// word. Never let either change the highlights on the rest of the line.
+function printedIndexes(line) {
+  const positions=[];
+  let previous='';
+  for(const [i,raw] of (line.match(/\S+/gu)||[]).entries()) {
+    const units=writtenParts(raw);
+    for(const part of units) {
+      if(!(/^'s(?![\p{L}\p{N}_])/u.test(part)&&/[\p{L}\p{N}_]$/u.test(previous)))positions.push(i);
+      previous=part;
+    }
+  }
+  return positions;
+}
+
+export function pronounce(line,tags,words,trace) {
   const parts=writtenParts(line).map(w=>{
     if(!Object.hasOwn(words,w))throw Error('No pronunciation for this edition');
     return words[w];
@@ -19,6 +35,18 @@ export function pronounce(line,tags,words) {
       if(!Number.isInteger(index)||index<0||index>=parts.length||typeof tags[i+1]!=='string')
         throw Error('Invalid word position');
       parts[index]=tags[i+1];
+    }
+  }
+  if(trace) {
+    const locate=/—|--|[\u200b\u00ad\[\]{}]|\s['‘’\x60]s/u.test(line)?printedIndexes(line):null;
+    if(!locate||locate.length===parts.length) {
+      let at=0;
+      for(let i=0;i<parts.length;i++){
+        const part=parts[i];
+        if(!part)continue;
+        if(/[\p{L}\p{N}]/u.test(part))trace.push([at,locate?locate[i]:i]);
+        at+=Array.from(part).length+1;
+      }
     }
   }
   return parts.filter(Boolean).join(' ');
@@ -57,7 +85,8 @@ export function phrases(line,short=false) {
 
 export function voiceScript({lines,key},entry,title,words) {
   if(!entry||entry[0]!==key||!title)throw Error('This voice needs a matching edition');
-  const out=lines.map((text,v)=>pronounce(text,entry[1][v],words));
+  const positions=lines.map(()=>[]);
+  const out=lines.map((text,v)=>pronounce(text,entry[1][v],words,positions[v]));
   if(!out.some(Boolean)||out.some((p,i)=>!p&&/[\p{L}\p{N}]/u.test(lines[i])))throw Error('Incomplete narration');
-  return {title,verses:out};
+  return {title,verses:out,positions};
 }

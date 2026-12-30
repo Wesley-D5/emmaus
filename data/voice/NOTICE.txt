@@ -8,6 +8,9 @@ Cedar is an Emmaus voice blend. cedar.bin combines the public voice vectors
 am_michael (76%), bm_george (16%) and am_fenrir (8%). cedar.json is the
 model's token lookup. The pinned quantized model is fetched from Hugging Face
 on request and its SHA-256 digest is checked before use.
+Emmaus exposes the model’s existing cumulative frame counter as a second
+output at runtime for synchronized reading. This is a local modification
+of the model's output metadata. The weights and synthesis are unchanged.
 
 Olive uses the same voice blend for Scripture and lessons. olive.bin
 combines af_heart (65%), bf_emma (20%) and af_bella (15%) from Kokoro.

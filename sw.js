@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = '31117414554a7c';                         // rewritten by tools/build-precache.mjs
+const VERSION = 'f2c0b01a8efe8f';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -231,7 +231,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/data/voice/')) {
     event.respondWith((async()=>{
       // Refresh the small player with the app, keeping the installed voice.
-      if(url.pathname.endsWith('/data/voice/reader.mjs')||url.pathname.endsWith('/data/voice/narrate.mjs')){
+      if(/\/data\/voice\/(reader|narrate|script)\.mjs$/.test(url.pathname)){
         const current=await (await caches.open(SHELL)).match(request);
         if(current)return current;
       }

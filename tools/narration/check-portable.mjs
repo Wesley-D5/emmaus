@@ -23,6 +23,7 @@ const voices=['cedar','olive'].map(name=>{
 assert(voices[0].some((n,i)=>Math.abs(n-voices[1][i])>.001),'Narrators must use different styles');
 const data=name=>JSON.parse(readFileSync(dir+'/'+name+'.json','utf8'));
 const words=data('words'), vocab=JSON.parse(readFileSync(root+'/data/voice/cedar.json')), headings=data('headings');
+let syncCount=0,stops=0;
 const checks=process.argv.includes('--compare')?new Map():null;
 if(checks) {
   for await(const line of createInterface({input:createReadStream(dir+'/pronunciation-work.jsonl'),crlfDelay:Infinity})){
@@ -56,6 +57,10 @@ for(const tr of TRANSLATIONS){
       let seconds=estimate(script.title,.68),count=1,pointer=1;
       script.verses.forEach((line,verse)=>{
         const original=phrases(line,count<7);
+        const printed=items[verse].trim().split(/\s+/u);
+        const positions=script.positions[verse];
+        if(/[\p{L}\p{N}]/u.test(line))assert.ok(positions.length,name+' empty alignment '+(verse+1));
+        let previous=-1;
         const live=[];
         if(line)assert(Math.abs(marks[verse]-seconds)<1e-6,name+' bookmark '+(verse+1));
         else assert.equal(marks[verse],null,name);
@@ -64,9 +69,17 @@ for(const tr of TRANSLATIONS){
           const job=jobs[pointer++];
           assert(job.ps.length>0&&job.ps.length<=215&&job.d>0&&job.pause>=0,name);
           assert.equal(job.n,pointer-1,name);
+          for(const [phone,index] of job.words||[]){
+            assert.ok(index>=previous&&index<printed.length,name+' printed index '+verse);
+            assert.ok(phone>=0&&phone<Array.from(job.ps).length,name+' invalid sound index');
+            if(index!==previous)syncCount++;
+            previous=index;
+          }
           live.push(job.ps);
         }
+        if(positions.length)assert.equal(previous,positions.at(-1)[1],name+' incomplete trace '+(verse+1));
         if(live.length>original.length)shortened++;
+        stops+=live.length;
         assert.equal(live.join(' '),line,name+' voice '+(verse+1));
       });
       assert.equal(pointer,jobs.length,name);
@@ -92,4 +105,5 @@ for(const tr of TRANSLATIONS){
 }
 assert.equal(verified.size,TRANSLATIONS.length*1189);
 if(checks)assert.equal(checks.size,verified.size);
+console.log('Synchronized',syncCount,'printed words in',stops,'voice phrases');
 console.log('PASS',verified.size,'chapters',lines,'verses',forms,'words',parts,'parts, longest',max,'earlier first breath',shortened);

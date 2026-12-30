@@ -5,6 +5,47 @@ ort.env.wasm.numThreads=1;
 ort.env.wasm.proxy=false;
 let synth,voice,vocab;
 const SR=24000;
+// This exact Kokoro model already computes a cumulative frame count for
+// every input token. Make that existing value an additional ONNX output in
+// this worker's copy. All operators, weights and the cached model stay intact.
+// A different export must continue to play, even without word timings.
+const timingName='/encoder/CumSum_output_0';
+async function openModel(model) {
+  const bytes=new Uint8Array(await model.arrayBuffer());
+  const options={executionProviders:['wasm'],logSeverityLevel:3,enableCpuMemArena:false};
+  // GraphProto.value_info (field 13) and GraphProto.output (field 12)
+  // are both ValueInfoProto. Check the whole descriptor after the SHA
+  // validation in cedar.js, before changing its field tag.
+  const offset=92211521;
+  const descriptor='\x6a\x2e\x0a\x18'+timingName+'\x12\x12\x0a\x10\x08\x07\x12\x0c\x0a\x0a\x12\x08unk__358';
+  if(bytes.length===92361116&&descriptor===String.fromCharCode(...bytes.subarray(offset,offset+descriptor.length))){
+    bytes[offset]=0x62;
+    try{return await ort.InferenceSession.create(bytes,options)}
+    catch{
+      // An older runtime may only accept the original output signature.
+      bytes[offset]=0x6a;
+    }
+  }
+  return ort.InferenceSession.create(bytes,options);
+}
+
+function timing(data,counts,length,trim,size) {
+  if(!data.words?.length||!counts||counts.length!==Array.from(data.ps).length+2)return;
+  // One duration frame covers 600 samples. counts[0] ends the leading
+  // boundary token. The trim is different for every rendered phrase.
+  if(Number(counts.at(-1))*600!==length)return;
+  const ticks=[];
+  let previous=-1;
+  for(const [i,index] of data.words){
+    if(i<0||i>=counts.length-2)return;
+    const sample=Math.max(0,Number(counts[i])*600-trim);
+    if(sample<previous||sample>=size||!Number.isSafeInteger(sample))return;
+    ticks.push([sample,index]);
+    previous=sample;
+  }
+  return ticks;
+}
+
 function recording(y,gap) {
   let start=0,stop=y.length;
   while(start<stop&&Math.abs(y[start])<.0028)start++;
@@ -30,7 +71,7 @@ function recording(y,gap) {
     if(Math.abs(val)>.78)val=Math.sign(val)*(.78+.135*Math.tanh((Math.abs(val)-.78)/.135));
     view.setInt16(44+i*2,Math.round(val*32767),true);
   }
-  return wav;
+  return {wav,start,size};
 }
 self.onmessage=async ({data})=>{
   const {n,ps,pause,speed}=data;
@@ -41,9 +82,7 @@ self.onmessage=async ({data})=>{
       if(data.handshake)postMessage({warming:true});
       voice=new Float32Array(data.voice);
       vocab=data.vocab;
-      synth=await ort.InferenceSession.create(await data.model.arrayBuffer(),{
-        executionProviders:['wasm'],logSeverityLevel:3,enableCpuMemArena:false,
-      });
+      synth=await openModel(data.model);
       postMessage({ready:true});
       return;
     }
@@ -57,8 +96,10 @@ self.onmessage=async ({data})=>{
     let output;
     try{
       output=await synth.run(inputs);
-      const wav=recording(output.waveform.data,pause);
-      postMessage({n,wav},[wav]);
+      const samples=output.waveform.data;
+      const {wav,start,size}=recording(samples,pause);
+      const ticks=timing(data,output[timingName]?.data,samples.length,start,size);
+      postMessage({n,wav,ticks},[wav]);
     }finally{
       for(const v of [...Object.values(inputs),...Object.values(output||{})])v.dispose();
     }

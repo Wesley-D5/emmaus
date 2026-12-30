@@ -27,6 +27,7 @@ export function timeline(script,speed) {
   };
   add(script.title,.68,-1);
   script.verses.forEach((line,v)=>{
+    const initial=jobs.length;
     marks.push(line?d:null);
     // A seek should reach the first breath quickly. Preserve the original
     // verse timeline so bookmarks survive upgrades. Only split a long
@@ -44,6 +45,21 @@ export function timeline(script,speed) {
       }
     }
     for(const {ps,pause} of group)add(ps,pause,v);
+    // Index the exact phonemes of each chunk, including a word whose
+    // pronunciation continues across an internal phrase boundary.
+    const ink=script.positions?.[v];
+    if(!ink?.length)return;
+    let offset=0,next=0;
+    for(let j=initial;j<jobs.length;j++){
+      const job=jobs[j],end=offset+Array.from(job.ps).length;
+      const map=job.words=[];
+      if(next&&(!ink[next]||ink[next][0]>offset))map.push([0,ink[next-1][1]]);
+      while(next<ink.length&&ink[next][0]<end){
+        const [at,index]=ink[next++];
+        if(map.at(-1)?.[1]!==index)map.push([at-offset,index]);
+      }
+      offset=end+1;
+    }
   });
   jobs.at(-1).pause=.8;
   return {jobs,marks,d};
@@ -101,6 +117,20 @@ class Reader extends EventTarget {
     this._rate=value;
     this.media.defaultPlaybackRate=value;
     this.media.playbackRate=value;
+  }
+  get timedWord() {
+    if(this.dead||this.finished||this.chunk!==this.i||!this.media.readyState)return null;
+    const {verse,ticks}=this.jobs[this.i];
+    if(!ticks?.length)return null;
+    // The WAV clock follows actual playback through pauses, playback-rate
+    // changes and seeks. The chapter clock is only a bookmark coordinate.
+    const sample=Math.round(this.media.currentTime*24000)+840;
+    let lo=0,hi=ticks.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(ticks[mid][0]<=sample)lo=mid+1;else hi=mid;
+    }
+    return {verse,word:lo?ticks[lo-1][1]:-1};
   }
   get currentTime() {
     const job=this.jobs[this.i];
@@ -227,6 +257,7 @@ class Reader extends EventTarget {
           const cost=elapsed/Math.max(1.5,job.d);
           w.unit=w.unit?Math.max(.72*w.unit+.28*cost,cost):cost;
         }
+        if(job)job.ticks=data.ticks;
         this.ready.set(data.n,new Blob([data.wav],{type:'audio/wav'}));
         this.tryNext();
       }

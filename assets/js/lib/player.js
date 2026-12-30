@@ -2,7 +2,7 @@
 // edition can play. A browser voice is an explicit opt-in and is always labelled.
 import { h, $, $$, clamp } from './dom.js';
 import {endSample} from './word-sound.js';
-import {voiceWordClock,wordAt} from './word-clock.js';
+import {deviceLine,voiceWordClock,wordAt} from './word-clock.js';
 import { seekPreview } from './seek-preview.js';
 import { icon } from './icons.js';
 import { toast } from './ui.js';
@@ -573,11 +573,12 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       if(at>=item.lines.length||passage&&at>passage.last)return finish();
       updateCue(at);
       position=at;
-      const u=new SpeechSynthesisUtterance(item.lines[at].replace(/[“”"‘’]/g,'').replace(/—/g,', '));
+      const source=deviceLine(item.lines[at]);
+      const u=new SpeechSynthesisUtterance(source.speech);
       if(track.voice)u.voice=track.voice;
       u.lang=track.voice?.lang||'en-US';
       u.rate=rate()*.96;
-      guide.start(u,at,item.lines[at]);
+      guide.start(u,at,item.lines[at],source);
       u.onend=()=>{at++;run();};
       u.onerror=e=>{if(id===utteranceId&&active&&!['interrupted','canceled'].includes(e.error))fallback(token);};
       synth.speak(u);
@@ -725,12 +726,16 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   function sync(){
     if(!active||failed||loading||isEmbed()||!duration)return {verse:index,word:-1};
     if(usingDevice())return {verse:index,word:guide.device(index,paused)};
+    const timed=audio.timedWord;
+    if(timed)return timed;
     const clock=time(),verse=cueAt(marks,clock);
     const words=info?.w?.[verse];
     let word=-1;
     if(words?.length){
       const point=(clock+info.m[verse]-marks[verse])*100+4;
       word=wordAt(words,point);
+      // Some recorded psalms omit a printed heading or acrostic letter.
+      if(word>=0)word+=info.wordBase?.[verse]||0;
     }else if(verse>=0&&marks[verse]!=null){
       const after=cueIndex(marks,verse+1);
       const end=after<0?duration-tailSilence:marks[after];
@@ -755,7 +760,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       return {seconds,span,elapsed:seconds-marks[i],hash:info.sha256,fraction:clamp((seconds-marks[i])/Math.max(.04,span),0,1)};
     },
     get sync(){return sync();},closeMenu:()=>menu.close(),
-    get wordTiming(){return isEmbed()?'external':info?.w?'recorded':usingDevice()?'device':'estimated';},get postscript(){return info?.postscript;},
+    get wordTiming(){return isEmbed()?'external':info?.w?'recorded':usingDevice()?'device':audio.timedWord?'synthesized':'estimated';},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},
     destroy(){closed=true;stop();window.removeEventListener('pagehide',save);window.removeEventListener('emmaus:sample',sample);}
   };
