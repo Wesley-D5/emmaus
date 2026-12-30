@@ -83,7 +83,7 @@ function showArabic(data,info){
       ...items,present&&!partial?h('a.wi-action.wi-trace',{href:'#/search?q='+encodeURIComponent(text)},
         'Trace this Arabic wording',ico('arrow-r')):null].filter(Boolean));
   }
-  const another=anotherUse(info,true);
+  const another=anotherUse(info,true,initial.text);
   if(another)examples.append(another);
   paint(null);
   return h('div.wi-translation',caption('Arabic · Smith & Van Dyck'),pair,
