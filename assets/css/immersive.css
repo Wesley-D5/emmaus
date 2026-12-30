@@ -661,7 +661,9 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
 /* Portrait backgrounds are separate from the chapter print. The parent
    camera still tracks the viewer without moving the text. */
 .vv-art .illumination > .quiet-window {display:none}
-.vv-art .illumination:is([data-portrait="clean"],[data-portrait="waiting"]) > :is(img:not(.quiet-window),canvas) {visibility:hidden}
+.vv-art .illumination:is([data-portrait="clean"],[data-portrait="waiting"]) > :is(img:not(.quiet-window),canvas:not(.quiet-surface)) {visibility:hidden}
+.vv-art .illumination:not([data-portrait="clean"]) > canvas.quiet-surface {visibility:hidden}
+.vv-art .illumination[data-portrait="clean"] > canvas.quiet-surface {z-index:1;visibility:visible;mix-blend-mode:normal}
 .vv-art .illumination[data-portrait="waiting"] {background:radial-gradient(ellipse at 62% 26%,#b07b4d57,transparent 64%),linear-gradient(160deg,var(--ink,#102939),#081222)}
 .vv-art .illumination[data-portrait="clean"] > img.quiet-window {display:block;opacity:1!important;transition:none!important;object-fit:cover}
 @media (prefers-reduced-motion:no-preference) {

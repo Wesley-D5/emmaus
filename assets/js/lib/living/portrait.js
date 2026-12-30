@@ -8,9 +8,9 @@ const bound=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export function portrait(el,key,living){
   const id=paintingId(key),row=quietFrames[id];
   if(!row||!el.closest('.vv-art'))return;
-  const [a,b,center,hash,bytes]=row;
+  const [a,b,center,hash,bytes,geometry,length,skip,noWater]=row;
   const left=a/1000,right=b/1000,span=right-left;
-  let pending=false,ready=false,closed=false,vertical=false,back,url;
+  let plate=null,pending=false,ready=false,closed=false,vertical=false,back,url;
   const root=el.closest('.verse-view');
   // Preserve the horizontal span even on a wide tablet in portrait.
   // A reserve at each edge lets the reader tilt without uncovering a face.
@@ -18,7 +18,7 @@ export function portrait(el,key,living){
     if(closed||!w||!h)return;
     const tall=root?.clientHeight?root.clientHeight>root.clientWidth:innerHeight>innerWidth;
     if(!tall){
-      if(vertical){vertical=false;delete el.dataset.portrait;living.apply()}
+      if(vertical){vertical=false;delete el.dataset.portrait;living.portrait()}
       return;
     }
     vertical=true;
@@ -30,9 +30,9 @@ export function portrait(el,key,living){
       Object.assign(back.style,{width:Math.ceil(width)+'px',height:Math.ceil(height)+'px',top:(h-height)/2+'px',left:x+'px'});
       el.dataset.portrait='clean';
       if(current!=='clean'){
-        living.apply();
+        living.portrait(plate);
         el.dispatchEvent(new Event('paintingstate'));
-      }
+      }else living.resize();
       return;
     }
     if(hash&&!pending)load();
@@ -58,6 +58,7 @@ export function portrait(el,key,living){
       back.className='quiet-window';back.src=url;
       await back.decode();
       if(closed||back.naturalWidth<1200||back.naturalHeight<550)return;
+      if(geometry&&length)plate={img:back,hash,planes:[geometry,length],skip,noWater};
       ready=true;
       el.append(back);
       if(vertical)size(el.clientWidth,el.clientHeight);

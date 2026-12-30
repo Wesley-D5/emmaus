@@ -74,16 +74,20 @@ export class CanvasPainter {
     }
     for(let i=0;i<(preview?14:36);i++)this.points.push([rnd()*W,H*rnd(),rnd(),rnd()]);
   }
-  static async make(ctx,img,info,preview,key,signal){
+  static async make(ctx,img,info,preview,key,signal,quiet){
     // Older embedded browsers may have plain canvas but no zlib streams.
     const ids=await materialMap(info).catch(()=>null);
-    const planes=preview||!ids?null:await canvasPlanes(key,info,img,signal).catch(()=>null);
+    const planes=preview||!ids?null:await canvasPlanes(key,info,img,signal,quiet).catch(()=>null);
     if(signal.aborted){planes?.dispose();signal.throwIfAborted()}
+    if(quiet&&!planes)throw Error('Missing portrait geometry');
     return new CanvasPainter(ctx,img,info,ids,preview,planes);
   }
+  replaceArt(img){this.img=img}
   draw(dt){
     const {ctx:g,paint:c,weather,info,img}=this;
-    const {width,height}=g.canvas;
+    const r=this.crop;
+    const width=r?.full||g.canvas.width,height=r?.tall||g.canvas.height;
+    g.setTransform(1,0,0,1,-(r?.x||0),-(r?.y||0));
     weather.advance(dt);
     const {time:t,pressure,gust,modes}=weather;
     const [light,u,v]=info.light;
@@ -134,7 +138,9 @@ export class CanvasPainter {
       const a=x-z*130;
       c.beginPath();c.moveTo(a,y+range*z);c.lineTo(a-7,y+range*z+23);c.stroke();
     }
-    for(const [k,x,y,h]of info.events){
+    for(const event of info.events){
+      if(this.planes?.lights.has(event))continue;
+      const [k,x,y,h]=event;
       if('fFhl'.includes(k)){
         const f=.74+.2*osc(7.97,x)+.14*osc(4.29,y)+.11*air;
         glow(x,y-h*.38,h*2.15,'#ff9c36',.22*f);
@@ -165,10 +171,29 @@ export class CanvasPainter {
       c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';
       c.globalAlpha=1;c.drawImage(this.shield.canvas,0,0);
     }
-    g.globalCompositeOperation='source-over';g.drawImage(this.planes?.background||img,0,0,width,height);
-    this.water?.draw(g,t,this.motionScale??1);
+    g.globalCompositeOperation='source-over';
+    if(this.planes)this.planes.back(g,img,width,height);
+    else g.drawImage(img,0,0,width,height);
+    this.water?.draw(g,t,this.motionScale??1,width,height,this.planes?.shore,r);
     g.globalCompositeOperation='lighter';g.drawImage(c.canvas,0,0,width,height);
-    this.planes?.draw(g,width,height,this.look);
+    this.planes?.draw(g,width,height,this.look,img,r);
+    if(this.planes?.lights.size){
+      // Only the near lamp pass follows the movable foreground plane.
+      c.setTransform(mw/W,0,0,mh/H,0,0);c.globalCompositeOperation='source-over';
+      c.clearRect(0,0,W,H);
+      for(const [key,x,y,h]of this.planes.lights){
+        if('fFhl'.includes(key)){
+          const f=.74+.17*osc(7.97,x)+.14*osc(4.29,y)+.11*air;
+          glow(x,y-h*.38,h*1.55,'#ffa33e',.21*f);
+          glow(x+wind*air*h*.029,y-h*.42,h*.48,'#ffe09c',.46*f);
+        }else if(key==='g')glow(x,y,28,'#fff7d5',.13+.1*osc(2.11,x));
+        else glow(x+6*osc(.8,x),y-h*.35,h*.42,'#fff1d9',.055+.03*osc(1.23,x));
+      }
+      const dx=(this.look?.[0]||0)*this.planes.gain*width/W;
+      const dy=(this.look?.[1]||0)*this.planes.gain*height/H;
+      g.globalCompositeOperation='lighter';g.drawImage(c.canvas,dx,dy,width,height);
+      g.globalCompositeOperation='source-over';
+    }
   }
   dispose(){
     this.planes?.dispose();

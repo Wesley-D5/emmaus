@@ -147,7 +147,8 @@ export function surfaceWakes(info){
     'psa-36':[1253,605,1212,602], 'pro-20':[1381,569,1363,567],
     'pro-4':[1027,525,1034,531], 'psa-42':[1033,605,1017,608],
     'zec-13':[1368,518,1336,518], 'jos-3':[1498,647,1579,641],
-    'base-thirst':[1161,626,1139,624]
+    'base-thirst':[1161,626,1139,624],
+    '1ch-11':[1313,736,1350,729],'2sa-23':[1464,697,1467,694]
   }[info?.id];
   if(specified)return specified;
   const list=[];
@@ -225,8 +226,16 @@ async function distancesForCamera(info,preview){
   try{return decodeDepth(new Uint8Array(await inflate(info.camera)))}
   catch{return null}
 }
-export async function surfaces(key,img,signal,preview=false){
-  const enhanced=!preview&&primeGeometry(key);
+// The portrait edition owns its coverage and its lamps. A former lantern
+// in a traveller's hand must not keep burning in an empty landscape.
+export function quietRig(info,quiet){
+  if(!quiet)return info;
+  return {...info,events:info.events.filter((_,i)=>!quiet.skip?.includes(i)),
+    camera:null,detail:null,streams:quiet.noWater?[]:info.streams,
+    sea:quiet.noWater?null:info.sea};
+}
+export async function surfaces(key,img,signal,preview=false,quiet){
+  const enhanced=!preview&&(quiet||primeGeometry(key));
   const detail=!enhanced&&!preview&&img.naturalWidth===W;
   let info;
   try{info=await getRig(key,detail,preview)}
@@ -236,6 +245,7 @@ export async function surfaces(key,img,signal,preview=false){
     info=await getRig(key);
   }
   signal?.throwIfAborted();
+  info=quietRig(info,quiet);
   if(info.detail){
     try{
       const [shape,camera]=await Promise.all([detailed(info,img,signal),distancesForCamera(info,preview)]);
@@ -248,10 +258,24 @@ export async function surfaces(key,img,signal,preview=false){
   signal?.throwIfAborted();
   const shape=surfacesFromMap(info,img,ids,preview);
   if(enhanced){
-    const cut=await opening(key,info,signal).catch(()=>null);
+    const cut=await opening(key,info,signal,quiet).catch(()=>null);
     signal?.throwIfAborted();
     if(cut){transferSky(cut,shape.controls);shape.cut=cut}
+    else if(quiet)throw Error('Missing portrait geometry');
   }
   shape.camera=camera;
   return shape;
+}
+
+// A flame’s tip often lies on sky. Sample across the wick and its seat
+// once when the chapter loads. Only select whole planes, no depth warp.
+export function emitterPlane(cut,x,y){
+ if(!cut)return 0;
+ let mass=0;
+ for(const dy of [0,3,6,10,14])for(const dx of [-6,-3,0,3,6]){
+   const i=Math.max(0,Math.min(1941,Math.round(x+dx)));
+   const j=Math.max(0,Math.min(808,Math.round(y+dy)));
+   mass+=cut.field[4*(j*1942+i)+2];
+ }
+ return mass>=255*10?Math.max(.08,Math.min(.39,cut.meta.gain)):0;
 }

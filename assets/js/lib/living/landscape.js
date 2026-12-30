@@ -1,4 +1,3 @@
-import {silhouette} from './silhouette.js';
 import {waterSurface} from './water.js';
 import {cameras} from './bending.js';
 
@@ -106,8 +105,7 @@ else if(scene<0&&wet>.001){
 }`;
 // Band-limited optical noise. It is sampled in the plane of a cloud, in
 // the cone of a shaft, or in water coordinates, never as a moving overlay.
-export const groundFragment=`#version 300 es
-precision highp float;
+const lighting=`precision highp float;
 ${cameras}
 in vec2 uv;
 in vec3 world;
@@ -117,6 +115,7 @@ in float sparkle;
 uniform sampler2D paint;
 uniform sampler2D underpaint;
 uniform bool separated;
+uniform vec2 uInset;
 uniform sampler2D fibers;
 uniform sampler2D map;
 uniform vec4 lake;
@@ -171,6 +170,134 @@ vec3 sun(vec3 c,vec3 tint,float amount){
  return c+(1.-c)*tint*amount;
 }
 ${waterSurface}
+`;
+const twinkle=`float scintillation(vec3 c,vec2 p){
+ float around=lum(textureLod(paint,uv,2.85).rgb);
+ float peak=sm(.087,.31,lum(c)-around)*sm(.23,.65,lum(c));
+ float phase=ns(p*.021)*16.34+p.x*.048;
+ float shimmer=.23*sin(2.16*time+phase)+.16*cos(3.53*time+phase*1.62)
+              +.104*sin(1.14*time-phase*1.85);
+ return peak*shimmer*motionScale*1.16;
+}
+`;
+const daylight=`// Solar elevation, openings in the canopy and the color of the ambient
+// sky belong to the painting. The camera and the land stay registered.
+vec3 daylight(vec3 c,vec2 p,vec4 mask){
+ float kind=conditions.x;
+ float wet=mask.r;
+ float day=1.-step(3.5,kind);
+ bool night=kind==4.;
+ bool dusk=kind==5.;
+ bool clouds=kind==6.||kind==7.;
+ bool inner=kind==3.;
+ bool flame=kind>8.5;
+ bool divine=kind==8.;
+ bool tree=kind==1.;
+ bool sunset=kind==2.;
+ float sky=1.-mask.g;
+ float cool=source.z;
+ float bearing=clamp((source.x-910.)/1250.,-.93,.98);
+ float dist=length(source.xy-p);
+ vec3 tone=mix(warm,silver,cool);
+ float dt=time+season;
+ float breathing=.58*sin(dt*.558)+.27*sin(dt*.99+2.4)+.15*cos(dt*.328);
+ float travel=conditions.z;
+ float light=0.;
+ // Read the classification at each fragment rather than the four
+ // corners of the nearest wave cell. Keeps fine outlines intact.
+ if(mask.r>.002)c=openWater(c,p,mask.r);
+ if(mask.a>.005)c=cascade(c,p,mask.a);
+ if(conditions.w>.5){
+   // Two refracting wave fronts, with a caustic tracing the bright ridges.
+   vec2 q=p*.017;
+   float one=sin(q.x+sin(q.y*.8+dt*.85)+.7*dt);
+   float two=sin(1.27*q.y+sin(q.x*.85-dt*.76)-dt*.92);
+   float d=bell(3.2*(one+two+.19*sin(2.44*q.x+.7*dt)));
+   c*=1.+(.15*d-.046)*motionScale;
+   light+=.091*d*motionScale*sm(17.,560.,p.y);
+   tone=vec3(.6,.98,.92);
+ }
+ if(night||dusk){
+   if(night)c*=1.+sky*scintillation(c,p);
+   float color=veil(p*.0054+vec2(-.095*travel*dt,.046*dt));
+   c*=1.+sky*(color-.48)*(night?.112:.164)*motionScale;
+   light+=(night?.048:.072)*bell(dist/242.)*(.95+.39*breathing);
+   // A moving cloud bank briefly lets light onto an otherwise still
+   // hill, parapet or rooftop. Protect faces in the final pass.
+   float bank=sm(.28,.69,color);
+   c*=1.+(bank-.52)*.144*(1.-sky)*bell(dist/887.)*motionScale;
+   light+=.062*bank*sky*bell(dist/568.)*motionScale;
+   if(dusk)light+=shafts(p,source.xy,bearing,.44,.104);
+ }else if(flame){
+   float flicker=sin(dt*9.81)*.11+sin(dt*5.77+1.)*.12+air*.23-.096;
+   float bank=bell(dist/459.);
+   c*=1.+bank*flicker*.15;
+   light+=bank*(.037+.11*flicker);
+ }else{
+   float width=inner?.414:(tree?.54:(sunset?.76:.50));
+   float strength=inner?.181:(tree?.183:(divine?.231:.137));
+   if(clouds)strength=.086;
+   float rays=shafts(p,source.xy,bearing,width,strength);
+   float bright=(sunset?.090:(divine?.138:(inner?.064:.055)))*bell(dist/(sunset?232.:379.));
+   light+=rays+bright*(.85+.24*breathing+.32*air);
+   if(tree||inner||divine){
+     float gap=opening(p,source.xy,bearing+.116,.064);
+     float slit=opening(p,source.xy,bearing-.173,.029);
+     light+=(gap*.153+slit*.084)*(divine?1.39:1.);
+   }
+   if(tree||inner){
+     vec2 q=vec2(p.x*.019,p.y*.032);
+     vec2 ripple=vec2(.31*sin(dt*.89+p.y*.024)+air*.35,.17*cos(dt*1.16+p.x*.01));
+     float dapple=sm(.39,.74,veil(q+ripple))-.42;
+     float leafShadow=sm(401.,801.,p.y)*(1.-sky)*(1.-wet);
+     c*=1.+dapple*leafShadow*(inner?.096:.182)*motionScale;
+     light+=max(0.,dapple)*leafShadow*(inner?.024:.063);
+   }
+   if(!inner&&!tree){
+     vec2 ground=vec2(p.x*.0038,p.y*.0062);
+     float cloud=veil(ground+vec2(-.193*travel,.062)*dt);
+     float passing=sm(.29,.68,cloud)-.5;
+     float horizon=sm(58.,533.,p.y)*(1.-wet)*(1.-sky);
+     c*=1.+passing*horizon*(sunset?.139:.112)*motionScale;
+   }
+   if(sky>.01||clouds){
+    float vapor=veil(p*vec2(.0035,.007)+vec2(-dt*travel*(clouds?.206:.083),.029*dt));
+    float broad=clouds?.252:(sunset?.169:.134);
+    c*=1.+(vapor-.512)*broad*(clouds?.36+.64*sky:sky);
+    if(clouds)light+=.025*sm(.45,.89,vapor)*sky;
+   }
+ }
+ return sun(c,tone,light);
+}
+`;
+// An ordinary chapter uses one flat back plane. Compile it by itself.
+// Combining the five early custom scenes with the lake, occlusion and
+// lighting code can exceed the Metal compiler's capacity on a Mac.
+export const chapterVertex=`#version 300 es
+precision highp float;
+${cameras}
+layout(location=0) in vec2 point;
+out vec2 uv;
+void main(){
+ uv=point/size;
+ gl_Position=project(vec3(point,0.));
+}`;
+export const chapterFragment=`#version 300 es
+${lighting}
+${twinkle}
+${daylight}
+void main(){
+ vec4 zone=texture(map,uv);
+ vec3 color=texture(paint,uv).rgb;
+ vec3 base=mix(color,texture(underpaint,uv).rgb,separated?sm(.001,.115,zone.b):0.);
+ // A free stream attached to a foreground vessel moves once, with
+ // the vessel. Never draw a second copy into the revealed background.
+ if(separated)zone.a*=1.-sm(.0,.31,zone.b);
+ vec3 lighted=daylight(base,uv*size,zone);
+ frag=vec4(mix(lighted,color,separated?0.:sm(.0,.42,zone.b)),1.);
+}`;
+export const groundFragment=`#version 300 es
+${lighting}
 vec3 road(vec3 c,vec2 p){
  float a=shafts(p,vec2(1904.,-98.),.83,.52,.189);
  float far=shafts(p,vec2(1760.,-300.),1.12,.31,.094);
@@ -278,14 +405,7 @@ vec3 storm(vec3 c,vec2 p){
 }
 // Only points brighter than the surrounding painted sky scintillate.
 // A smooth phase field leaves the Milky Way, clouds and moon unbroken.
-float scintillation(vec3 c,vec2 p){
- float around=lum(textureLod(paint,uv,2.85).rgb);
- float peak=sm(.087,.31,lum(c)-around)*sm(.23,.65,lum(c));
- float phase=ns(p*.021)*16.34+p.x*.048;
- float shimmer=.23*sin(2.16*time+phase)+.16*cos(3.53*time+phase*1.62)
-              +.104*sin(1.14*time-phase*1.85);
- return peak*shimmer*motionScale*1.16;
-}
+${twinkle}
 vec3 nightfall(vec3 c,vec2 p){
  float sky=sm(468.,290.,p.y);
  c*=1.+sky*scintillation(c,p);
@@ -294,143 +414,11 @@ vec3 nightfall(vec3 c,vec2 p){
  float halo=bell(length((p-vec2(1667.,85.))/168.));
  return sun(c,vec3(.41,.72,.99),halo*(.023+.008*sin(.53*time)));
 }
-${silhouette}
-// Sample a thin strip of adjacent background where lifting a flap or
-// stem uncovers the painted surface beneath it. This never projects
-// through a stationary hand or another piece of fabric.
-vec3 revealed(vec2 p,vec3 base){
- ivec2 dim=textureSize(fibers,0);
- ivec2 i=clamp(ivec2(uv*vec2(dim)),ivec2(0),dim-1);
- vec4 f=texelFetch(fibers,i,0);
- vec2 off=f.ba*255.-128.;
- if(f.r<.005||dot(off,off)<.2)return base;
- vec2 q=(vec2(i)+off+.5)/vec2(dim);
- vec2 direction=normalize(off);
- vec2 perpendicular=vec2(-direction.y,direction.x)/size;
- vec3 under=textureLod(paint,q,1.).rgb*.5;
- under+=.25*(textureLod(paint,q+perpendicular,1.).rgb+textureLod(paint,q-perpendicular,1.).rgb);
- float full=panelCoverage(fibers,paint,uv,f.r*255.);
- float open=sm(.0,.62,f.g)*sm(3.63,1.18,length(off))*full*.87;
- return mix(base,under,open);
-}
-// Solar elevation, openings in the canopy and the color of the ambient
-// sky belong to the painting. The camera and the land stay registered.
-vec3 daylight(vec3 c,vec2 p,vec4 mask){
- float kind=conditions.x;
- float day=1.-step(3.5,kind);
- bool night=kind==4.;
- bool dusk=kind==5.;
- bool clouds=kind==6.||kind==7.;
- bool inner=kind==3.;
- bool flame=kind>8.5;
- bool divine=kind==8.;
- bool tree=kind==1.;
- bool sunset=kind==2.;
- float sky=1.-mask.g;
- float cool=source.z;
- float bearing=clamp((source.x-910.)/1250.,-.93,.98);
- float dist=length(source.xy-p);
- vec3 tone=mix(warm,silver,cool);
- float dt=time+season;
- float breathing=.58*sin(dt*.558)+.27*sin(dt*.99+2.4)+.15*cos(dt*.328);
- float travel=conditions.z;
- float light=0.;
- // Read the classification at each fragment rather than the four
- // corners of the nearest wave cell. Keeps fine outlines intact.
- if(mask.r>.002)c=openWater(c,p,mask.r);
- if(mask.a>.005)c=cascade(c,p,mask.a);
- if(conditions.w>.5){
-   // Two refracting wave fronts, with a caustic tracing the bright ridges.
-   vec2 q=p*.017;
-   float one=sin(q.x+sin(q.y*.8+dt*.85)+.7*dt);
-   float two=sin(1.27*q.y+sin(q.x*.85-dt*.76)-dt*.92);
-   float d=bell(3.2*(one+two+.19*sin(2.44*q.x+.7*dt)));
-   c*=1.+(.15*d-.046)*motionScale;
-   light+=.091*d*motionScale*sm(17.,560.,p.y);
-   tone=vec3(.6,.98,.92);
- }
- if(night||dusk){
-   if(night)c*=1.+sky*scintillation(c,p);
-   float color=veil(p*.0054+vec2(-.095*travel*dt,.046*dt));
-   c*=1.+sky*(color-.48)*(night?.112:.164)*motionScale;
-   light+=(night?.048:.072)*bell(dist/242.)*(.95+.39*breathing);
-   // A moving cloud bank briefly lets light onto an otherwise still
-   // hill, parapet or rooftop. Protect faces in the final pass.
-   float bank=sm(.28,.69,color);
-   c*=1.+(bank-.52)*.144*(1.-sky)*bell(dist/887.)*motionScale;
-   light+=.062*bank*sky*bell(dist/568.)*motionScale;
-   if(dusk)light+=shafts(p,source.xy,bearing,.44,.104);
- }else if(flame){
-   float flicker=sin(dt*9.81)*.11+sin(dt*5.77+1.)*.12+air*.23-.096;
-   float bank=bell(dist/459.);
-   c*=1.+bank*flicker*.15;
-   light+=bank*(.037+.11*flicker);
- }else{
-   float width=inner?.414:(tree?.54:(sunset?.76:.50));
-   float strength=inner?.181:(tree?.183:(divine?.231:.137));
-   if(clouds)strength=.086;
-   float rays=shafts(p,source.xy,bearing,width,strength);
-   float bright=(sunset?.090:(divine?.138:(inner?.064:.055)))*bell(dist/(sunset?232.:379.));
-   light+=rays+bright*(.85+.24*breathing+.32*air);
-   if(tree||inner||divine){
-     float gap=opening(p,source.xy,bearing+.116,.064);
-     float slit=opening(p,source.xy,bearing-.173,.029);
-     light+=(gap*.153+slit*.084)*(divine?1.39:1.);
-   }
-   if(tree||inner){
-     vec2 q=vec2(p.x*.019,p.y*.032);
-     vec2 ripple=vec2(.31*sin(dt*.89+p.y*.024)+air*.35,.17*cos(dt*1.16+p.x*.01));
-     float dapple=sm(.39,.74,veil(q+ripple))-.42;
-     float leafShadow=sm(401.,801.,p.y)*(1.-sky)*(1.-wet);
-     c*=1.+dapple*leafShadow*(inner?.096:.182)*motionScale;
-     light+=max(0.,dapple)*leafShadow*(inner?.024:.063);
-   }
-   if(!inner&&!tree){
-     vec2 ground=vec2(p.x*.0038,p.y*.0062);
-     float cloud=veil(ground+vec2(-.193*travel,.062)*dt);
-     float passing=sm(.29,.68,cloud)-.5;
-     float horizon=sm(58.,533.,p.y)*(1.-wet)*(1.-sky);
-     c*=1.+passing*horizon*(sunset?.139:.112)*motionScale;
-   }
-   if(sky>.01||clouds){
-    float vapor=veil(p*vec2(.0035,.007)+vec2(-dt*travel*(clouds?.206:.083),.029*dt));
-    float broad=clouds?.252:(sunset?.169:.134);
-    c*=1.+(vapor-.512)*broad*(clouds?.36+.64*sky:sky);
-    if(clouds)light+=.025*sm(.45,.89,vapor)*sky;
-   }
- }
- return sun(c,tone,light);
-}
 void main(){
  vec3 c=texture(paint,uv).rgb;
  vec2 p=uv*size;
  vec3 before=c;
  vec4 properties=texture(map,uv);
- if(scene<0){
-   if(separated){
-     // Reconstruct the entire back plane before its reflection, lighting
-     // and the visible foreground are sampled at different coordinates.
-     float covered=sm(.001,.115,properties.b);
-     vec3 repaired=texture(underpaint,uv).rgb;
-     vec3 base=mix(c,repaired,covered);
-     frag=vec4(daylight(base,p,properties),1.);
-     return;
-   }
-   // Test the *destination* of every fragment as well. A choppy wave
-   // must never carry a pixel onto a foot, even on the coarsest mesh.
-   vec2 screen=gl_FragCoord.xy/uFrame;
-   screen.y=1.-screen.y;
-   // The protection map travels with the camera, including foreground faces.
-   vec2 fixedUV=(screen-.5)/uView.z+(uView.xy-uLook*sceneDepth(uv))/size;
-   float lock=textureLod(map,fixedUV,0.).b;
-   vec2 factor=vec2(textureSize(paint,0))/(uFrame*uView.z);
-   float lod=max(0.,log2(max(factor.x,factor.y)));
-   vec3 still=textureLod(paint,fixedUV,lod).rgb;
-   vec3 ground=revealed(p,c);
-   vec3 result=daylight(ground,p,properties);
-   frag=vec4(mix(result,still,sm(.0,.42,lock)),1.);
-   return;
- }
  float shield=properties.g;
  if(properties.r>.001)c=openWater(c,p,properties.r*(1.-shield));
  if(scene==0)c=road(c,p);

@@ -18,7 +18,7 @@ async function storage(){
   try{return await caches.open(cacheName)}catch{}
 }
 async function pin(cache,path,data){
-  if(!cache||data.byteLength>6e6)return;
+  if(!cache||data.byteLength>9e6)return;
   try{
     await cache.put(path,new Response(data));
     const entries=await cache.keys();
@@ -27,7 +27,7 @@ async function pin(cache,path,data){
   }catch{}
 }
 async function verify(bytes,tag,n){
-  if(bytes.byteLength!==n||n>10e6||n<8)return false;
+  if(bytes.byteLength!==n||n>16e6||n<8)return false;
   if(!globalThis.crypto?.subtle)return true;
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   return [...hash.subarray(0,9)].map(b=>b.toString(16).padStart(2,'0')).join('')===tag;
@@ -41,7 +41,7 @@ async function get(source,type){
   const {id,row}=source,pos=type==='depth'?4:type==='full'?2:0;
   const tag=row[pos],length=row[pos+1];
   if(!length)return null;
-  const url=gallery+archive+'/'+type+'/'+id+(type==='depth'?'.bin':type==='quiet'?'.webp':'.avif');
+  const url=gallery+archive+'/'+type+'/'+id+(type==='depth'||type==='still'?'.bin':type==='quiet'?'.webp':'.avif');
   if(recent.has(url)){
     const data=recent.get(url);recent.delete(url);recent.set(url,data);
     return data;
@@ -78,16 +78,16 @@ async function get(source,type){
 // decoded can it take the place of the print. Never remove a good image if
 // the high-resolution host, the network or an AVIF decoder is unavailable.
 export async function resolvePrint(source,full,signal){
-  const bytes=await get(source,full?'full':'reader');
+  const bytes=await get(source,(full&&source.row[3])||!source.row[1]?'full':'reader');
   if(!bytes||signal.aborted)return;
   const src=URL.createObjectURL(new Blob([bytes],{type:'image/avif'}));
   try{
     const pic=new Image();pic.src=src;
     await pic.decode();
-    if(pic.naturalWidth<1400||pic.naturalHeight<644||pic.naturalWidth>4096||pic.naturalHeight>2304)
+    if(pic.naturalWidth<1400||pic.naturalHeight<644||pic.naturalWidth>6500||pic.naturalHeight>2800||Math.abs(pic.naturalWidth/pic.naturalHeight-2.4)>.075)
       throw Error('Unexpected print size');
     signal.throwIfAborted();
-    return src;
+    return {src,pic};
   }catch{URL.revokeObjectURL(src)}
 }
 function decode(bytes){
@@ -105,10 +105,10 @@ export function primeGeometry(key){
   get(source,'depth').catch(()=>null);
   return true;
 }
-export async function opening(key,info,signal){
+export async function opening(key,info,signal,quiet){
   const source=edition(key);
   if(!source||navigator.connection?.saveData)return null;
-  const bytes=await get(source,'depth');
+  const bytes=quiet?await get({id:source.id,row:quiet.planes},'still'):await get(source,'depth');
   if(!bytes||signal.aborted)return null;
   const n=new DataView(bytes).getUint32(0,true);
   if(n>bytes.byteLength-4)throw Error('Invalid occlusion map');
@@ -119,7 +119,7 @@ export async function opening(key,info,signal){
   const header=new DataView(file).getUint32(0,true);
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,header)));
   const {id,hash,v,back,flap,bones}=meta;
-  if(v!==1||id!==info.id||hash!==info.hash||4+n+back+flap!==bytes.byteLength||
+  if(v!==1||id!==info.id||hash!==(quiet?.hash||info.hash)||4+n+back+flap!==bytes.byteLength||
     file.byteLength!==4+header+N*3||bones.length>60||
     bones.some(p=>p.length!==17||p.some(c=>!Number.isFinite(c))))throw Error('Incorrect plate');
   const [hidden,rest]=await Promise.all([decode(new Uint8Array(bytes,n+4,back)),flap?decode(new Uint8Array(bytes,n+4+back,flap)):null]);
@@ -131,7 +131,7 @@ export async function opening(key,info,signal){
   for(let i=0;i<N;i++){
     const a=data[i],b=data[i+N],j=4*i;
     const wet=(a>>4)*17;
-    field[j]=(b&16)?0:wet;
+    field[j]=(b&16)?Math.round((b>>5)*255/7):wet;
     field[j+2]=(a&15)*17;
     field[j+3]=(b&16)?wet:0;
     if(flex){

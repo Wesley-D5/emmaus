@@ -35,14 +35,80 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   const reset=h('button.lens-fit',{title:'Show the whole illustration','aria-label':'Fit illustration',onclick:()=>focus(-1)},'Fit');
   const minus=control('Zoom out','minus',()=>scale(zoom/1.48));
   const plus=control('Zoom in','plus',()=>scale(zoom*1.48));
-  const percent=h('output','100%');
+  const percent=h('output',{'aria-hidden':'true'},'100%');
+  const density=h('span',{'aria-hidden':'true'},'Actual size');
+  const resolution=h('button.lens-resolution',{type:'button',onclick:actualSize},percent,density);
+  let followPrint=false,previous=null,transition=null,duration=0,ratio=2.4;
+  const device=()=>clamp(window.devicePixelRatio||1,1,3.5);
+  function actual(){
+    const pic=art.living.print||art.living.img;
+    return Math.max(1,pic.naturalWidth/Math.max(1,width*device()));
+  }
+  // Stop once at the decoded image's native pixel grid. A fresh press,
+  // pinch or scroll can continue past it for closer inspection. A trackpad's
+  // momentum counts as part of the same gesture, even after the fingers lift.
+  let wheelTime=0,wheelDirection=0,wheelStart=1;
+  function nextStep(from,to){
+    if(dead||!width||immersion||art.el.dataset.detail==='loading')return to;
+    const pixel=actual();
+    if(pixel<=1.001)return to;
+    if(from<pixel-.001&&to>=pixel-.001)return pixel;
+    if(from>pixel+.001&&to<=pixel+.001)return pixel;
+    return to;
+  }
+  function actualSize(){
+    if(!w||dead||immersion)return;
+    art.living.fullDetail();
+    const pending=art.el.dataset.detail==='loading';
+    if(!pending&&Math.abs(zoom-actual())<.002&&zoom>1.001){focus(-1);return}
+    scale(actual());
+    followPrint=pending;
+  }
+  function measurePrint(){
+    if(dead||!width)return;
+    const img=art.living.print||art.living.img;
+    // Some older canvases have a slightly taller aspect. Keep the edges
+    // aligned to the mask when swapping between resolutions.
+    if(img.naturalWidth&&img.naturalHeight){
+      const updated=img.naturalWidth/img.naturalHeight;
+      if(Math.abs(updated-ratio)>.00015){
+        ratio=updated;
+        if(immersion)immersion.fitWorld();
+        else dimensions(true);
+      }
+    }
+    if(followPrint&&art.el.dataset.detail==='ready'&&!immersion){
+      followPrint=false;scale(actual());
+    }
+    describeSize();
+  }
+  function describeSize(){
+    const img=art.living.print||art.living.img;
+    const rendered=zoom*width*device();
+    const exact=!!img.naturalWidth&&Math.abs(rendered-img.naturalWidth)<2;
+    const beyond=img.naturalWidth>0&&rendered>img.naturalWidth+2;
+    const pending=art.el.dataset.detail==='loading';
+    const pixels=img.naturalWidth?img.naturalWidth+' × '+img.naturalHeight:'';
+    const retry=art.el.dataset.detail==='unavailable';
+    const label=retry?'Retry loading the full resolution image':exact&&zoom>1.001?'Fit illustration':actual()<=1?'Fit illustration':'Show at actual pixel size';
+    const level=art.el.dataset.print==='full'?(img.naturalWidth/1000).toFixed(1)+'K':'';
+    const state=pending?'Loading':retry?'Retry HD':exact?'1∶1':beyond?'Magnified':level?level:'Actual size';
+    const context=beyond?' · Beyond original pixels':'';
+    resolution.toggleAttribute('data-magnified',!!beyond&&!pending);
+    plus.title=exact||beyond?'Magnify beyond the image’s original pixels':'Zoom in';
+    if(density.textContent!==state)density.textContent=state;
+    resolution.title=label+(pixels?' · '+pixels:'')+context;
+    resolution.setAttribute('aria-label',label+' · '+percent.textContent+(pixels?' · '+pixels:'')+context);
+    resolution.setAttribute('aria-pressed',String(exact));
+    resolution.setAttribute('aria-busy',String(pending));
+  }
   const line=h('div.lens-caption',{'aria-live':'polite',tabindex:'0'});
   const move=delta=>focus(index<0?(delta<0?spots.length-1:0):(index+delta+spots.length)%spots.length);
   const prev=control('Previous detail','chev-l',()=>move(-1));
   const next=control('Next detail','chev-r',()=>move(1));
   const info=h('div.lens-info',spots.length?prev:null,line,spots.length?next:null);
   const world=h('button.lens-fit',{'aria-label':'Full screen panorama',onclick:enterWorld},'Full screen');
-  const dock=h('div.lens-zoom',minus,percent,plus,reset,world);
+  const dock=h('div.lens-zoom',minus,resolution,plus,reset,world);
   const chapter=key.match(/^folio\/([a-z0-9]+)-(\d+)-/);
   const gallery=chapter&&!window.location.hash.startsWith('#/gallery')?
     h('a.lens-gallery',{href:'#/gallery/'+chapter[1]+'/'+chapter[2],title:'Chapter gallery','aria-label':'Open chapter gallery'},glyph('grid'),h('span','Gallery')):null;
@@ -185,7 +251,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       const relative=first||reset?1:zoom/minimum;
       sensor.reset();eyes.reset();rx=ry=rz=ax=ay=az=0;art.living.look=null;art.el.style.scale='';
       lastTap=null;touches.clear();begin();
-      canvas.style.transition='none';canvas.style.translate='';
+      duration=0;followPrint=false;canvas.style.translate='';
       w=0;zoom=minimum=1;dimensions();
       minimum=Math.max(w/width,hh/height)*(reduced()?1.001:1.105);
       max=Math.max(max,minimum*2.4);
@@ -219,16 +285,15 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     const [a,b]=center();
     return [(a-x)/(width*zoom),(b-y)/(height*zoom)];
   }
-  function dimensions() {
+  function dimensions(force=false) {
     const W=area.clientWidth,H=area.clientHeight;
-    if(!W||!H||dead||W===w&&H===hh)return;
+    if(!W||!H||dead||force!==true&&W===w&&H===hh)return;
     if(immersion&&w)return immersion.fitWorld();
     let [fx,fy]=w?location():[.5,.5];
     const first=!w;
     w=W;hh=H;
-    width=Math.min(w,hh*2.4);height=width/2.4;
-    max=clamp(3200/width,2.7,7.5);
-    canvas.style.width=width+'px';canvas.style.height=height+'px';
+    width=Math.min(w,hh*ratio);height=width/ratio;
+    max=clamp(5280*1.36/(width*device()),2.35,18);
     zoom=clamp(zoom,1,max);
     x=w/2-fx*width*zoom;y=hh/2-fy*height*zoom;
     if(first&&!immersion&&spots[start]){focus(start);return;}
@@ -240,11 +305,26 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     const mx=immersion?Math.max(0,Math.min(-gap/2,width*zoom*.048)):0;
     const my=immersion?Math.max(0,Math.min(-v/2,height*zoom*.048)):0;
     x=gap>=0?gap/2:clamp(x,gap+mx,-mx);y=v>=0?v/2:clamp(y,v+my,-my);
-    canvas.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')';
+    // Use actual layout pixels at rest, including in a standalone iPhone
+    // window. A continuously scaled compositing layer blurs the decoded art.
+    const tw=width*zoom,th=height*zoom;
+    const tx=Math.round(x*device())/device(),ty=Math.round(y*device())/device();
+    const end='translate3d('+tx+'px,'+ty+'px,0)';
+    transition?.cancel();transition=null;
+    canvas.style.width=tw+'px';canvas.style.height=th+'px';
+    canvas.style.transform=end;
+    if(duration&&previous&&!reduced()&&canvas.animate){
+      const from='translate3d('+previous.x+'px,'+previous.y+'px,0) scale('+previous.width/tw+','+previous.height/th+')';
+      transition=canvas.animate([{transform:from},{transform:end}],{duration,easing:'cubic-bezier(.2,.68,.18,1)'});
+    }
+    previous={x:tx,y:ty,width:tw,height:th};duration=0;
+    art.living.focusAt({width,height,zoom,x,y,w,h:hh});
     reset.setAttribute('aria-pressed',String(zoom===1));
     area.classList.toggle('pannable',gap<-.1||v<-.1);
     minus.disabled=zoom<=1.0001;plus.disabled=zoom>=max-.0001;
-    percent.textContent=Math.round(zoom*100)+'%';
+    const value=Math.round(zoom*100)+'%';
+    if(percent.textContent!==value)percent.textContent=value;
+    describeSize();
   }
   function describe(){
     const cur=spots[index];
@@ -263,7 +343,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     zoom=clamp(z,1,max);
     x=w/2-width*zoom*a/1942;
     y=hh/2-height*zoom*b/809;
-    canvas.style.transition=reduced()?'none':'transform .49s cubic-bezier(.22,.66,.22,1)';
+    duration=490;followPrint=false;
     paint();
   }
   function focus(i){
@@ -273,16 +353,16 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     zoom=pt?Math.min(max,Math.max(1.85,Math.min(3.7,hh/height))):1;
     x=w/2-width*zoom*(pt?.x??50)/100;
     y=hh/2-height*zoom*(pt?.y??50)/100;
-    canvas.style.transition=reduced()?'none':'transform .5s cubic-bezier(.22,.6,.22,1)';
+    duration=500;followPrint=false;
     paint();
   }
   function scale(target,point=center(),smooth=true){
     study?.clear();
     const [cx,cy]=point;
-    const z=clamp(target,minimum,max);
+    const z=clamp(smooth?nextStep(zoom,target):target,minimum,max);
     x=cx-(cx-x)*z/zoom;y=cy-(cy-y)*z/zoom;
     zoom=z;
-    canvas.style.transition=smooth&&!reduced()?'transform .28s ease-out':'none';
+    duration=smooth?280:0;followPrint=false;
     if(zoom===1&&index>=0){index=-1;describe();}
     paint();
   }
@@ -298,7 +378,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   function begin(canTurn=false){
     if(!touches.size){area.classList.remove('moving');return;}
     drag={...gesture(),x,y,z:zoom,start:performance.now(),tap:touches.size===1,canTurn};
-    canvas.style.transition='none';
+    duration=0;followPrint=false;
     area.classList.add('moving');
   }
   area.addEventListener('pointerdown',e=>{
@@ -312,7 +392,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     touches.set(e.pointerId,position(e));
     const {cx,cy,d}=gesture();
     if(Math.hypot(cx-drag.cx,cy-drag.cy)>7||touches.size>1){drag.tap=false;study?.clear()}
-    zoom=clamp(drag.z*d/drag.d,minimum,max);
+    zoom=clamp(nextStep(drag.z,drag.z*d/drag.d),minimum,max);
     if(immersion&&touches.size===1&&e.pointerType!=='mouse')immersion.move((drag.cx-cx)/Math.max(w*.31,89),(drag.cy-cy)/Math.max(hh*.31,89));
     x=cx-(drag.cx-drag.x)*zoom/drag.z;
     y=cy-(drag.cy-drag.y)*zoom/drag.z;
@@ -351,7 +431,13 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   area.addEventListener('wheel',e=>{
     e.preventDefault();
     const d=clamp(e.deltaY*(e.deltaMode===1?15:1),-160,160);
-    scale(zoom*Math.exp(-d*(e.ctrlKey?.009:.002)),position(e),false);
+    if(!d)return;
+    const now=performance.now();
+    if(now-wheelTime>230||Math.sign(d)!==wheelDirection)wheelStart=zoom;
+    wheelTime=now;wheelDirection=Math.sign(d);
+    const raw=zoom*Math.exp(-d*(e.ctrlKey?.009:.002));
+    const target=nextStep(wheelStart,raw);
+    if(Math.abs(target-zoom)>.00001)scale(target,position(e),false);
   },{passive:false});
   dlg.addEventListener('keydown',e=>{
     e.stopPropagation();
@@ -370,7 +456,7 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
       }
       else if(zoom===1&&spots.length&&['Left','Right'].includes(dir))move(dir==='Left'?-1:1);
       else{
-        study?.clear();canvas.style.transition='none';
+        study?.clear();duration=0;followPrint=false;
         x+=dir==='Left'?step:dir==='Right'?-step:0;
         y+=dir==='Up'?step:dir==='Down'?-step:0;
         paint();
@@ -383,6 +469,9 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
     if(dead)return;
     immersion?.exitWorld();dead=true;
     removeEventListener('hashchange',finish);removeEventListener('pagehide',finish);
+    art.el.removeEventListener('printstate',measurePrint);
+    art.living.img.removeEventListener('load',measurePrint);
+    transition?.cancel();
     observer.disconnect();study?.destroy();art.destroy();cancelAnimationFrame(frame);cancelAnimationFrame(startFrame);
     if(dlg.open)dlg.close();dlg.remove();closeLast=null;
     if(event?.type!=='pagehide'&&event?.type!=='hashchange')onDismiss?.();
@@ -395,7 +484,9 @@ export function openArt(key,{title='Illustration',alt='',spots=[],caption='',sta
   closeLast=finish;
   closeLast.capture=()=>holdScene(art);
   dlg.showModal();
-  observer.observe(area);dimensions();art.mount();
+  art.el.addEventListener('printstate',measurePrint);
+  art.living.img.addEventListener('load',measurePrint);
+  observer.observe(area);dimensions();art.mount();measurePrint();
   revealScene(art,frameBefore,sequence?.direction);
   if(immersive)enterWorld();
   addEventListener('hashchange',finish);addEventListener('pagehide',finish);

@@ -4,7 +4,7 @@ import {makePlanes} from './planes.js';
 import {depthField} from './depth.js';
 import {Weather,stream} from './weather.js';
 import {environment} from './water.js';
-import {groundVertex,groundFragment} from './landscape.js';
+import {chapterVertex,chapterFragment,groundVertex,groundFragment} from './landscape.js';
 import {tessellate,clothVertex,clothFragment} from './bending.js';
 import {elements} from './elements.js';
 import {atmosphere} from './air.js';
@@ -30,6 +30,8 @@ function terrain(id,s){
 export class Studio {
  constructor(gl){
   this.gl=gl;
+  this.maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  this.limit=Math.min(this.maxTexture,...gl.getParameter(gl.MAX_VIEWPORT_DIMS),8192);
   this.lifetime=[];
   const cleanup=fn=>this.lifetime.push(fn);
   const cache=new Map();
@@ -53,7 +55,7 @@ export class Studio {
    cache.set(vertex,{prog,u});
    return cache.get(vertex);
   };
-  this.fixed=this.program(groundVertex,groundFragment);
+  this.fixed=this.program(chapterVertex,chapterFragment);
   this.natural=this.program(clothVertex,clothFragment);
   const random=stream(324);
   const n=Uint8Array.from({length:256*256},()=>random()*256);
@@ -114,8 +116,10 @@ export class Painter {
  set(s){
   this.clear();
   const gl=this.gl;
+  if(s.art?.naturalWidth>this.studio.maxTexture)throw Error('Use the software view for this texture');
   this.id=s.id;
   this.scene=s.info?-1:names.indexOf(s.id);
+  this.fixed=s.info?this.studio.fixed:this.program(groundVertex,groundFragment);
   this.weather=new Weather(s.id,s.cut?[]:s.pieces,s.info);
   this.depth=null;
   this.range=null;
@@ -155,7 +159,8 @@ export class Painter {
   this.reflection=environment(this,s);
   this.wake=surfaceWakes(s.info);
   this.keels=hulls(s.info.id);
-  this.rect=this.geometry(...terrain(s.id,s),2);
+  this.rect=s.info?this.geometry(new Float32Array([0,0,W,0,0,H,W,H]),new Uint16Array([0,1,2,1,2,3]),2)
+    :this.geometry(...terrain(s.id,s),2);
   this.meshes=s.pieces.map((p,i)=>{
    if(this.stationary.has(i))return null;
    const {v,tri}=tessellate(p,s.fiber,s.preview);
@@ -167,6 +172,19 @@ export class Painter {
   this.air.set?.(s);
   if(gl.getError()!==gl.NO_ERROR&&!gl.isContextLost())throw new Error('Unable to reserve texture memory');
  }
+ // Keep weather, sky and pose continuous when a high-resolution print
+ // finishes decoding. Only the colour texture changes. The reflection
+ // model, camera planes and all joints remain in registered coordinates.
+ replaceArt(img){
+   const {gl,studio}=this;
+   if(gl.isContextLost())return;
+   if(img.naturalWidth>studio.maxTexture||this.plate!==this.atlas)throw Error('Print requires tiled drawing');
+   gl.activeTexture(gl.TEXTURE0);
+   gl.bindTexture(gl.TEXTURE_2D,this.plate);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);
+   gl.generateMipmap(gl.TEXTURE_2D);
+   if(gl.getError()!==gl.NO_ERROR)throw Error('Not enough texture space');
+ }
  common(shader){
   const gl=this.gl,{prog,u}=shader;
   gl.useProgram(prog);
@@ -174,7 +192,9 @@ export class Painter {
   if(u.motionScale)gl.uniform1f(u.motionScale,this.motionScale??1);
   if(u.uLook)gl.uniform2fv(u.uLook,this.look||[0,0]);
   if(u.rangeMap)this.bind(4,this.range||this.map,u.rangeMap);
-  if(u.uFrame)gl.uniform2f(u.uFrame,gl.drawingBufferWidth,gl.drawingBufferHeight);
+  const win=this.crop;
+  if(u.uFrame)gl.uniform2f(u.uFrame,win?.full||gl.drawingBufferWidth,win?.tall||gl.drawingBufferHeight);
+  if(u.uInset)gl.uniform2f(u.uInset,win?.x||0,win?win.tall-win.h-win.y:0);
   gl.uniform1f(u.time,this.weather.time);
   if(u.air)gl.uniform1f(u.air,this.weather.pressure);
   if(u.gust)gl.uniform1f(u.gust,this.weather.gust);
@@ -195,7 +215,9 @@ export class Painter {
   const gl=this.gl;
   this.weather.advance(dt);
   this.view=view;
-  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+  const win=this.crop;
+  if(win?.cut)gl.viewport(-win.x,win.y+win.h-win.tall,win.full,win.tall);
+  else gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   let u=this.common(this.fixed);
   this.bind(0,this.plate,u.paint);

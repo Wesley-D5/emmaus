@@ -1,3 +1,4 @@
+import {emitterPlane} from './surfaces.js';
 import {cameras} from './bending.js';
 import {stream} from './weather.js';
 import {shootingStars} from './meteors.js';
@@ -16,6 +17,7 @@ out vec2 pos;
 out vec4 factors;
 out vec3 hue;
 flat out int kind;
+flat out float attached;
 void main(){
  vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;
  kind=int(design.x+.1);
@@ -149,7 +151,10 @@ void main(){
  pos=center+offset;
  local=q;
  factors=vec4(k,life,phase,design.w);
- gl_Position=project(vec3(pos,0.));
+ // Place the whole flame, its glow and its embers on the lamp’s rigid
+ // layer. The world-space centre never deforms with the viewer.
+ attached=kind==7?0.:design.z;
+ gl_Position=project(vec3(pos+uLook*attached,0.));
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -162,14 +167,19 @@ in vec2 pos;
 in vec4 factors;
 in vec3 hue;
 flat in int kind;
+flat in float attached;
+uniform float nearGain;
 out vec4 frag;
 float ns(vec2 p){return textureLod(noiseMap,(p+.5)/256.,0.).r;}
 void main(){
  float k=factors.x;
  if(k<.00018)discard;
  float life=factors.y,seed=factors.z;
- vec4 limits=texture(mask,pos/size);
- k*=1.-sm(.01,.54,limits.b);
+ // A moving foreground occludes distant light in its current position.
+ vec4 limits=texture(mask,(pos-uLook*(nearGain-attached))/size);
+ if(attached<=0.)k*=1.-sm(.01,.54,limits.b);
+ else if(kind==2)k*=.74;
+ else if(kind==3)k*=.85;
  vec2 q=local;
  float dist=length(q);
  float shape=1.;
@@ -230,10 +240,11 @@ void main(){
 
 // A material's emitters are generated once on entry. Each vertex shader
 // instance evolves independently, with no frame textures or scene resets.
-export function sources(info,preview=false){
+export function sources(info,preview=false,cut=null){
  const random=stream(info.seed^0x17ba31);
  const data=[];
- const add=(type,x,y,w,h,power=1,param=0,extra=0)=>{
+ let plane=0;
+ const add=(type,x,y,w,h,power=1,param=plane,extra=0)=>{
    data.push(x,y,w,h,random(),random(),random(),random(),type,power,param,extra);
  };
  const many=(n,draw)=>{
@@ -274,6 +285,8 @@ export function sources(info,preview=false){
    for(let j=0;j<3;j++)add(7,x,y,w,h,.29*power,j*.29,h);
  };
  for(const [key,x,y,h,d]of events){
+   if(key==='D'&&(cut?.meta.jet==='well'||cut?.meta.jet==='libation'))continue;
+   plane='lFfhgvVDo'.includes(key)?emitterPlane(cut,x,y):0;
    if('lFfh'.includes(key)){
      const flame=key==='F'||key==='h',rise=Math.max(12,h);
      add(2,x,y,Math.min(rise,133),0,flame?.21:.26);
@@ -311,7 +324,7 @@ export function elements(painter){
   gl.vertexAttribDivisor(i,1);
  }
  gl.bindVertexArray(null);
- let count=0;
+ let count=0,nearGain=0;
  return {
   watch(point){stars.watch(point)},
   aim(point){stars.aim(point)},
@@ -320,13 +333,15 @@ export function elements(painter){
   set(s){
     const {info}=s;
     stars.set(!!info.routes?.length,info.routes);
-    const data=sources(info,s.preview);
+    nearGain=s.cut?Math.max(.08,Math.min(.39,s.cut.meta.gain)):0;
+    const data=sources(info,s.preview,s.cut);
     count=data.length/12;
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
   },
   draw(){
     const u=painter.common(shader);
+    gl.uniform1f(u.nearGain,nearGain);
     painter.bind(1,painter.map,u.mask);
     painter.bind(2,painter.noise,u.noiseMap);
     // Scattered light can only replace the unlit fraction of the pigment.

@@ -4,8 +4,9 @@
 import {reduced} from '../motion.js';
 import {subscribe,settings as preferences} from '../store.js';
 import {Painter,Studio,settings} from './renderer.js';
+import {raster,alignCrop,sameCrop} from './raster.js';
 import {edition,resolvePrint} from './editions.js';
-import {surfaces} from './surfaces.js';
+import {surfaces,quietRig} from './surfaces.js';
 import {CanvasPainter} from './canvas.js';
 import {effectsFor,getRig} from '../art-motion.js';
 
@@ -34,7 +35,7 @@ if(typeof document!=='undefined'){
   addEventListener('pageshow',update);
   addEventListener('online',()=>{
     for(const entry of active.values()){
-      if(entry.failed){entry.failed=false;entry.apply()}
+      entry.failed=false;entry.missed=0;entry.apply();
     }
   });
 }
@@ -141,7 +142,7 @@ export class Living {
     this.host=host;this.img=img;this.key=key;this.preview=preview;this.changed=changed;
     this.flags=effectsFor(key);
     this.inView=!manager;this.alive=false;this.last=0;this.paused=false;
-    this.ready=()=>this.apply();
+    this.ready=()=>{this.enhance();this.apply()};
     this.enter=()=>{this.hovering=true};
     this.leave=()=>{this.hovering=false};
   }
@@ -163,25 +164,78 @@ export class Living {
     else this.apply();
   }
   enhance(){
-    if(this.preview||this.printJob||!this.inView||document.hidden||!this.host.isConnected||
-      navigator.connection?.saveData||this.img.dataset.substitute)return;
+    const {host,img}=this;
+    if(this.preview||this.printJob||!this.alive||!this.inView||document.hidden||!host.isConnected||
+      !img.complete||!img.naturalWidth||img.dataset.substitute||this.missed>=2||this.retryPrint||
+      host.dataset.portrait==='clean'||host.dataset.portrait==='waiting'||
+      (navigator.connection?.saveData&&!this.requestDetail))return;
     const source=edition(this.key);
     if(!source||(!source.row[1]&&!source.row[3]))return;
+    const large=this.requestDetail||host.closest('.art-lens,.verse-view')||
+      img.offsetWidth*(devicePixelRatio||1)>2688;
+    const level=source.row[3]&&(large||!source.row[1])?2:1;
+    if(this.printLevel>=level)return;
     const ctrl=this.printAbort=new AbortController();
-    const full=!!this.host.closest('.art-lens,.verse-view')||
-      Math.max(this.img.offsetWidth,this.host.clientWidth)*(devicePixelRatio||1)>2112;
-    this.printJob=resolvePrint(source,full,ctrl.signal).then(async src=>{
-      if(!src)return;
-      if(ctrl.signal.aborted||!this.alive){URL.revokeObjectURL(src);return}
+    host.dataset.detail='loading';
+    host.dispatchEvent(new Event('printstate'));
+    this.printJob=resolvePrint(source,level===2,ctrl.signal).then(render=>{
+      if(!render)return;
+      const {pic,src}=render;
+      if(ctrl.signal.aborted||!this.alive||!host.isConnected){
+        URL.revokeObjectURL(src);return;
+      }
+      const previous=this.printURL;
       this.printURL=src;
-      this.img.src=src;
-      await this.img.decode();
-      if(this.alive)this.host.dataset.print=full?'full':'reader';
-    }).catch(()=>{});
+      this.print=pic;this.printLevel=level;this.missed=0;
+      // A pre-decoded image keeps the static and moving paths in step.
+      // Continue to display the previous canvas until the new draw succeeds.
+      img.src=src;
+      host.dataset.print=level===2?'full':'reader';
+      host.dataset.detail='ready';
+      if(this.artist&&!this.quiet){
+        try{
+          this.artist.replaceArt(pic);
+          this.resize(false);
+          this.draw(performance.now(),true);
+        }catch{
+          this.safe=true;
+          this.release();this.apply();
+        }
+      }
+      if(previous)URL.revokeObjectURL(previous);
+    }).catch(()=>{}).finally(()=>{
+      if(ctrl.signal.aborted||!this.alive||this.printAbort!==ctrl)return;
+      this.printJob=this.printAbort=null;
+      if(!(this.printLevel>=level)){
+        this.missed=(this.missed||0)+1;
+        host.dataset.detail='unavailable';
+        if(this.missed<2)this.retryPrint=setTimeout(()=>{
+          this.retryPrint=null;this.enhance();
+        },4600);
+      }
+      host.dispatchEvent(new Event('printstate'));
+      if(this.printLevel===1&&level===1)this.enhance();
+    });
+  }
+  fullDetail(){
+    this.requestDetail=true;
+    clearTimeout(this.retryPrint);
+    this.retryPrint=null;this.missed=0;
+    this.enhance();
+  }
+  // Swap the entire camera source. Never composite an actor from a
+  // pending wide image on a different portrait background, even for a frame.
+  portrait(plate=null){
+    if(plate!==this.quiet){
+      this.quiet=plate;
+      this.release();
+      this.saved=this.sky=null;this.failed=false;
+    }
+    this.apply();
   }
   wanted(){
     return this.alive&&this.inView&&this.host.isConnected&&
-      this.host.dataset.portrait!=='clean'&&this.host.dataset.portrait!=='waiting'&&!this.host.classList.contains('art-backup')&&
+      (this.host.dataset.portrait!=='clean'||!!this.quiet)&&this.host.dataset.portrait!=='waiting'&&!this.host.classList.contains('art-backup')&&
       !document.hidden&&(!modal||modal.contains(this.host))&&!reduced()&&
       !(this.preview&&navigator.connection?.saveData)&&!this.img.dataset.substitute;
   }
@@ -233,18 +287,19 @@ export class Living {
   }
   async start(){
     const token=this.job=new AbortController();
-    const {img,key,preview}=this;
+    const {key,preview,quiet}=this;
+    const img=quiet?.img||this.img,source=()=>quiet?img:(this.print||img);
     const stale=()=>token.signal.aborted||!this.wanted();
     try{
-      if(this.printJob)await this.printJob;
-      if(stale())return;
+      // Start the scene from the local painting. Print delivery runs in parallel.
       if(img.decode)await img.decode().catch(()=>{if(!img.naturalWidth)throw Error('No artwork')});
       if(stale())return;
       if(!disabled&&!this.restoring&&!this.safe){
         try{
-          const info=await surfaces(key,img,token.signal,preview);
+          const info=await surfaces(key,source(),token.signal,preview,quiet);
           try{
             if(stale())return;
+            if(info.info&&!quiet&&this.print)info.art=this.print;
             this.setup(info);
             if(info.cut&&this.artist)this.host.dataset.plates=String(2+info.cut.meta.bones.length);
           }finally{info.cut?.release()}
@@ -254,21 +309,23 @@ export class Living {
         }
       }
       if(!this.artist){
-        const info=await getRig(key,false,preview);
+        const info=quietRig(await getRig(key,false,preview),quiet);
         if(stale())return;
         this.gpu={software:true,shared:preview};
         this.canvas2D(preview?480:4,preview?200:2);
-        const brush=await CanvasPainter.make(this.ctx,img,info,preview,key,token.signal);
+        const brush=await CanvasPainter.make(this.ctx,source(),info,preview,key,token.signal,quiet);
         if(stale()){
           brush.dispose();
           if(this.job===token)this.discard();
           return;
         }
+        if(!quiet&&this.print&&brush.img!==this.print)brush.replaceArt(this.print);
         this.artist=brush;
         if(brush.planes)this.host.dataset.plates='2';
       }
       const artist=this.artist;
       this.canvas.hidden=true;
+      this.canvas.classList.toggle('quiet-surface',!!quiet);
       if(this.saved&&this.saved.modes.length===artist.weather.modes.length){
         artist.weather=this.saved;
         if(this.sky)artist.air.resume(this.sky);
@@ -284,21 +341,32 @@ export class Living {
       if(this.job===token)this.job=null;
     }
   }
+  focusAt(bounds){
+    this.focus=bounds;
+    this.resize(true);
+  }
   resize(redraw=true){
-    if(!this.canvas||this.preview)return;
-    const {canvas,img,gpu}=this;
+    if(this.preview)return;
+    if(this.inView&&!this.printJob&&this.printLevel!==2)this.enhance();
+    if(!this.canvas)return;
+    const {canvas,gpu}=this,img=this.quiet?.img||this.img;
     canvas.style.cssText=img.style.cssText;
     if(gpu.shared)return;
-    const width=img.offsetWidth||this.host.offsetWidth;
-    const ratio=img.naturalWidth/img.naturalHeight||2.4;
-    const lens=this.host.closest('.lens-canvas');
-    const samples=lens?img.naturalWidth:width;
-    const resolution=this.printURL?(weak()?2600:3884):2048;
-    const target=Math.round(Math.max(288,Math.min(resolution,img.naturalWidth,samples*(lens?1:Math.min(2,devicePixelRatio||1)))));
-    if(canvas.width!==target||canvas.height!==Math.round(target/ratio)){
-      canvas.width=target;canvas.height=Math.round(target/ratio);
-      if(redraw&&this.artist)this.draw(performance.now(),true);
+    const width=this.focus?.width||img.offsetWidth||this.host.offsetWidth;
+    const art=this.quiet?.img||this.print||img;
+    const ratio=this.focus?this.focus.width/this.focus.height:art.naturalWidth/art.naturalHeight||2.4;
+    const limit=gpu.studio?.limit||8192;
+    const tile=raster(width,ratio,art.naturalWidth,devicePixelRatio||1,this.focus,limit);
+    const dirty=!sameCrop(tile,this.crop);
+    this.crop=tile;
+    this.host.toggleAttribute('data-windowed',tile.cut);
+    alignCrop(canvas,tile);
+    if(this.artist)this.artist.crop=tile;
+    const changed=canvas.width!==tile.w||canvas.height!==tile.h;
+    if(changed){
+      canvas.width=tile.w;canvas.height=tile.h;
     }
+    if((dirty||changed)&&redraw&&this.artist)this.draw(performance.now(),true);
   }
   draw(now,still=false){
     if(!this.artist)return;
@@ -330,7 +398,7 @@ export class Living {
       if(retry){this.safe=true;this.apply()}else this.fail();
       return;
     }
-    this.onPaint?.(this.canvas,now);
+    this.onPaint?.(this.crop?.cut?(this.quiet?.img||this.img):this.canvas,now);
   }
   pause(value=!this.paused){
     this.paused=!!value;this.last=0;
@@ -368,6 +436,7 @@ export class Living {
   }
   discard(){
     this.artist?.dispose();this.artist=null;
+    this.crop=null;this.host.removeAttribute('data-windowed');
     delete this.host.dataset.living;delete this.host.dataset.plates;
     if(this.canvas){
       this.canvas.remove();
@@ -380,9 +449,11 @@ export class Living {
   destroy(){
     if(!this.alive)return;
     this.alive=false;clearTimeout(this.linger);
+    clearTimeout(this.retryPrint);
     this.printAbort?.abort();
     if(this.printURL){URL.revokeObjectURL(this.printURL);this.printURL=null;}
-    this.printJob=null;delete this.host.dataset.print;
+    this.printJob=this.print=this.quiet=null;this.printLevel=this.missed=0;
+    delete this.host.dataset.print;delete this.host.dataset.detail;
     this.onPaint=null;
     active.delete(this.host);manager?.unobserve(this.host);
     this.img.removeEventListener('load',this.ready);

@@ -216,3 +216,19 @@ html:has(.art-lens[open]) { overflow:hidden;overscroll-behavior:none; }
 @container reading (max-width:785px) {
  .ch-head .ch-moving {right:8px;bottom:67px;padding:6px 10px;font-size:12px}
 }
+
+/* Actual size uses a physical screen pixel for every pixel in the print. */
+.art-lens .lens-resolution {
+  flex-direction:column;gap:2px;width:76px;height:46px;border-radius:15px;
+  font:600 13px/1.1 var(--font-ui);padding:3px 5px;letter-spacing:0;
+  background:#24334688;color:#fff7e6
+}
+.lens-resolution span{font-size:10.5px;line-height:1.2;color:#f9d69a;white-space:nowrap}
+.art-lens .lens-resolution[aria-pressed=true]{border-color:#f6cd89;background:#563d1d75}
+.art-lens .lens-resolution[aria-busy=true] span{color:#d3d4e0}
+@media(max-width:370px){
+ .art-lens .lens-zoom{gap:3px}
+ .art-lens .lens-resolution{width:64px;padding-inline:0}
+ .art-lens .lens-resolution span{font-size:10px}
+ .art-lens .lens-zoom .lens-fit{padding-inline:7px;font-size:12px}
+}

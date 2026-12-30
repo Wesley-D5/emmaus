@@ -6,6 +6,10 @@ import {W,H,mw,mh,clamp,ease,flowFrame,surfaceWakes} from './surfaces.js';
 export class CanvasWater {
   constructor(context,art,info,ids,preview){
     this.context=context;
+    if(!preview){
+      const layer=document.createElement('canvas');
+      this.tile=layer.getContext('2d');
+    }
     context.drawImage(art,0,0,mw,mh);
     const pixels=context.getImageData(0,0,mw,mh).data;
     // Thin, horizontal streaks benefit most from vertical resolution.
@@ -49,6 +53,7 @@ export class CanvasWater {
         const sy=y+(r+.5)/scaleY-.5;
         const out=((y*scaleY+r)*mw+x)*4;
         this.frame.data[out+3]=protectedEdge?0:border?101:255;
+        if(this.tile)this.frame.data[out+3]=border?215:255;
         const z=clamp((sy-top*mh/H)/span);
         const u=fall?across*.82:this.wall?sy:x-left*mw/W;
         const v=fall?Math.sqrt(sy+40)*22:this.wall?x*(x<373?1:-1)-sy*(.14+depth*.4):(.58*span+56)*Math.log1p(z*3.65)+.42*sy;
@@ -61,7 +66,7 @@ export class CanvasWater {
     }
     this.cells=Float32Array.from(points);
   }
-  draw(g,t,power){
+  draw(g,t,power,width=g.canvas.width,height=g.canvas.height,shore,crop){
     const {cells,frame,context,light,wall,surf}=this;
     const data=frame.data,scale=power*(this.shallow ? .31 : surf?1.18:1);
     for(let j=0;j<cells.length;j+=8){
@@ -92,7 +97,20 @@ export class CanvasWater {
       }
     }
     context.putImageData(frame,0,0);
-    g.drawImage(context.canvas,0,0,g.canvas.width,g.canvas.height);
+    const tile=this.tile;
+    if(!tile||!shore){
+      g.drawImage(context.canvas,0,0,width,height);return;
+    }
+    const x=crop?.x||0,y=crop?.y||0;
+    if(tile.canvas.width!==g.canvas.width)tile.canvas.width=g.canvas.width;
+    if(tile.canvas.height!==g.canvas.height)tile.canvas.height=g.canvas.height;
+    tile.globalCompositeOperation='copy';
+    tile.drawImage(context.canvas,-x,-y,width,height);
+    tile.globalCompositeOperation='destination-in';
+    tile.drawImage(shore,-x,-y,width,height);
+    g.drawImage(tile.canvas,x,y);
   }
-  dispose(){this.context.canvas.width=this.context.canvas.height=1}
+  dispose(){
+    for(const g of [this.context,this.tile])if(g)g.canvas.width=g.canvas.height=1;
+  }
 }

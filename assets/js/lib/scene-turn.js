@@ -20,8 +20,8 @@ export function holdScene(art){
   try{
     // WebGL clears the back buffer after compositing. Redraw once, at dt=0,
     // then copy it synchronously while the same buffer is still current.
-    if(!clean&&living?.artist)living.draw(performance.now(),true);
-    const source=!clean&&living?.canvas&&!living.canvas.hidden&&!el.hasAttribute('data-original')?living.canvas:pic;
+    if((!clean||living?.quiet)&&living?.artist)living.draw(performance.now(),true);
+    const source=(!clean||living?.quiet)&&!living?.crop?.cut&&living?.canvas&&!living.canvas.hidden&&!el.hasAttribute('data-original')?living.canvas:pic;
     const frame=document.createElement('div');
     frame.className='scene-echo';
     frame.setAttribute('aria-hidden','true');

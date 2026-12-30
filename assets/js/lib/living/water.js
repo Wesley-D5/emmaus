@@ -64,10 +64,10 @@ void main(){
 // never per frame, and never for a scene without water.
 export function environment(painter,s){
  const {gl,scene,studio,sea}=painter;
- const has=scene<0?!!s.info.sea||s.falling:[1,2,3].includes(scene);
+ const has=scene<0?(s.cut?s.cut.meta.water>0:!!s.info.sea||s.falling):[1,2,3].includes(scene);
  if(!has)return null;
  const {prog,u}=studio.program(vertex,fragment);
- const w=s.preview?480:971,h=s.preview?200:405;
+ const w=s.preview?480:s.cut?1942:971,h=s.preview?200:s.cut?809:405;
  const out=gl.createTexture(),fb=gl.createFramebuffer();
  gl.activeTexture(gl.TEXTURE5);
  gl.bindTexture(gl.TEXTURE_2D,out);
@@ -174,11 +174,11 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
  float t=time+season;
  bool puddle=conditions.y<.75;
  float strength=clamp(.34+.66*motionScale,.48,1.38)*(puddle?.31:1.);
- float live=sm(.045,.86,amount);
+ float live=sm(.03,.9,amount);
  // log keeps the surface monotonic all the way to the viewer. A
  // shrinking wavelength at the far bank establishes perspective.
  float reach=(.8+.2*narrow)*(248.+.37*fetch);
- float v=reach*log(1.+depth*3.65)+(.30-.31*storm)*(p.y-lake.y);
+ float v=reach*log(1.+depth*3.65)+(.30-.26*storm)*(p.y-lake.y)+.95*min(0.,p.y-lake.y);
  vec2 xy=vec2(p.x, v);
  if(conditions.y>2.5){
    float inward=p.x<1512.?1.:-1.;
@@ -186,7 +186,11 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
    xy=vec2(p.y*1.31,(p.x*inward-p.y*lean)*.91);
  }
  vec2 q=vec2((xy.x-lake.x)/(.78+.22*narrow),xy.y);
- q.x+=t*direction*(5.+4.*storm);
+ // The surface is advected as a continuous flow. Capillary wakes
+ // turn and stretch with the longer swells instead of sliding by
+ // as a second layer of stationary horizontal streaks.
+ float travel=t+(air-.6)*.39;
+ q.x+=travel*direction*(4.3+3.8*storm);
  q.y+=(3.43+2.73*storm)*sin(.014*q.x+.019*q.y-t*.57)
       +(2.11+storm)*sin(q.x*.031-.016*q.y+t*.73);
  q.y+=1.34*sin(.057*q.x+.015*q.y+t*1.14)*(.53+storm);
@@ -270,7 +274,37 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
    float grazing=(.57+.43*fine)*sm(.24,.97,amount);
    vec3 ink=mix(base.rgb,broad.rgb,.61);
    col+=grazing*strength*(ink+.12)*max(fineLine,-.27*sm(.26,.65,lum(col)))*(.085+.48*spread);
-   glints+=grazing*dabs*lobe*(.077+shine*.09+.36*spread+.12*sunlight*lit);
+   glints+=grazing*dabs*lobe*(.042+shine*.057+.23*spread+.084*sunlight*lit);
+   // The reflected horizon cuts across a tilted facet in a very narrow
+   // stripe. Resolve both sides of it. Keep the light and dark edges on
+   // the same travelling face, including when the viewer moves closer.
+   float projected=reach*3.65/(fetch*(1.+depth*3.65))+.30;
+   float aa=clamp(projected/max(.03,pxPerUnit),.38,6.);
+   vec2 swash=vec2(.106*q.x,.62*q.y)+vec2(direction*.22,-1.46)*t;
+   float rough=ns(swash*.61+st*.34)-.5;
+   float tilt=ns(swash*vec2(1.6,.96)+vec2(.14,-.88)*t)-.5;
+   float slope2=.52*normal.y+.36*shortWave.y+.82*rough+.16*capillary;
+   float comb=sin(q.y*1.21+q.x*.139+3.9*rough+1.14*b-t*4.37);
+   float visible=1.-sm(1.18,3.93,aa);
+   float face=slope2+visible*(.69*tilt+.19*comb);
+   float width=.104+aa*.089;
+   float steepness=sm(.23,.93,.41+rough+abs(tilt)+.24*abs(shortWave.y));
+   float stripe=bell((face-.40)/width)*steepness;
+   float trough=bell((face+.05)/(.225+width*.65));
+   float rim=sm(-.34,.02,face)-sm(.06,.39,face);
+   float crackle=sm(.09,.71,tilt+.31*rough+.38*comb);
+   float energy=grazing*(.58+.42*visible)*strength;
+   float fire=sunlight*lit*sm(.18,.78,base.r);
+   float glass=clamp(.19+.39*shine+1.4*spread+fire*.54,.23,1.1);
+   col=mix(col,col*vec3(.67,.69,.73),energy*clamp(.55*trough+.27*rim,0.,1.));
+   glints+=energy*glass*(stripe*(.45+.41*crackle)+.18*rim*crackle*visible);
+   glints+=energy*fire*visible*.52*crackle*sm(.27,1.,face);
+   // A shallow bed receives the moving focal lines of refracted light.
+   if(spread<.105&&base.b>base.r){
+     float net=abs(rough+.42*tilt+.15*swell.x+.31*shortWave.x);
+     float caustic=bell(net/(.047+.017*aa))*(.43+.57*scuff);
+     col+=energy*visible*caustic*vec3(.065,.10,.089)*sm(.08,.42,lum0);
+   }
  }
  col=sun(col,min(tint,vec3(1.)),glints*strength);
  if(wake.x>0.)col=sun(col,vec3(.91,.98,1.),sm(.16,.73,circles)*.48);
@@ -301,7 +335,11 @@ vec3 cascade(vec3 painted,vec2 p,float mask){
  if(mask<.01||!hasReflection)return painted;
  vec4 base=reflectedLight(p);
  vec2 frame=textureLod(fibers,p/size,0.).ba*255.-128.;
- float across=frame.x*1.5;
+ // Hand-marked ribbons and shallow ledges may fall outside a large
+ // downspout's guide curve. Their neighbouring streams still need
+ // independent transverse coordinates.
+ float directed=sm(.035,.39,length(frame));
+ float across=mix(p.x-.12*p.y,frame.x*1.5,directed);
  float dx=clamp(frame.y/125.,-.983,.983);
  vec2 down=vec2(dx,sqrt(1.-dx*dx));
  vec2 side=vec2(down.y,-dx);
@@ -309,7 +347,7 @@ vec3 cascade(vec3 painted,vec2 p,float mask){
  // A transverse coordinate follows the arc of the stream. The
  // longitudinal coordinate compresses so the jets accelerate in flight.
  float v=sqrt(p.y+160.)*41.;
- vec2 f=vec2(across*.117,v*.069-6.65*t);
+ vec2 f=vec2(across*.123,v*.071-(4.73+.17*air)*t);
  float line=ns(f*vec2(.53,.31)+vec2(.21*sin(t*1.27),.34*t))-.5;
  f.x+=.53*line;
  float ribbon=ns(f*vec2(1.31,.61))-.5;
@@ -320,7 +358,14 @@ vec3 cascade(vec3 painted,vec2 p,float mask){
  vec4 shade=pool(p+(side*3.9*ribbon+down*10.*silk)*power,base);
  vec3 flow=shade.rgb*(1.+silk*.69*power);
  vec3 tone=mix(vec3(.83,.93,1.),vec3(1.,.82,.54),sm(.05,.47,base.r-base.b));
- flow=sun(flow,tone,power*(.57*sm(.09,.64,silk)+.24*sm(.25,.57,white+foam*.73)));
+ // Fine, accelerating streams divide where air enters the sheet.
+ float detail=sm(.60,2.1,uFrame.x*uView.z/size.x);
+ vec2 thread=vec2(6.8*f.x+.81*ribbon,1.83*f.y-5.9*t);
+ float threadTone=ns(thread)-.5;
+ float spray=ns(vec2(1.24*thread.x,2.08*thread.y+4.1*t))-.5;
+ float foamLine=sm(.24,.65,threadTone+.51*white+.56*spray);
+ flow*=1.+detail*.40*threadTone*power;
+ flow=sun(flow,tone,power*(.53*sm(.09,.64,silk)+.21*sm(.25,.57,white+foam*.73)+detail*.38*foamLine));
  return mix(painted,clamp(flow,0.,1.),sm(.04,.96,mask)*sm(.13,.15,base.w));
 }
 `;

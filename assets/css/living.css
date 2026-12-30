@@ -203,3 +203,6 @@ emmaus-print > :is(img,canvas) {
 @media print { .plate-enlarge,.lens-details {display:none!important} }
 
 .relief :is(canvas.relief-base,canvas.relief-light) { pointer-events:none;touch-action:auto;cursor:inherit }
+
+/* The edges of a zoomed painting stay filled during a fast pinch or dolly. */
+.illumination[data-living="on"][data-windowed] > img:first-child {opacity:1;transition:none}
