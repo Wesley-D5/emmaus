@@ -685,3 +685,35 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
 @media(max-height:660px),(max-width:750px) {
  .le-land .le-location {bottom:4px;left:5px;padding:.23rem .65rem;min-height:32px}
 }
+
+/* Keep the scroll surface interactive even when only the scene is visible. */
+.verse-view:not(.le-stage)[data-seek=true]:not(.choosing-text,.excerpt-focus) :is(.vv-copy,.vv-line){touch-action:pinch-zoom}
+.verse-view .vv-copy{overscroll-behavior-x:contain;transition:opacity .24s ease}
+.verse-view.vv-picture-only .vv-copy{opacity:0;scrollbar-width:none}
+.verse-view.vv-picture-only .vv-line{pointer-events:none;user-select:none;-webkit-user-select:none}
+.verse-view.vv-picture-only :is(.vv-reset,.vv-caption h1,.vv-seek-hint,.le-visual){display:none!important}
+.verse-view[data-scene=cinema].vv-picture-only .vv-cover::after{
+  background:linear-gradient(#020c19a9,transparent 23%,transparent 72%,#030b17b3);
+}
+.verse-view.vv-picture-only .vv-canvas{grid-column:1/-1}
+.verse-view.le-stage.vv-picture-only .vv-canvas{grid-area:3/1/-2/-1}
+@media(min-width:386px) and (max-width:760px) and (orientation:portrait){
+ .verse-view:not(.le-stage) .vv-tools:not(:has(.vv-tilt:not([hidden]),.eye-button:not([hidden]))) button.vv-text-toggle{width:auto;padding-inline:12px;gap:6px}
+ .verse-view:not(.le-stage) .vv-tools:not(:has(.vv-tilt:not([hidden]),.eye-button:not([hidden]))) .vv-text-toggle span{display:inline;font-size:13px}
+}
+.verse-view.vv-picture-only .vv-text-toggle{color:var(--vv-accent);border-color:var(--vv-accent)}
+.verse-view .vv-text-toggle{flex:none;white-space:nowrap}
+.verse-view:not(.vv-selecting,.excerpt-focus,.choosing-text) .vv-line[aria-current] .vv-verse .is-word{
+  color:#101a27;text-shadow:none;background:var(--vv-accent);border-radius:.16em;
+  box-shadow:0 0 0 .065em var(--vv-accent),0 .1em .5em #03112440;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+}
+.verse-view .vv-copy .vv-line[data-preview] .vv-no{color:var(--vv-accent)}
+@media(max-width:1260px),(max-height:545px){
+ .verse-view .vv-text-toggle span{display:none}
+ .verse-view .vv-tools .vv-text-toggle{width:44px;min-width:0;justify-content:center;padding:.48em}
+}
+@media(max-width:365px){
+ .verse-view.le-stage .vv-tools .vv-text-toggle{width:40px;min-width:40px}
+}
+@media(prefers-reduced-motion:reduce){.verse-view .vv-copy{transition:none}}

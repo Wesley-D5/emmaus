@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 export const READING = {
   fontSize: 19, readerFace: 'book', readWeight: 370, readHeight: 1.78, readSpacing: 0,
   readWidth: 96, readColumns: 'auto', readPaper: 'auto', layout: 'paragraph',
-  verseSeek:true, verseScene:'cinema', verseAlign:'start', verseShade:53, verseTone:'gold',
+  guideWords:true, verseSeek:true, verseScene:'cinema', verseAlign:'start', verseShade:53, verseTone:'gold',
   verseNumbers: true, compactBars: true, readerFocus: false, readGuide: false, readerArt: true,
   scaleText: true, artStrength: 'natural', shootingStars: true, reduceMotion: false,
 };
@@ -218,6 +218,7 @@ export function readingControls(change, compact=true, mode="bible") {
       choice('Typeface','readerFace',[['book','Literata'],['clear','Atkinson'],['sans','Inter']]),
       scale('Text size','fontSize',14,38,1,v=>v+' px'),
       mode==='verse' && choice('View','verseScene',[['cinema','Full picture'],['split','Side by side']]),
+      mode==='verse' && toggle('Highlight each word','guideWords','Follow the voice. Timing is estimated where only verse times are available.'),
       (mode==='verse'||mode==='immersiveLesson') && toggle('Scroll to play','verseSeek','Move the narration to the line where you stop scrolling.'),
       (mode==='verse'||mode==='immersiveLesson') && choice('Text position','verseAlign',[['start','Left'],['center','Center']]),
       (mode==='verse'||mode==='immersiveLesson') && scale('Background shade','verseShade',20,90,1,v=>v+'%'),

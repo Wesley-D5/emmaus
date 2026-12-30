@@ -3,11 +3,11 @@
 import {h} from './dom.js';
 import {verseId} from './passage-text.js';
 import {holdScene,revealScene} from './scene-turn.js';
-import {stageInputs,jumpButton,jumpPosition} from './immersive-controls.js';
+import {stageInputs,jumpButton,jumpPosition,textSwitch} from './immersive-controls.js';
 import {peek} from './living/peek.js';
 import {verseScroll} from './verse-scroll.js';
 import {icon} from './icons.js';
-import {settings,setSetting,state,toggleBookmark} from './store.js';
+import {settings,state,toggleBookmark} from './store.js';
 import {prevChapter,nextChapter,gv,BOOKS} from './ref.js';
 import {applyReading,readingControls} from './reading.js';
 import {makePopover} from './popover.js';
@@ -59,20 +59,20 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   const hint=h('span.vv-seek-hint',{role:'status',hidden:true});
   const reset=h('button.vv-reset',{onclick:()=>follow(true),hidden:true});
   const voice=h('button.vv-narrator',{onclick:e=>player.voices(e.currentTarget),'aria-label':'Choose narrator'});
-  const guide=tool('guide','Highlight spoken words','marker',()=>{
-    setSetting('guideWords',settings.guideWords===false);
-    controls();
-    update(true);
-  },'Words');
+  const pictureOnly=()=>dlg.classList.contains('vv-picture-only');
+  const textControl=textSwitch(dlg,lines,hidden=>{
+    travel.stop();preview(-1);applyStyle();
+    if(!hidden){follow();update(true);requestAnimationFrame(()=>center(true))}
+  });
   const font=tool('font','Reading comfort','type',e=>{
     menu.open(e.currentTarget,readingControls(()=>{
-      travel.stop();applyStyle();
+      travel.stop();applyStyle();update(true);
       applyReading(dlg);onType();
       if(!settings.compactBars)dlg.classList.remove('vv-compact');
       if(!away)requestAnimationFrame(()=>center(true));
     },true,'verse'));
   });
-  const buttons=h('div.vv-tools',voice,tilt,guide,font,save,study);
+  const buttons=h('div.vv-tools',voice,tilt,textControl,font,save,study);
   const canvas=h('div.vv-canvas',lines,reset,hint,moving);
   const wake=h('button.vv-listen',{onclick:()=>current>=0&&!unit?.queue?hear(current):player.toggle()},glyph('play'),'Narrate');
   const standBy=h('div.vv-idle',wake);
@@ -83,21 +83,26 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       type:'button','aria-label':'Verse '+(i+1),'aria-current':i===current?'true':null,
       onclick:()=>{menu.close(true);hear(i,player.state.active&&!player.state.paused)}
     },String(i+1)):null).filter(Boolean));
-    menu.open(target,[h('div.menu-title',unit.ref),h('p.step-help','Swipe left or right to change verses. Scroll to move through the reading.'),unitButtons]);
+    menu.open(target,[h('div.menu-title',unit.ref),h('p.step-help','Swipe sideways for chapters and up or down for verses. Scroll slowly to choose where narration starts.'),unitButtons]);
     requestAnimationFrame(()=>unitButtons.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
   }
-  function stepVerse(dir){
+  function stepVerse(dir,play=true,origin=current){
     if(!unit||player.state.embedded)return;
-    let i=(queued?.index??current)+dir;
+    let i=(queued?.index??origin)+dir;
     while(i>=0&&i<rows.length&&!rows[i])i+=dir;
-    if(!rows[i])return;
-    hear(i,player.state.active&&!player.state.paused);
+    if(!rows[i]){follow(true);return}
+    hear(i,play);
   }
-  stageInputs({dialog:dlg,surface:lines,signal,step:stepVerse,play:()=>player.toggle(),move:onStep,close:()=>close()});
+  function turnChapter(direction){
+    if((direction<0?prev:next).disabled)return;
+    travel.stop();queued=null;preview(-1);
+    onStep(direction);
+  }
+  stageInputs({dialog:dlg,surface:lines,signal,step:stepVerse,turn:turnChapter,play:()=>player.toggle(),move:turnChapter,close:()=>close()});
   dlg.append(artwork,buttons,canvas,bottom);
 
   function applyStyle(){
-    dlg.dataset.scene=settings.verseScene==='split'?'split':'cinema';
+    dlg.dataset.scene=!pictureOnly()&&settings.verseScene==='split'?'split':'cinema';
     if(dlg.dataset.scene==='cinema')back.after(caption);
     else artwork.append(caption);
     dlg.dataset.align=settings.verseAlign==='center'?'center':'start';
@@ -105,7 +110,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     dlg.style.setProperty('--vv-shade',Math.min(.90,Math.max(.20,(Number(settings.verseShade)||53)/100)));
     dlg.dataset.seek=String(settings.verseSeek!==false);
     if(dlg.open)art?.resize();
-    lines.setAttribute('aria-label',settings.verseSeek===false?'Verses. Choose a verse to hear it.':'Verses. Scroll or choose a verse to move the narration.');
+    lines.setAttribute('aria-label',pictureOnly()?'Picture only. Swipe sideways for chapters and vertically for verses.':settings.verseSeek===false?'Verses. Choose a verse to hear it.':'Verses. Scroll or choose a verse to move the narration.');
   }
   function preview(i){
     if(pointed>=0)rows[pointed]?.removeAttribute('data-preview');
@@ -122,7 +127,8 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false&&!player.state.embedded&&!!unit,
     browse:enabled=>{away=true;queued=null;if(enabled)reset.hidden=true;else returnButton()},
     preview,
-    read:i=>hear(i,false),
+    read:i=>hear(i,true),
+    swipe:(dir,origin)=>stepVerse(dir,true,origin),position:()=>queued?.index??current,
     bars:compact=>dlg.classList.toggle('vv-compact',!!settings.compactBars&&compact),
   });
   function updateBookmark(){
@@ -140,10 +146,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     voice.replaceChildren(glyph('volume'),h('span',label),h('small',trackType(s.track)),glyph('chev-d'));
     voice.title=label+' · '+trackType(s.track)+' · Choose narrator';
     voice.setAttribute('aria-description',label+' · '+trackType(s.track));
-    const available=player.wordTiming;
-    guide.setAttribute('aria-pressed',String(settings.guideWords!==false&&available));
-    guide.disabled=!available;
-    guide.title=available?'Highlight spoken words':'No word timings for this recording';
+    dlg.dataset.wordClock=player.wordTiming;
     standBy.hidden=s.active;
     oldLabel.title='Return to current verse';
     const queue=unit?.queue;
@@ -172,7 +175,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     const long=r.height>bounds.height*.78;
     const point=long?(lit||words[current][0]||rows[current]).getBoundingClientRect():r;
     if(onlyIfNeeded&&point.top>bounds.top+bounds.height*.08&&point.bottom<bounds.bottom-bounds.height*.10)return;
-    const offset=point.top-bounds.top - Math.max(0,(bounds.height-point.height)*.43);
+    const offset=point.top+point.height*.5-bounds.top-bounds.height*.43;
     if(Math.abs(offset)<3)return;
     lines.scrollTo({top:Math.max(0,lines.scrollTop+offset),behavior:immediate||reduced()?'instant':'smooth'});
   }
@@ -313,6 +316,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
         h('span.vv-no',i+1),h('span.vv-verse',{'data-scripture':verseId({b,c,v:i+1},edition)},content));
     });
     lines.replaceChildren(...rows.filter(Boolean));
+    if(pictureOnly())for(const row of lines.children)row.inert=true;
     const range=queue?.clip;
     if(range){
       rows.forEach((row,i)=>{if(row)row.classList.toggle('vv-outside',i<range.first||i>range.last);});
@@ -338,18 +342,22 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   }
 
   dlg.addEventListener('keydown',e=>{
-    if(e.defaultPrevented||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.defaultPrevented||dlg.classList.contains('choosing-text')||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key===' '&&(!e.target.closest('button')||e.target.closest('.vv-line'))){
       e.preventDefault();player.toggle();return;
     }
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();
       const direction=e.key==='ArrowLeft'?-1:1;
-      if(e.shiftKey)onStep(direction);else stepVerse(direction);
+      if(e.shiftKey)stepVerse(direction);else turnChapter(direction);
       return;
     }
+    if(e.key.toLowerCase()==='t'){e.preventDefault();textControl.click();return}
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+      e.preventDefault();stepVerse(e.key==='ArrowUp'?-1:1);return;
+    }
     if(e.key.toLowerCase()==='f'){e.preventDefault();close();return;}
-    if(['PageUp','PageDown','ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+    if(['PageUp','PageDown','Home','End'].includes(e.key)){
       e.preventDefault();travel.begin();
       const step=['PageUp','PageDown'].includes(e.key)? .76*lines.clientHeight:60;
       const top=e.key==='Home'?0:e.key==='End'?lines.scrollHeight:lines.scrollTop+(e.key.endsWith('Up')?-step:step);

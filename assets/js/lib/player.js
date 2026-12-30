@@ -1,6 +1,7 @@
 // One player for chapters and classes. Cues are zero-based. Only a matching
 // edition can play. A browser voice is an explicit opt-in and is always labelled.
 import { h, $, $$, clamp } from './dom.js';
+import {voiceWordClock,wordAt} from './word-clock.js';
 import { seekPreview } from './seek-preview.js';
 import { icon } from './icons.js';
 import { toast } from './ui.js';
@@ -30,6 +31,7 @@ const rename=(bt,label)=>{bt.title=label;bt.setAttribute('aria-label',label);};
 const showIcon=(bt,ic)=>{if(bt.dataset.icon!==ic){bt.innerHTML=icon(ic);bt.dataset.icon=ic;}};
 
 export function narrationPlayer({root,lesson=false,journey=false,gallery=false,onChange=()=>{},onCue=()=>{},onEnd=()=>{}}) {
+  const guide=voiceWordClock();
   const element=new Audio();
   let audio=element, pendingVoice=null, voiceMessage='', needsPack=false;
   audio.preload='metadata';
@@ -571,6 +573,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       if(track.voice)u.voice=track.voice;
       u.lang=track.voice?.lang||'en-US';
       u.rate=rate()*.96;
+      guide.start(u,at,item.lines[at]);
       u.onend=()=>{at++;run();};
       u.onerror=e=>{if(id===utteranceId&&active&&!['interrupted','canceled'].includes(e.error))fallback(token);};
       synth.speak(u);
@@ -710,19 +713,19 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   // Compute from the actual playback clock. Media timeupdate events may be
   // hundreds of milliseconds apart. A passage uses offsets into the same file.
   function sync(){
-    if(!active||failed||loading||usingDevice()||isEmbed()||!duration)return {verse:index,word:-1};
+    if(!active||failed||loading||isEmbed()||!duration)return {verse:index,word:-1};
+    if(usingDevice())return {verse:index,word:guide.device(index,paused)};
     const clock=time(),verse=cueAt(marks,clock);
     const words=info?.w?.[verse];
     let word=-1;
     if(words?.length){
       const point=(clock+info.m[verse]-marks[verse])*100+4;
-      let lo=0,hi=words.length;
-      while(lo<hi){
-        const mid=(lo+hi)>>1;
-        if(words[mid]<=point)lo=mid+1;
-        else hi=mid;
-      }
-      word=lo-1;
+      word=wordAt(words,point);
+    }else if(verse>=0&&marks[verse]!=null){
+      const after=cueIndex(marks,verse+1);
+      const end=after<0?duration-tailSilence:marks[after];
+      const limit=verse===item.lines.length-1?info?.postscript:0;
+      word=guide.estimate(item.lines[verse],clock-marks[verse],end-marks[verse],limit);
     }
     return {verse,word};
   }
@@ -742,7 +745,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       return {seconds,span,elapsed:seconds-marks[i],hash:info.sha256,fraction:clamp((seconds-marks[i])/Math.max(.04,span),0,1)};
     },
     get sync(){return sync();},closeMenu:()=>menu.close(),
-    get wordTiming(){return !!info?.w;},get postscript(){return info?.postscript;},
+    get wordTiming(){return isEmbed()?'external':info?.w?'recorded':usingDevice()?'device':'estimated';},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},
     destroy(){closed=true;stop();window.removeEventListener('pagehide',save);}
   };

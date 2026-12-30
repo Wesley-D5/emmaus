@@ -10,7 +10,7 @@ import {holdScene,revealScene} from './scene-turn.js';
 import {peek} from './living/peek.js';
 import {reduced} from './motion.js';
 import {verseScroll} from './verse-scroll.js';
-import {stageInputs,jumpButton,jumpPosition} from './immersive-controls.js';
+import {stageInputs,jumpButton,jumpPosition,textSwitch} from './immersive-controls.js';
 import {framesFor} from './lesson-frames.js';
 import {lessonVisual} from './lesson-visual.js';
 const glyph=code=>h('i',{'aria-hidden':'true',html:icon(code)});
@@ -52,12 +52,17 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
       h('span.vv-no',String(i+1)),h('span.le-speaking',answer?'Explanation · Tap to hear it':text));
   });
   lines.replaceChildren(...rows);
+  const textControl=textSwitch(dlg,lines,hidden=>{
+    scroll.stop();away=false;notice.hidden=true;
+    if(!hidden)requestAnimationFrame(()=>{if(!closed){center(true);sync(true)}});
+  });
+  tabs.insertBefore(textControl,type);
   dlg.append(cover,controls,tabs,slider,canvas,visual.el,bottom);
   let closed=false,pending=null,current=-1,art=null,stopLooking=null;
   let away=false,tick=0,resizing=0,seen=-1,lastProgress=-1,previewIndex=-1;
   const scroll=verseScroll(lines,{
     signal,rows:()=>rows,canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false,
-    read:i=>go(i,false),
+    read:i=>go(i,true),
     bars:value=>dlg.classList.toggle('vv-compact',value&&!!settings.compactBars),
     browse:seek=>{away=true;notice.hidden=seek},
     preview:i=>{
@@ -209,6 +214,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   });
   dlg.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key.toLowerCase()==='t'){textControl.click();e.preventDefault();return}
     if(e.key===' '&&!e.target.closest('button:not(.le-line),a')){player.toggle();e.preventDefault()}
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       const d=e.key==='ArrowLeft'?-1:1;

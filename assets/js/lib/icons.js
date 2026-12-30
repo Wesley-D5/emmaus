@@ -1,5 +1,7 @@
 // Inline SVG icons (24×24, stroke). All paths are original to this project.
 const P = {
+  captions:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M6 12h4m4 0h4M6 16h12',
+  quietText:'M8 4h12a2 2 0 0 1 2 2v10M16 20H4a2 2 0 0 1-2-2V7M6 12h2m8 0h2M6 16h6M2 2l20 20',
   cards:'M4 7V5a2 2 0 0 1 2-2h11M5 9h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 15l2 2 4-4',
   tilt:'M9 3l8 2a2 2 0 0 1 1.5 2.4L15.6 20a2 2 0 0 1-2.4 1.5l-8-2a2 2 0 0 1-1.5-2.4L6.6 4.5A2 2 0 0 1 9 3zM8.3 17.4l3 .7M19 2a6 6 0 0 1 3 5M2 11v-1' ,
   people:'M13 20H2v-2a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5zM11 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M15 4a3.5 3.5 0 1 1 0 7M16 14a5 5 0 0 1 6 5v1h-6',

@@ -1,14 +1,36 @@
 // Shared input for following a chapter and listening to a lesson. A horizontal
 // swipe commits once on release. Vertical travel stays with the transcript.
 import {h} from './dom.js';
+import {icon as draw} from './icons.js';
 import {chooseText,cancelText} from './text-marks.js';
 import {reduced} from './motion.js';
 export const immerseBadge=()=>h('i.immerse-symbol',{'aria-hidden':'true',html:
   '<svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M2.5 9v10q5-1 10.5 2 5.5-3 10.5-2V9M6 7v7.5M9.5 4v11.5M13 7v10M16.5 3v12.5M20 6v8.5"/></svg>'});
-export function stageInputs({dialog,surface,signal,step,play,move,close,disabled=()=>false}){
+export function textSwitch(dialog,port,change){
+  let hidden=false;
+  const label=h('span','Hide text');
+  const icon=h('i',{'aria-hidden':'true'});
+  const button=h('button.vv-tool.vv-text-toggle',{type:'button',onclick:()=>{
+    if(dialog.classList.contains('choosing-text'))return;
+    hidden=!hidden;
+    paint();
+    change(hidden);
+  }},icon,label);
+  function paint(){
+    const name=hidden?'Show text':'Hide text';
+    label.textContent=name;button.title=name;button.setAttribute('aria-label',name);
+    icon.innerHTML=draw(hidden?'captions':'quietText');
+    dialog.classList.toggle('vv-picture-only',hidden);
+    port.setAttribute('aria-label',hidden?'Picture only. Swipe up or down to move through the narration.':'Reading text');
+    for(const row of port.children)row.inert=hidden;
+  }
+  paint();
+  return button;
+}
+export function stageInputs({dialog,surface,signal,step,play,move,turn=step,close,disabled=()=>false}){
   let touch=null,block=0,lastPad=[],raf=0,lastTime=0;
   const passive={signal,passive:true};
-  const locked=()=>!dialog.open||document.hidden||disabled()||dialog.querySelector('.menu,dialog[open],.eye-sheet,.snippet-bar')||window.visualViewport?.scale>1.03;
+  const locked=()=>!dialog.open||document.hidden||dialog.classList.contains('choosing-text')||disabled()||dialog.querySelector('.menu,dialog[open],.eye-sheet,.snippet-bar')||window.visualViewport?.scale>1.03;
   const reset=()=>{
     touch=null;
     surface.style.removeProperty('--swipe-x');surface.removeAttribute('data-turn');
@@ -45,14 +67,26 @@ export function stageInputs({dialog,surface,signal,step,play,move,close,disabled
     if(!far||Math.abs(dx)<Math.abs(dy)*1.6||Math.abs(surface.scrollTop-from.top)>8)return;
     if(e.cancelable)e.preventDefault();
     block=performance.now()+380;
-    step(dx<0?1:-1);
+    turn(dx<0?1:-1);
   },{signal,passive:false});
   surface.addEventListener('touchcancel',reset,passive);
+  // A trackpad continues to send deltas as it slows. Turn just once per stroke.
+  let wheelLast=0,carry=0,turned=false;
+  surface.addEventListener('wheel',e=>{
+    if(locked()||e.ctrlKey||e.metaKey||Math.abs(e.deltaX)<Math.max(.25,Math.abs(e.deltaY)*1.6))return;
+    if(e.cancelable)e.preventDefault();
+    if(e.timeStamp-wheelLast>180){turned=false;carry=0}
+    wheelLast=e.timeStamp;
+    if(turned)return;
+    carry+=(e.deltaMode===1?16:e.deltaMode===2?surface.clientWidth:1)*e.deltaX;
+    if(Math.abs(carry)>52){turned=true;turn(Math.sign(carry))}
+  },{signal,passive:false});
   surface.addEventListener('click',e=>{
     if(e.detail&&performance.now()<block){e.preventDefault();e.stopImmediatePropagation();return}
     // Another line always seeks. A tap on the current words (or any line
     // number) opens the same excerpt tools as the ordinary reader.
     const line=e.target.closest('.vv-line');
+    if(dialog.classList.contains('vv-picture-only'))return;
     if(!line||locked()||!e.detail||line.dataset.answer==='true'&&!line.hasAttribute('aria-current'))return;
     const mobile=e.pointerType==='touch'||matchMedia('(any-pointer:coarse)').matches;
     if(!e.target.closest('.vv-no')&&!(mobile&&line.hasAttribute('aria-current')))return;
@@ -74,12 +108,16 @@ export function stageInputs({dialog,surface,signal,step,play,move,close,disabled
     const keys=pad.buttons.map(b=>b.pressed);
     const axes=pad.axes||[];
     keys[14]||=axes[0]<-.63;keys[15]||=axes[0]>.63;
+    keys[12]||=axes[1]<-.63;keys[13]||=axes[1]>.63;
     const down=k=>keys[k]&&!lastPad[k];
     if(!locked()&&lastPad.length){
       if(down(1))close();
       else if(down(0)||down(9))play();
-      else if(down(14)||down(12))step(-1);
-      else if(down(15)||down(13))step(1);
+      else if(down(14))turn(-1);
+      else if(down(15))turn(1);
+      else if(down(12))step(-1);
+      else if(down(13))step(1);
+      else if(down(3))dialog.querySelector('.vv-text-toggle')?.click();
       else if(down(4))move(-1);
       else if(down(5))move(1);
     }
