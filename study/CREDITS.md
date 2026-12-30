@@ -1,0 +1,13 @@
+# Parallel Bible readings in Emmaus
+
+## Arabic
+
+Smith and Van Dyck’s translation, 1865. Tagged text from TTArabicSVD 4.0.1. Arabic text preparation, formatting and diacritics by Arabic Bible Outreach Ministry. Translation tags by STEPBible.org. The original work by STEPBible.org, and Arabic Bible Outreach Ministry, is available for free at [STEPBible Arabic Bibles](https://github.com/STEPBible/STEPBible-Data/tree/master/Tagged-Bibles/Arabic%20Bibles). The data as adapted here retains [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Emmaus groups the Arabic phrases and source tags by passage and reindexes the alignments for the Greek, Hebrew and Aramaic texts in the reader. The program uses the original word numbers, lexical identifiers, forms and surrounding text to distinguish repeated occurrences. In passages with different verse divisions it combines or splits lines and identifies the source reference. Some source words have no separate Arabic expression. Where a match is uncertain or the editions follow different readings, the reader leaves the phrase unmarked.
+
+The Arabic part of each JSON file, keyed by `ar`, contains a list of chapters. Each verse holds a phrase list, the corresponding source-token index and, when needed, an Arabic reference label. A positive index points to a one-based Arabic phrase. Negative values mark a shared phrase. Lists preserve multiple matches. Zero means the alignment has no separate Arabic rendering. A null entry means the source word could not be matched confidently.
+
+## Hebrew
+
+The Hebrew New Testament in `he` is the [Modern Hebrew Bible, eBible.org](https://ebible.org/Bible/details.php?id=heb), public domain. It appears as a translation alongside the Greek source. Text in joined verses is accompanied by its range. The reader indicates where a verse has been renumbered and marks two damaged forms with an ellipsis in brackets.
