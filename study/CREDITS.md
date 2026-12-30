@@ -11,3 +11,11 @@ The Arabic part of each JSON file, keyed by `ar`, contains a list of chapters. E
 ## Hebrew
 
 The Hebrew New Testament in `he` is the [Modern Hebrew Bible, eBible.org](https://ebible.org/Bible/details.php?id=heb), public domain. It appears as a translation alongside the Greek source. Text in joined verses is accompanied by its range. The reader indicates where a verse has been renumbered and marks two damaged forms with an ellipsis in brackets.
+
+## English word order
+
+The English reading order for BSB uses the [Berean Bible translation tables](https://berean.bible/downloads.htm), public domain. KJV phrase boundaries and word tags are adapted from the [CrossWire KJV](https://wiki.crosswire.org/CrossWire_KJV), © 2003–2023 CrossWire Bible Society. Source locators preserve phrase boundaries where possible and match this reader's spelling, numbering, and source vocabulary.
+
+English position tags for ESV are adapted for noncommercial use from TTESV 1.1 by Tyndale House, Cambridge and STEPBible.org, part of [STEPBible Data](https://stepbible.github.io/STEPBible-Data/), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The adaptation projects word positions into this reader's source order and keeps positions corroborated by its English vocabulary. The tag license concerns the tags only. Translation rights remain with their respective owners.
+
+Examples use the same identifier in other passages. Differences in English or Arabic wording do not by themselves prove a difference in meaning.
