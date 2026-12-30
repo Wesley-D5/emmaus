@@ -102,7 +102,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     dlg.dataset.align=settings.verseAlign==='center'?'center':'start';
     dlg.dataset.tone=['pearl','mint'].includes(settings.verseTone)?settings.verseTone:'gold';
     dlg.style.setProperty('--vv-shade',Math.min(.90,Math.max(.20,(Number(settings.verseShade)||53)/100)));
-    dlg.dataset.seek=String(settings.verseSeek!==false);
+    dlg.dataset.seek=String(pictureOnly()||settings.verseSeek!==false);
     if(dlg.open)art?.resize();
     lines.setAttribute('aria-label',pictureOnly()?'Picture only. Swipe sideways for chapters and vertically for verses.':settings.verseSeek===false?'Verses. Choose a verse to hear it.':'Verses. Scroll or choose a verse to move the narration.');
   }
@@ -118,7 +118,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   }
   const travel=verseScroll(lines,{
     signal,rows:()=>rows,
-    canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false&&!player.state.embedded&&!!unit,
+    picture:pictureOnly,canSeek:()=>!dlg.classList.contains('choosing-text')&&(pictureOnly()||settings.verseSeek!==false)&&!player.state.embedded&&!!unit,
     browse:enabled=>{away=true;queued=null;if(enabled)reset.hidden=true;else returnButton()},
     preview,
     read:i=>hear(i,true),

@@ -1,6 +1,6 @@
 // The user owns the scroll until the finger, key or wheel has come to rest.
 // A change of verse made by the player must never send a seek back to it.
-export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,bars,swipe,position}){
+export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,bars,swipe,position,picture=()=>false}){
   let armed=false,moved=false,start=0,lastTop=0,travel=0,timer=0,frame=0;
   let candidate=-1,held=false,suppress=0,lockedUntil=0,drag=null;
   const stop=()=>{
@@ -58,10 +58,21 @@ export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,b
     settle(175);
   }
   const passive={signal,passive:true};
+  let wheelAt=-Infinity,wheelDistance=0,wheelStep=false;
   container.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.metaKey||Math.abs(e.deltaY)<.15||Math.abs(e.deltaX)>Math.abs(e.deltaY)*1.6)return;
+    if(picture()&&swipe){
+      if(e.cancelable)e.preventDefault();
+      if(!canSeek())return;
+      if(e.timeStamp-wheelAt>185){wheelDistance=0;wheelStep=false}
+      wheelAt=e.timeStamp;
+      if(wheelStep)return;
+      wheelDistance+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?container.clientHeight:1);
+      if(Math.abs(wheelDistance)>=34){wheelStep=true;stop();swipe(Math.sign(wheelDistance),position())}
+      return;
+    }
     begin();
-  },passive);
+  },{signal,passive:false});
   // Map a short upward flick to exactly one next verse. A longer drag tracks
   // the finger one-to-one and settles on the line at the reading position.
   // Commit in the touchend gesture so Safari can resume a paused player.
@@ -69,7 +80,7 @@ export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,b
     if(e.touches.length!==1||window.visualViewport?.scale>1.03||container.closest('.choosing-text,.excerpt-focus')){stop();return}
     held=true;begin();
     const t=e.touches[0];
-    if(swipe&&canSeek())drag={id:t.identifier,x:t.clientX,y:t.clientY,when:e.timeStamp,from:position(),top:container.scrollTop};
+    if(swipe&&canSeek())drag={id:t.identifier,x:t.clientX,y:t.clientY,when:e.timeStamp,from:position(),top:container.scrollTop,hidden:picture()};
   },passive);
   container.addEventListener('touchmove',e=>{
     if(!drag)return;
@@ -79,6 +90,7 @@ export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,b
     if(!drag.axis&&Math.abs(dx)+Math.abs(dy)>=8)drag.axis=Math.abs(dy)>Math.abs(dx)*.8?'y':'x';
     if(drag.axis!=='y')return;
     if(e.cancelable)e.preventDefault();
+    if(drag.hidden){suppress=performance.now()+325;return}
     if(!moved){moved=true;browse(true)}
     suppress=performance.now()+320;
     container.scrollTop=drag.top-dy;
@@ -94,7 +106,10 @@ export function verseScroll(container,{signal,rows,canSeek,read,browse,preview,b
     suppress=performance.now()+330;
     const short=travel<Math.max(165,container.clientHeight*.70)&&e.timeStamp-a.when<430;
     held=false;
-    if(travel>=29&&short&&a.from>=0){
+    // With the words hidden there is no line to aim at. A vertical stroke
+    // always advances one unit, including slow or full-screen swipes.
+    if(a.hidden&&travel<29){stop();return}
+    if(travel>=29&&(short||a.hidden)&&a.from>=0){
       const direction=dy<0?1:-1;
       stop();swipe(direction,a.from);
     }else{

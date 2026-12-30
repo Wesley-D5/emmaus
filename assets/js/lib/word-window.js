@@ -2,6 +2,7 @@
 // and source notes as the full entry. English alone cannot determine a lemma.
 import {englishOrder,occurrenceFromOrder,marksFromOrder} from './english-order.js';
 import {wordInsight} from './word-insight.js';
+import {nameInVerse,neighbors,readingClue,sharedLabel} from './english-help.js';
 import {h,plural} from './dom.js';
 import {getOrig,getLex,getChapter,availableTranslations} from './bible.js';
 import {formatRef,parseRef,strongLabel} from './ref.js';
@@ -36,6 +37,12 @@ export function chooseOccurrence(words,address,tr,verse,selected,order=null){
   if(selected?.text&&verse){
     const linked=occurrenceFromOrder(order,selected);
     if(linked?.exact)return linked;
+    const name=nameInVerse(words,verse,selected);
+    if(name)return name;
+    const disputed=order?.find(t=>t.alternatives?.length&&t.start<selected.z&&t.end>selected.a);
+    if(disputed)return {i:-1,alternatives:disputed.alternatives};
+    const hint=!linked&&sharedLabel(words,verse,selected,order);
+    if(hint)return hint;
     const raw=spelling(selected.text);
     const matches=[];
     for(let i=0;i<words.length;i++){
@@ -43,8 +50,8 @@ export function chooseOccurrence(words,address,tr,verse,selected,order=null){
       const a=alignment(words,i,local(id,address),tr,verse);
       if(a.spans.some(m=>m.start<selected.z&&m.end>selected.a&&m.indexes.length===1&&m.indexes[0]===a.occ))matches.push(i);
     }
-    if(matches.length===1&&(!linked||linked.i===matches[0]))return {i:matches[0],exact:true};
-    if(linked&&!matches.length)return linked;
+    if(linked&&(!matches.length||matches.length===1&&matches[0]===linked.i))return linked;
+    if(matches.length===1&&!linked)return {i:matches[0],exact:!!local(words[matches[0]][3],address)};
     const printed=words.map((w,i)=>spelling(label(w))===raw&&!w[5]?i:-1).filter(i=>i>=0);
     if(raw&&printed.length===1&&verse.split(/\s+/u).filter(t=>spelling(t)===raw).length===1)
       return {i:printed[0],exact:false};
@@ -80,8 +87,12 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
   const trail=h('div.ww-trail',{dir:greek?'ltr':'rtl'},prev,chips,next);
   const order=await englishOrder(ref,tr,verse,words);
   const first=Number.isInteger(at)&&words[at]?{i:at,exact:true}:chooseOccurrence(words,studyRef(ref,tr),tr,verse,selected,order);
-  const warning=selected&&!first.exact?h('div.ww-tip',first.exact===false?
-    first.table?'This word also appears in the BSB. Check how the two translations phrase it.':'Matched by wording. Check the words beside it.':'“'+selected.text+'” may be part of a phrase. Choose a source word below.'):null;
+  const warning=selected&&!first.exact?h('div.ww-tip',
+    first.byName?(first.i<0?'The Hebrew name appears more than once here. Choose an occurrence.':'This translation uses “'+selected.text+'” for the Hebrew name YHWH.'):
+    first.phrase?'The wording “'+first.phrase+'” also appears in the label for this source form.':
+    first.exact===false?
+    first.sources?.length?'Matched by phrasing in '+first.sources.join(' · ')+'. Check the words beside it.':'Matched by wording. Check the words beside it.':
+    first.alternatives?'The word guides link “'+selected.text+'” to different parts of this sentence.':'“'+selected.text+'” may be part of a phrase. Choose a source word below.'):null;
   const back=h('div.ww-position',h('span',greek?'Greek':'Hebrew & Aramaic'),count);
   const frame=h('div.words-tab.word-window',back,trail,warning,answer);
   let index=-1,version=0;
@@ -130,7 +141,11 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
       h('h2',sense));
     function quote(text,version,interactive){
       const {spans}=alignment(words,i,story,version,text,version===tr?order:null);
-      return h('blockquote.ww-quote',splitVerse(text,spans,(piece,positions)=>{
+      const picked=interactive&&selected&&!byHand&&i===first.i&&!first.exact;
+      const seen=picked&&first.phrase?[{start:first.a,end:first.z,indexes:[occ]}]:
+        picked&&!spans.some(s=>s.indexes.includes(occ)&&s.start<selected.z&&s.end>selected.a)?
+        [{start:selected.a,end:selected.z,indexes:[occ]}]:spans;
+      return h('blockquote.ww-quote',splitVerse(text,seen,(piece,positions)=>{
         const chosen=positions.includes(occ);
         const change=positions.length===1?ix[positions[0]]:null;
         return interactive&&!chosen&&change!=null?h('button',{title:'Study this occurrence',onclick:()=>show(change,true)},piece):
@@ -202,11 +217,24 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
   if(first.i<0){
     count.textContent=words.length+' words';
     prev.disabled=true;next.disabled=false;
-    const buttons=words.map((w,i)=>h('button.wi-choice',{type:'button',onclick:()=>show(i,true)},
-      h('b',{dir:greek?'ltr':'rtl',lang:greek?'grc':'he',class:greek?'grk':'heb'},surface(w[0])),h('span',label(w))));
+    const choices=(i,editions)=>{
+      const w=words[i],lang=greek?'grc':w[4]?.startsWith('A')?'arc':'he';
+      return h('button.wi-choice',{type:'button',onclick:()=>show(i,true)},
+        h('b',{dir:greek?'ltr':'rtl',lang,class:greek?'grk':'heb'},surface(w[0])),
+        h('span',editions?h('small',editions.join(' · ')+' · Word '+(i+1)):null,label(w)));
+    };
+    const buttons=words.map((_,i)=>choices(i));
+    const nearby=first.alternatives?[]:neighbors(verse,selected,order);
+    const clue=readingClue(selected);
     const primary=h('div',h('div.ww-now',h('div.ww-byline',h('b','“'+selected.text+'” in context'),h('span',tr)),
       h('blockquote.ww-quote',verse.slice(0,selected.a),h('mark',verse.slice(selected.a,selected.z)),verse.slice(selected.z)),
-      h('p','An English expression can come from more than one source word. Here is the whole sentence in its original order.')),
+      h('p',first.byName?'Compare the words that surround each use of the name.':
+        clue||(first.alternatives?'Translators can group words differently. Explore each link to see how the phrase fits together.':
+        'An English expression can come from more than one source word. Check how the surrounding words fit together.'))),
+      first.alternatives?h('div.wi-choices',first.alternatives.map(([i,editions])=>choices(i,editions))):null,
+      nearby.length?h('div.wi-caption','Words beside “'+selected.text+'”'):null,
+      nearby.length?h('div.wi-choices',nearby.map(([i,title])=>choices(i,title))):null,
+      first.alternatives||nearby.length?h('div.wi-caption','All words in source order'):null,
       h('div.wi-choices',buttons));
     const address=studyRef(ref,tr);
     const notes=await notesAt(address).catch(()=>[]);

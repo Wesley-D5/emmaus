@@ -2,7 +2,8 @@
 // edition to select a word from another. BSB, KJV and ESV positions are
 // prepared from their corresponding translation tables (see tools/).
 import {getChapter} from './bible.js';
-import {plain} from './spelling.js';
+import {englishTokens,taggedOrder,parallelWording} from './phrase-evidence.js';
+export {compareWording} from './phrase-evidence.js';
 
 const orders=new Map();
 const editions={
@@ -23,56 +24,39 @@ function request(tr){
   return orders.get(tr);
 }
 export const warmOrder=(tr='BSB')=>request(hasOrder(tr)?tr:'BSB');
-const tokenize=verse=>Array.from(verse.matchAll(/[\p{L}\p{M}\p{N}]+(?:[’'][\p{L}\p{M}\p{N}]+)*/gu),
- m=>({key:plain(m[0]),start:m.index,end:m.index+m[0].length}));
 
-// An expression that occurs more than once can still be useful if it
-// sits inside a unique shared phrase. Only return a comparison, never
-// an attested tag, for a translation without its own word table.
-export function compareWording(base,printed){
-  const equal=printed.length===base.length&&base.every((w,i)=>w.key===printed[i].key);
-  const times=(list,w)=>list.filter(t=>w.key===t.key).length;
-  return printed.map((part,j)=>{
-    const matches=[];
-    for(let n=0;n<base.length;n++){
-      const candidate=base[n];
-      if(candidate.key!==part.key||candidate.index<0)continue;
-      let before=0,after=0;
-      while(n>before&&j>before&&base[n-before-1].key===printed[j-before-1].key)before++;
-      while(n+after+1<base.length&&j+after+1<printed.length&&base[n+after+1].key===printed[j+after+1].key)after++;
-      const score=before+after+Number(before>0&&after>0);
-      const one=times(base,part)===1&&times(printed,part)===1;
-      if(equal&&n===j||one&&(score>0&&part.key.length>2||part.key.length>=6)||score>=3)
-        matches.push({n,score,index:candidate.index});
-    }
-    matches.sort((a,b)=>b.score-a.score);
-    const hit=equal?matches.find(m=>m.n===j):matches[0];
-    const ok=hit&&(equal||!matches[1]||matches[1].score+1<hit.score);
-    return {...part,index:ok?hit.index:-1,comparison:true};
-  });
+// The three tagged editions share a canonical source index. Fetch each
+// chapter from its own translation, never align using another edition's
+// character offsets. Their phrase labels are also used by the Study panel.
+export async function guideLine(a,tr,words,printed){
+  if(!a||!words?.length||!hasOrder(tr))return null;
+  const text=printed??getChapter(tr,a.b,a.c).then(ch=>ch[a.v-1]).catch(()=>null);
+  const [book,line]=await Promise.all([request(tr),text]);
+  const order=taggedOrder(book?.[a.b]?.[a.c-1]?.[a.v-1],line,words);
+  return order?{tr,text:line,order}:null;
 }
+export const taggedEditions=['BSB','ESV','KJV'];
 export async function englishOrder(a,tr,verse,words){
   if(!verse||!a||!words?.length||a.b===46&&a.c===13&&a.v>=12&&['NRSV','CSB'].includes(tr))return null;
   const own=hasOrder(tr);
-  const data=Promise.all([warmOrder(tr),own?verse:getChapter('BSB',a.b,a.c).then(ch=>ch[a.v-1]).catch(()=>null)]);
+  const ready=[];
+  const work=(own?[tr]:taggedEditions).map(async edition=>{
+    const line=await guideLine(a,edition,words,own?verse:undefined);
+    if(line)ready.push(line);
+  });
   let timer;
-  const [book,base]=await Promise.race([data,new Promise(ok=>{timer=setTimeout(()=>ok([]),1500)})]);
+  await Promise.race([Promise.all(work),new Promise(ok=>{timer=setTimeout(ok,1500)})]);
   clearTimeout(timer);
-  const encoded=book?.[a.b]?.[a.c-1]?.[a.v-1];
-  if(!base||!encoded)return null;
-  const parsed=tokenize(base);
-  if(encoded.length!==parsed.length)return null;
-  for(let j=0;j<parsed.length;j++){
-    const i=encoded.charCodeAt(j)-49;
-    parsed[j].index=i>=0&&words[i]?.[3]?i:-1;
-  }
-  return own?parsed:compareWording(parsed,tokenize(verse));
+  if(!ready.length)return null;
+  if(own)return ready[0].order;
+  ready.sort((a,b)=>taggedEditions.indexOf(a.tr)-taggedEditions.indexOf(b.tr));
+  return parallelWording(ready,englishTokens(verse),words);
 }
 export function occurrenceFromOrder(order,selected){
   if(!selected||!order)return;
   const hit=order.filter(w=>w.index>=0&&w.start<selected.z&&w.end>selected.a);
   if(!hit.length||hit.some(w=>w.index!==hit[0].index))return;
-  return {i:hit[0].index,exact:!hit[0].comparison,table:true};
+  return {i:hit[0].index,exact:!hit[0].comparison,table:true,sources:hit[0].sources};
 }
 export function marksFromOrder(order,ix,active,text){
   if(!order||order[0]?.comparison)return;

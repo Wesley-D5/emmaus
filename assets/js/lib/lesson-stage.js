@@ -37,7 +37,8 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   const visual=lessonVisual({seek:i=>go(i),practice:()=>{player.pause();close(true,true)}});
   const tabs=h('div.vv-tools',voice,tilt,type);
   const slider=h('div.le-meter',{'aria-hidden':'true'},h('i'));
-  const lines=h('div.vv-copy',{tabindex:0,'aria-label':'Spoken lesson. Swipe sideways between lines or scroll to a new part.'});
+  const lines=h('div.vv-copy',{tabindex:0});
+  const describe=()=>lines.setAttribute('aria-label',(pictureOnly()?'Picture only. ':'Spoken lesson. ')+'Swipe sideways between sections and up or down for lines.');
   const notice=h('button.vv-reset',{hidden:true,onclick:()=>{scroll.stop();away=false;center(true)}},glyph('target'),'Return to voice');
   const hint=h('span.vv-seek-hint',{role:'status',hidden:true});
   const canvas=h('div.vv-canvas',lines,notice,hint,moving);
@@ -52,8 +53,10 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
       h('span.vv-no',String(i+1)),h('span.le-speaking',answer?'Explanation · Tap to hear it':text));
   });
   lines.replaceChildren(...rows);
+  const pictureOnly=()=>dlg.classList.contains('vv-picture-only');
   const textControl=textSwitch(dlg,lines,hidden=>{
     scroll.stop();away=false;notice.hidden=true;
+    dlg.dataset.seek=String(hidden||settings.verseSeek!==false);describe();
     if(!hidden)requestAnimationFrame(()=>{if(!closed){center(true);sync(true)}});
   });
   tabs.insertBefore(textControl,type);
@@ -61,7 +64,8 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   let closed=false,pending=null,current=-1,art=null,stopLooking=null;
   let away=false,tick=0,resizing=0,seen=-1,lastProgress=-1,previewIndex=-1;
   const scroll=verseScroll(lines,{
-    signal,rows:()=>rows,canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false,
+    signal,rows:()=>rows,picture:pictureOnly,canSeek:()=>!dlg.classList.contains('choosing-text')&&(pictureOnly()||settings.verseSeek!==false),
+    position:()=>pending?.i??current,swipe:(dir,from)=>go(from+dir,true),
     read:i=>go(i,true),
     bars:value=>dlg.classList.toggle('vv-compact',value&&!!settings.compactBars),
     browse:seek=>{away=true;notice.hidden=seek},
@@ -74,6 +78,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   });
   function style(){
     applyReading(dlg);
+    dlg.dataset.seek=String(pictureOnly()||settings.verseSeek!==false);describe();
     dlg.dataset.align=settings.verseAlign==='center'?'center':'start';
     dlg.dataset.tone=['pearl','mint'].includes(settings.verseTone)?settings.verseTone:'gold';
     dlg.style.setProperty('--vv-shade',clamp((+settings.verseShade||53)/100,.20,.90));
@@ -84,7 +89,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
       'aria-label':'Line '+(i+1)+' · '+f.tag,'aria-current':current===i?'true':null,
       onclick:()=>{menu.close(true);go(i)}
     },h('b',i+1),h('span',f.k==='answer'?'Explanation':script.map[i]?.l||f.heading))));
-    menu.open(anchor,[h('div.menu-title','Jump to a line'),list]);
+    menu.open(anchor,[h('div.menu-title','Jump to a line'),h('p.step-help','Swipe sideways for sections and up or down for individual lines.'),list]);
     requestAnimationFrame(()=>list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
   }
   function section(dir){
@@ -207,7 +212,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     home.append(dock);dlg.close();dlg.remove();
     done(restore,frames[current]?.b??-1,practice);
   }
-  stageInputs({dialog:dlg,surface:lines,signal,step:d=>go((pending?.i??current)+d),move:section,play:()=>player.toggle(),close:()=>close()});
+  stageInputs({dialog:dlg,surface:lines,signal,step:d=>go((pending?.i??current)+d),turn:section,move:section,play:()=>player.toggle(),close:()=>close()});
   const observer=new ResizeObserver(()=>{
     cancelAnimationFrame(resizing);
     resizing=requestAnimationFrame(()=>{if(!closed&&!dock.dataset.clock)center(true)});
@@ -216,9 +221,10 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     if(e.defaultPrevented||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key.toLowerCase()==='t'){textControl.click();e.preventDefault();return}
     if(e.key===' '&&!e.target.closest('button:not(.le-line),a')){player.toggle();e.preventDefault()}
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){go((pending?.i??current)+(e.key==='ArrowUp'?-1:1),true);e.preventDefault();return}
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       const d=e.key==='ArrowLeft'?-1:1;
-      if(e.shiftKey)section(d);else go(current+d);
+      if(e.shiftKey)go(current+d);else section(d);
       e.preventDefault();
     }
   });

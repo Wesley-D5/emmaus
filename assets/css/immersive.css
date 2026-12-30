@@ -687,7 +687,7 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
 }
 
 /* Keep the scroll surface interactive even when only the scene is visible. */
-.verse-view:not(.le-stage)[data-seek=true]:not(.choosing-text,.excerpt-focus) :is(.vv-copy,.vv-line){touch-action:pinch-zoom}
+.verse-view[data-seek=true]:not(.choosing-text,.excerpt-focus) :is(.vv-copy,.vv-line){touch-action:pinch-zoom}
 .verse-view .vv-copy{overscroll-behavior-x:contain;transition:opacity .24s ease}
 .verse-view.vv-picture-only .vv-copy{opacity:0;scrollbar-width:none}
 .verse-view.vv-picture-only .vv-line{pointer-events:none;user-select:none;-webkit-user-select:none}
@@ -894,3 +894,22 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
  .we-bar::after{animation:we-fill .31s ease-out}
  @keyframes we-fill{from{transform:scaleX(.025)}}
 }
+
+/* The phrase comparison stays anchored to a single occurrence. */
+.wi .wt {background:var(--wi-fill);border:1px solid var(--line);border-radius:17px;margin:15px 0;overflow:hidden;color:var(--text)}
+.wi .wt summary {display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:52px;cursor:pointer;font:600 14px/1.35 var(--font-ui)}
+.wi .wt summary::-webkit-details-marker {display:none}
+.wi .wt summary span {flex:1}
+.wi .wt summary b {font:500 1.2rem/1.45 var(--font-reading,var(--font-display));color:var(--gold);max-width:41%;overflow-wrap:anywhere}
+.wi .wt[open] summary>i {transform:rotate(180deg)}
+.wi .wt .wt-lines {padding:0 14px 11px}
+.wi .wt .wt-list {display:grid;gap:4px;margin:12px 0 10px}
+.wi .wt .wt-list button {display:grid;align-items:center;grid-template-columns:3.25em minmax(0,1fr) 17px;gap:7px;min-height:46px;padding:9px 10px;text-align:start;font:460 14px/1.4 var(--font-ui);border-radius:10px;border:1px solid transparent;background:var(--bg-1);color:var(--text)}
+.wi .wt .wt-list span {overflow-wrap:anywhere;font:500 17px/1.32 var(--font-reading,var(--font-display))}
+.wi .wt .wt-list button[aria-pressed=true] {border-color:var(--gold)}
+.wi .wt .wt-list button:is([aria-pressed=true],:hover) b,.wi .wt button.wt-again {color:var(--gold)}
+.wi .wt .wt-list button:not([aria-pressed=true]) i {opacity:.48}
+.wi .wt button.wt-again {min-height:44px}
+.wi .wt blockquote {border:0;background:none;margin:15px 0 0;padding:0;color:var(--text);font:460 17px/1.58 var(--font-reading,var(--font-display));overflow-wrap:anywhere}
+.wi .wt mark {border-radius:4px;background:var(--gold);color:var(--gold-ink);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.wi .wi-choice small {display:block;padding-bottom:3px;color:var(--text-2)}

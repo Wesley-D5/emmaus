@@ -1,5 +1,5 @@
 // Public depth layers. Tuple entries store a digest prefix and size for each optional file.
-export const archive='6a7c1995fec4a414c7687215f955aa9c23072cbe';
+export const archive='bc05307fe9b07a859169b103538a60df02a9aa9e';
 export const plates={
   "1ch-1":["8f8e9117a973f5caf5",719103,"6806d32c8f67d0229a",2383856,"7106f0019c0133ef1a",128924],
   "1ch-2":["492f67de39856be2ff",674007,"02247b6b996dd51bb7",2218280,"deacb40fd99bfc1d47",73089],

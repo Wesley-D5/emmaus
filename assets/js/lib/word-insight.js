@@ -20,6 +20,7 @@ import {anotherUse} from './word-examples.js';
 import {passageWindow} from './passage-window.js';
 import {readSample} from './word-sound.js';
 import {wordParts} from './hebrew-parts.js';
+import {translationPhrases} from './translation-phrases.js';
 import {meaningFor} from './term-meaning.js';
 const external=(title,link)=>h('a',{href:link,target:'_blank',rel:'noopener noreferrer'},title,ico('external'));
 const caption=title=>h('div.wi-caption',title);
@@ -192,18 +193,16 @@ function contextPanel(info){
     h('a.wi-action',{href:more},common?'Compare interpretations':'Open the study notes',ico('arrow-r')),
     h('a.wi-action',{href:refHref(reader)+'?t='+tr},'Read '+address(reader),ico('book')));
 }
-function orderSources(tr){
-  const step=tr==='ESV',kjv=tr==='KJV';
+function orderSources(tr,id){
+  const direct=['BSB','KJV','ESV'].includes(tr);
   return h('details.wi-credit',
     h('summary','How the words are linked'),
-    step?h('p','The English positions are adapted from TTESV 1.1 by Tyndale House, Cambridge, and STEPBible.org. Emmaus matches each tag to the source forms in this verse and checks the printed wording. The tags can cover the main word of a longer phrase. ',
-        external('STEPBible data','https://stepbible.github.io/STEPBible-Data/'),' · ',
-        external('CC BY-NC 4.0','https://creativecommons.org/licenses/by-nc/4.0/')):
-      kjv?h('p','The phrase links follow the ',external('CrossWire KJV','https://wiki.crosswire.org/CrossWire_KJV'),
-        ' word tags, © 2003–2023 CrossWire Bible Society. Emmaus checks the wording and matches these tags to the text in this reader. A phrase can include words supplied in English.'):
-      h('p',tr==='BSB'?'The English order and source tags come from the ':'Emmaus compares the wording with the BSB and the short labels on the source words. The BSB order comes from the ',
-        external('Berean Bible translation tables','https://berean.bible/downloads.htm'),'. A translated phrase can cover several words.'),
-    h('p','Choose the word in the original line to check a match. The word labels help you read in order. They are only part of the dictionary meaning.'));
+    h('p',direct?'Emmaus checks the '+tr+' word guide against the text of this verse. A guide may mark one word in a longer phrase.':
+      'Emmaus compares the '+tr+' wording with the BSB, ESV and KJV and the interlinear labels. Shared phrasing suggests a link. The '+tr+' translators may have grouped the words differently.'),
+    /^H(?:3068[GH]?|3069)$/.test(id)?h('p','The ',external('American Standard Version preface','https://ebible.org/eng-asv/INT01.htm'),
+      ' explains the choice of “Jehovah” where many English editions print LORD or GOD.'):null,
+    h('p','The comparison uses the ',external('Berean Bible translation tables','https://berean.bible/downloads.htm'),', the ',external('CrossWire KJV','https://wiki.crosswire.org/CrossWire_KJV'),' tags © 2003–2023 CrossWire Bible Society and adapted TTESV 1.1 tags from Tyndale House, Cambridge, and ',external('STEPBible.org','https://stepbible.github.io/STEPBible-Data/'),' · ',external('CC BY-NC 4.0','https://creativecommons.org/licenses/by-nc/4.0/'),'.'),
+    h('p','Select a word in the original line to check the match. Its short label in this passage covers only part of its dictionary meaning.'));
 }
 function meaningPanel(info){
   const {guide,word,entry,language,primary,detail}=info;
@@ -224,7 +223,7 @@ function meaningPanel(info){
     note&&showRange?h('div.wi-range',caption('Other dictionary senses'),h('p',meanings)):null,
     example.length?h('div.wi-range',caption('Wording in the interlinear'),h('p',example.join(' · '))):null,
     entry?.n?h('small.wi-totals',plural(entry.n,'use')+' across '+plural(entry.verses?.length||1,'verse')):null,
-    anotherUse(info)||null,detail||null,orderSources(info.tr));
+    translationPhrases(info),anotherUse(info)||null,detail||null,orderSources(info.tr,word[3]));
 }
 export function wordInsight({entry,word,words,a,reader=a,token,tr,notes,primary,detail,ranges,state={}}){
   const unlinked=!word&&token===-1;
