@@ -1,3 +1,5 @@
+import {arabicText} from './arabic-key.js';
+import {arabicResults} from './arabic-search.js';
 import {alignOriginal,studyLocations} from './numbering.js';
 import { cleanBook } from './edition-text.js';
 // Bible data access: translations, interlinear, lexicon, cross-references, search.
@@ -124,6 +126,7 @@ export async function searchLexicon(q, limit=12, language='') {
   q=String(q||'').trim().slice(0,90);
   if(!q)return [];
   const idx=await loadLexIndex(),key=normalizeId(q);
+  if(arabicText(q))return arabicResults(q,idx,language,limit);
   if(/^[HG]\d{4,5}[A-Z]?$/.test(key)){
     return idx.filter(r=>(!language||r[0][0]===language)&&(r[0]===key||r[0].replace(/[A-Za-z]$/,'')===key))
       .sort((a,b)=>b[4]-a[4]).slice(0,limit).map(lexRow);

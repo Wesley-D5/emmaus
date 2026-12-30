@@ -18,6 +18,8 @@ import {referenceData} from './reference-data.js';
 import {linkedWords,phraseGroup} from './phrase-links.js';
 import {anotherUse} from './word-examples.js';
 import {passageWindow} from './passage-window.js';
+import {readSample} from './word-sound.js';
+import {wordParts} from './hebrew-parts.js';
 import {meaningFor} from './term-meaning.js';
 const external=(title,link)=>h('a',{href:link,target:'_blank',rel:'noopener noreferrer'},title,ico('external'));
 const caption=title=>h('div.wi-caption',title);
@@ -76,9 +78,10 @@ function showArabic(data,info){
         h('div',h('b',{lang,dir:greek?'ltr':'rtl',class:greek?'grk':'heb'},name),w[1]?h('small',w[1]):null),
         h('span',sense,h('small',parseMorph(w[4],w[3])||'')),id?ico('chev-r'):null);
     });
-    copy.replaceChildren(...[note?h('p.wi-detail',note):null,
+    copy.replaceChildren(...[present&&!partial?readSample(text,'ar'):null,note?h('p.wi-detail',note):null,
       items.length?caption('From the '+(a.b>=39?'Greek':words[members[0]]?.[4]?.startsWith('A')?'Aramaic':'Hebrew')):null,
-      ...items].filter(Boolean));
+      ...items,present&&!partial?h('a.wi-action.wi-trace',{href:'#/search?q='+encodeURIComponent(text)},
+        'Trace this Arabic wording',ico('arrow-r')):null].filter(Boolean));
   }
   const another=anotherUse(info,true);
   if(another)examples.append(another);
@@ -165,7 +168,9 @@ function originalText(info){
   const {a,words,token,tr,language,guide}=info;
   const line=h('div.wi-line.heb',{dir:'rtl',lang:language==='Aramaic'?'arc':'he'},words.map((w,i)=>[
     i?' ':'',token===i?h('mark',surface(w[0])):w[3]?h('a',{title:phraseLabel(w),href:entryHref(w[3],address(a),tr,i)},surface(w[0])):surface(w[0])]));
-  return h('div.wi-translation',caption(language+' · source text'),line,
+  return h('div.wi-translation',wordParts(info),
+    language==='Hebrew'&&info.word?.[3]&&!/^H30(?:68|69)/.test(info.word[3])?readSample(surface(info.word[0]),'he'):null,
+    caption(language+' · source text'),line,
     h('p.wi-detail','Read from right to left. Choose another word in this line to open its study.'),
     guide.role?h('p',guide.role):null,
     language==='Aramaic'?h('p.wi-detail','The language here is Biblical Aramaic, written in the same script used for Hebrew. The Arabic tab shows a later translation.'):null);
@@ -214,6 +219,7 @@ function meaningPanel(info){
     note?h('p.wi-lead',note):null,
     !note&&showRange?h('div.wi-range',caption('Dictionary meanings'),h('p',meanings)):null,
     chips,
+    rtl?wordParts(info,info.source):null,
     role&&(!note||word[3]!=='H0853')?h('p.wi-detail',role):null,
     note&&showRange?h('div.wi-range',caption('Other dictionary senses'),h('p',meanings)):null,
     example.length?h('div.wi-range',caption('Wording in the interlinear'),h('p',example.join(' · '))):null,
@@ -227,7 +233,11 @@ export function wordInsight({entry,word,words,a,reader=a,token,tr,notes,primary,
   const greek=a.b>=39;
   const language=greek?'Greek':(unlinked?words[0]:word)?.[4]?.startsWith('A')?'Aramaic':'Hebrew';
   const guide=unlinked?{label:'',echo:[]}:meaningFor(entry,word);
-  const info={entry,word,words,token,a,reader,tr,notes,primary,detail,guide,language,ranges};
+  const info={entry,word,words,token,a,reader,tr,notes,primary,detail,guide,language,ranges,source:()=>{
+    select('source',true);
+    rail.querySelector('[data-key="source"]').focus({preventScroll:true});
+    rail.scrollIntoView({block:'nearest'});
+  }};
   const rail=h('div.wi-rail',{role:'group','aria-label':'Explore this word'});
   const host=h('div.wi-body');
   const box=h('section.wi',{'aria-label':'Word and passage'},rail,host);

@@ -1,3 +1,5 @@
+import {arabicText} from '../lib/arabic-key.js';
+import {arabicPassages} from '../lib/arabic-passages.js';
 import {verseId} from '../lib/passage-text.js';
 import {studyUrl} from '../lib/study-url.js';
 // Search: every verse of a translation, plus Hebrew/Greek words by meaning, sound or Strong's number.
@@ -16,7 +18,7 @@ export default async function view(ctx) {
   let tr = localId(ctx.query.get('tr') || undefined);
   let scope = 'all', mode = 'all', bookFilter = -1, run = 0, result = null, shown = 0, text = null;
 
-  const input = h('input', { type: 'search', placeholder: 'Search words, phrases, references, Hebrew or Greek…', value: q, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search the Bible' });
+  const input = h('input', { type: 'search', placeholder: 'Search Scripture, Hebrew, Greek or Arabic…', value: q, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search the Bible' });
   const trSel = h('select', { 'aria-label': 'Translation' }, localTranslations().map((t) => h('option', { value: t.id, selected: t.id === tr }, t.id)));
   const scopeSel = h('select', { 'aria-label': 'Where to search' }, SCOPES.map(([v, n]) => h('option', { value: v }, n)));
   const modeSeg = h('div.seg', h('button.on', { dataset: { m: 'all' } }, 'All words'), h('button', { dataset: { m: 'any' } }, 'Any word'));
@@ -60,6 +62,16 @@ export default async function view(ctx) {
   async function runSearch() {
     const mine = ++run;
     const query = q.trim();
+    const arabic=arabicText(query);
+    modeSeg.hidden=arabic;
+    el.classList.toggle('search-arabic',arabic);
+    input.dir=arabic?'rtl':'auto';
+    input.placeholder=arabic?'Arabic word or expression':'Search Scripture, Hebrew, Greek or Arabic…';
+    if(arabic){
+      result=null;
+      out.replaceChildren(arabicPassages(query,tr,scope));
+      return;
+    }
     if (!query) { result = null; ideas(); return; }
     const top = h('div');
     const ref = parseRef(query);

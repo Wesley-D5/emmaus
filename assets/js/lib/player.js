@@ -1,6 +1,7 @@
 // One player for chapters and classes. Cues are zero-based. Only a matching
 // edition can play. A browser voice is an explicit opt-in and is always labelled.
 import { h, $, $$, clamp } from './dom.js';
+import {endSample} from './word-sound.js';
 import {voiceWordClock,wordAt} from './word-clock.js';
 import { seekPreview } from './seek-preview.js';
 import { icon } from './icons.js';
@@ -325,6 +326,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   }
   function requestPlay(version){
     if(version!==token||!active)return;
+    endSample();
     paused=false;
     audio.playbackRate=rate();
     audio.play().catch(e=>{
@@ -502,6 +504,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   }
   function start(from=null,{fresh=false,alternative=null,silent=false,clip=null,positionAt=null}={}){
     if(!item||closed)return;
+    endSample();
     const bookmark=!fresh&&from==null&&!clip?saved():null;
     if(active&&!passage&&clip)remember(true);
     clearSound();
@@ -558,6 +561,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     return {kind:'device',id:'device',tr:item.edition,voice:v,name:v?voiceLabel(v):'System voice',note:'Speech on this device'};
   }
   function deviceSpeak(i){
+    endSample();
     const synth=window.speechSynthesis;
     const id=++utteranceId;
     synth.cancel();
@@ -705,6 +709,12 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
   slider.addEventListener('change',commitSeek);
   slider.addEventListener('pointercancel',()=>{dragging=false;paintTime();});
   const save=()=>remember(true);
+  const sample=event=>{
+    if(!active||closed||failed)return;
+    if(isEmbed()||loading){event.preventDefault();return}
+    if(!paused)pause();
+  };
+  window.addEventListener('emmaus:sample',sample);
   window.addEventListener('pagehide',save);
   function excerpt(first,last){
     if(!item||lesson||!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<first||last>=item.lines.length)return;
@@ -747,6 +757,6 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     get sync(){return sync();},closeMenu:()=>menu.close(),
     get wordTiming(){return isEmbed()?'external':info?.w?'recorded':usingDevice()?'device':'estimated';},get postscript(){return info?.postscript;},
     get state(){return status();},get menuOpen(){return menu.isOpen;},
-    destroy(){closed=true;stop();window.removeEventListener('pagehide',save);}
+    destroy(){closed=true;stop();window.removeEventListener('pagehide',save);window.removeEventListener('emmaus:sample',sample);}
   };
 }

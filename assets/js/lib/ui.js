@@ -256,7 +256,7 @@ export function openPalette(initial = '') {
         items = out; sel = 0; paint();
         const words = await searchLexicon(q, 6).catch(() => []);
         if (my !== token) return;
-        for (const w of words) out.push({ group: 'Hebrew & Greek words', icon: 'lang', html: `<span class="${w.id[0] === 'G' ? 'grk' : 'heb'}">${esc(w.w)}</span> &nbsp;<em>${esc(w.t)}</em> — ${esc(w.g)}`, title: w.g, sub: `${strongLabel(w.id)} · ${w.n}×`, href: `#/word/${w.id}` });
+        for (const w of words) out.push({ group: 'Hebrew & Greek words', icon: 'lang', html: `<span class="${w.id[0] === 'G' ? 'grk' : 'heb'}">${esc(w.w)}</span> &nbsp;<em>${esc(w.t)}</em> — ${esc(w.g)}`, title: w.g, sub: `${strongLabel(w.id)} · ${w.n}×`, href: w.href||`#/word/${w.id}` });
       }
       if (my !== token) return;
       items = out; sel = Math.min(sel, Math.max(0, out.length - 1)); paint();

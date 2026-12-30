@@ -41,7 +41,7 @@ function discover(table,query){
       if(!text)draw();
     },afterSave:update});
   const el=h('section.lx-discover',
-    h('div.lx-cover',banner.el,h('div.lx-cover-text',h('span','Hebrew  ·  Aramaic  ·  Greek'),h('h1','Word study'),
+    h('div.lx-cover',banner.el,h('div.lx-cover-text',h('span','Hebrew  ·  Aramaic  ·  Greek  ·  Arabic'),h('h1','Word study'),
       h('p','Look up a word, find its forms and follow it through Scripture.'))),
     h('div.lx-look',lookup.node),intro);
   shelf.append(h('div.lx-set-heading',h('h2','Word sets'),h('a.lx-deck',{href:root+'/saved'},ico('bookmark'),deck)),

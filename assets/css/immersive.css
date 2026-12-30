@@ -845,3 +845,25 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
 .wi .wi-current mark{background:var(--gold);color:var(--on-gold,#191511);border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .wi .wi-extend{font:580 14px/1.4 var(--font-ui);display:flex;color:var(--gold);width:100%;align-items:center;justify-content:center;gap:8px;min-height:44px}
 .wi .wi-extend[aria-expanded=true] svg{transform:rotate(180deg)}
+
+/* Attached Hebrew and Aramaic words. The letters follow source order,
+   while each sense and its explanation follow the reader's direction. */
+.wi .wi-pieces{display:flex;align-items:stretch;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.wi .wi-piece,.wi .wi-see-parts{appearance:none;min-width:0;padding:10px;background:var(--wi-fill);border:1px solid var(--line);color:var(--text);border-radius:14px;min-height:46px;font:560 14px/1.38 var(--font-ui);overflow-wrap:anywhere;box-shadow:none}
+.wi .wi-piece{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;flex:1 1 70px;gap:5px;text-align:center;padding:10px 4px}
+.wi .wi-piece *{max-width:100%}
+.wi .wi-piece .heb{color:var(--gold);font-size:clamp(21px,6.8cqw,30px);line-height:1.56;letter-spacing:normal;overflow-wrap:anywhere}
+.wi .wi-piece small{font-size:clamp(11px,3.2cqw,13px);margin-top:auto}
+.wi .wi-piece[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.wi .wi-join-note{padding-left:13px;border-left:2px solid color-mix(in srgb,var(--gold) 40%,transparent)}
+.wi .wi-join-note small{font-size:12.5px}
+.wi .wi-see-parts{display:flex;align-items:center;gap:6px 12px;justify-content:space-between;width:100%;flex-wrap:wrap;text-align:start;padding:10px 14px}
+.wi .wi-see-parts b{color:var(--gold);font-size:13px}
+@media(prefers-reduced-motion:no-preference){.wi .wi-piece{transition:background .18s,border-color .18s}}
+
+.wi .wi-say:not([hidden]){display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin:13px 0}
+.wi .wi-say>span:empty{display:none}
+.wi .wi-say>span,.wi .wi-say>small{font-size:12px;color:var(--text-2)}
+.wi .wi-sample{display:flex;align-items:center;gap:8px;min-height:44px;border-radius:999px;color:var(--gold);border:1px solid var(--line);padding:9px 15px;background:var(--wi-fill);font:600 14px/1.4 var(--font-ui)}
+.wi .wi-sample i{width:18px;height:18px;display:grid;place-items:center}
+.wi .wi-sample svg{width:100%;height:100%}

@@ -518,3 +518,47 @@ body.nav-hidden:has(.lx-page,.ws-page) .nav {transform:translate(-50%,-140%);poi
   .ws-page .tr-prompt {position:relative;top:auto}
   .ws-page .ws-bar {margin-block:10px}
 }
+
+/* Search a translated Arabic expression and read its source words in place. */
+.lx-arabic-note:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 15px;align-items:center;color:var(--text-2);font:480 14px/1.5 var(--font-ui);margin:12px 0}
+.lx-arabic-note span{flex:1 1 210px}
+.lx-arabic-note a,.ar-ref,.ar-term{display:inline-flex;align-items:center;gap:8px;color:var(--gold);min-height:44px;font:600 15px/1.4 var(--font-ui)}
+.lx-arabic-note i,.ar-search i{width:17px;height:17px;display:grid;place-content:center}
+.lx-arabic-note svg,.ar-search svg{width:17px;height:17px}
+.search-arabic .search-opts .seg,.search-arabic .search-opts .muted{display:none}
+.ar-search{max-width:1080px;margin:12px auto 0;overflow-wrap:anywhere}
+.ar-info,.ar-count,.ar-loading{font:480 14px/1.6 var(--font-ui);color:var(--text-2);margin:8px 0}
+.ar-info a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+.ar-options{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:16px 0}
+.ar-options select{appearance:auto;flex:1 1 auto;min-width:0;max-width:100%;padding:9px 13px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:550 16px/1.5 var(--font-ui)}
+.ar-result{border-top:1px solid var(--line);padding:14px 0 19px}
+.ar-result small{margin-left:9px;color:var(--text-2)}
+.ar-line,.ar-match{margin:4px 0 11px;user-select:text;-webkit-user-select:text}
+.ar-line{font:440 clamp(17px,1.4vw,22px)/1.65 var(--font-read,Georgia,serif);color:var(--text)}
+.ar-match,.ar-term[lang=ar]{font:500 clamp(22px,1.9vw,30px)/1.95 'Geeza Pro','Noto Naskh Arabic',serif;letter-spacing:normal;text-align:start}
+.ar-match mark{color:var(--bg);background:var(--gold);border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.07em .15em}
+.ar-tags{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ar-term{max-width:100%;background:var(--surface);padding:7px 13px;border-radius:13px;border:1px solid var(--line);font:510 14px/1.48 var(--font-ui);color:var(--text)}
+.ar-term b{font-size:20px;color:var(--gold)}
+.ar-search>button{margin:10px 0 24px}
+.ar-search>button[hidden],.lx-arabic-note[hidden]{display:none}
+@media(max-width:390px){.lx-key-tools{gap:8px}.lx-input-keys .lx-segments button{width:42px}}
+
+.search-page :is(.search-opts,.ar-options) select,.cx-verse-tools select{
+ -webkit-appearance:none;appearance:none;min-height:44px;height:44px;border-radius:14px;
+ background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M5 7l5 5 5-5' fill='none' stroke='%238f92a3' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 9px center;background-size:18px 18px;padding:0 32px 0 10px
+}
+@media(max-width:750px){
+ .search-page .ar-options{gap:6px}
+ .search-page .ar-options select{flex:1 1 136px;min-width:0;font-size:16px}
+ .lx-discover:has(.lx-clear:not([hidden]),.lx-keys) .lx-cover {min-height:0;height:100px}
+ .lx-discover:has(.lx-clear:not([hidden]),.lx-keys) .lx-cover-text {padding:10px 19px 34px}
+ .lx-discover:has(.lx-clear:not([hidden]),.lx-keys) .lx-cover-text h1{font-size:28px}
+ .lx-discover:has(.lx-clear:not([hidden]),.lx-keys) :is(.lx-cover-text>span,.lx-cover-text>p) {display:none}
+ .lx-discover:has(.lx-clear:not([hidden]),.lx-keys) .lx-cover>.illumination{bottom:0}
+ .lx-discover .lx-key-tools button,.lx-discover .lx-keys button,.lx-discover .lx-segments button{min-height:44px}
+ .cx-verse-head{flex-wrap:wrap}
+ .cx-verse-head .cx-verse-tools{flex-wrap:wrap;gap:6px}
+ .cx-verse-tools .cx-hear{min-height:44px}
+}

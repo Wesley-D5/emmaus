@@ -94,8 +94,8 @@ export function versePlayer(root,r){
       player=narrationPlayer({root,onChange:state=>{
         if(!trigger)return;
         const sounding=state.active&&!state.paused;
-        trigger.replaceChildren(ico(sounding?'pause':'play'),sounding?'Pause':'Listen');
-        trigger.setAttribute('aria-label',sounding?'Pause':'Listen to '+address(r)+' in '+tr);
+        trigger.replaceChildren(ico(sounding?'pause':'play'),sounding?'Pause':state.active?'Resume':'Play verse');
+        trigger.setAttribute('aria-label',sounding?'Pause':(state.active?'Resume ':'Play ')+address(r)+' in '+tr);
       }});
       const {b,c}=r;
       const tracks=bibleTracks(tr,b,c).filter(t=>t.meta||t.onDevice);
@@ -103,12 +103,12 @@ export function versePlayer(root,r){
         href:chapterHere(r,tr),key:editionKey(chapter),lines:chapter,tracks,preferred:settings.narratorBy?.[tr]});
     },
     control(tr,chapter){
-      trigger=h('button.cx-hear',{'aria-label':'Listen to '+address(r)+' in '+tr,onclick:()=>{
+      trigger=h('button.cx-hear',{'aria-label':'Play '+address(r)+' in '+tr,onclick:()=>{
         if(!chapter?.[r.v-1]){toast('This edition has no separate reading for this verse.','alert');return}
         if(!player)this.configure(tr,chapter);
         if(!player?.state.track&&bibleTracks(tr,r.b,r.c).every(v=>!v.meta&&!v.onDevice)){toast('No matching recording for this edition.','alert');return}
-        if(player?.state.active&&!player.state.paused)player.pause();else player?.excerpt(r.v-1,r.v-1);
-      }},ico('play'),'Listen');
+        if(player?.state.active&&!player.state.failed)player.toggle();else player?.excerpt(r.v-1,r.v-1);
+      }},ico('play'),'Play verse');
       return trigger;
     },
     reset(){trigger=null;player?.destroy();player?.dock.remove();player=null},
@@ -232,7 +232,7 @@ export function wordEncounter(d,language,query,root,goAll){
   const {cover,art}=entryTitle(d,language);
   const player=versePlayer(root,r);
   const quote=h('section.cx-sentence.cx-box');
-  const context=h('div.cx-context'),viewState={};
+  const context=h('div.cx-context'),viewState=query.get('focus')==='ar'?{key:'arabic'}:{};
   const left=h('div.cx-left',quote,wordComparison(d));
   const right=h('div.cx-right');
   const leading=h('div.cx-duet',left,right);
