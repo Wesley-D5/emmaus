@@ -185,3 +185,21 @@ export function prevChapter(b, c) {
 /** Pretty Strong's label: "H7965G" -> "H7965". */
 export const strongLabel = (id) => id ? id[0] + String(parseInt(id.slice(1), 10)) : '';
 export const strongLang = (id) => (id && id[0] === 'G' ? 'Greek' : 'Hebrew');
+
+// Stay inside the selected book, but let the thought run across a chapter
+// boundary. Traverse the printed edition so joined or absent verses don't
+// appear twice, including the end of 2 Corinthians in CSB and NRSV.
+export function neighbours(book,{b,c,v},direction,count=1){
+  const rows=[];
+  for(;c>0&&c<=book.length;c+=direction){
+    const chapter=book[c-1]||[];
+    for(v+=direction;v>0&&v<=chapter.length;v+=direction){
+      const text=chapter[v-1];
+      if(!text||!text.trim())continue;
+      rows.push({b,c,v,text});
+      if(rows.length>=count)return rows;
+    }
+    v=direction===1?0:(book[c-2]?.length||0)+1;
+  }
+  return rows;
+}

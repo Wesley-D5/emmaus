@@ -15,27 +15,78 @@ import {loadLexIndex} from './bible.js';
 import {studyLabel} from './word-pairs.js';
 import {hebrewForms,wordKeys} from '../content/word-keys.js';
 import {referenceData} from './reference-data.js';
-import {anotherUse,arabicPhrase} from './word-examples.js';
+import {linkedWords,phraseGroup} from './phrase-links.js';
+import {anotherUse} from './word-examples.js';
+import {passageWindow} from './passage-window.js';
 import {meaningFor} from './term-meaning.js';
 const external=(title,link)=>h('a',{href:link,target:'_blank',rel:'noopener noreferrer'},title,ico('external'));
 const caption=title=>h('div.wi-caption',title);
 const arabicURL='https://github.com/STEPBible/STEPBible-Data/tree/master/Tagged-Bibles/Arabic%20Bibles';
 const shortName=(a,cv)=>BOOKS[a.b].name+' '+(cv||a.c+':'+a.v);
-function showArabic(data,a,token,label){
-  const [words,align,num]=data;
-  const index=align[token];
-  const targets=Array.isArray(index)?index:index?[Math.abs(index)]:[];
-  const present=targets.length>0;
-  const shared=Array.isArray(index)||index<0;
-  const reading=words.map((w,i)=>[i>0?' ':'',targets.includes(i+1)?h('mark',w):w]);
-  const heading=arabicPhrase(data,token);
-  return h('div.wi-translation',caption('Arabic · Smith & Van Dyck'),
-    present?h('div.wi-pair',h('b',{dir:'rtl',lang:'ar'},heading),h('span',{dir:'auto'},label)):null,
-    h('div.wi-line',{dir:'rtl',lang:'ar'},reading),
-    h('p.wi-detail',token<0?'This is the complete Arabic verse. Choose a source word to see how it is translated.':present?(shared?'The marked Arabic phrase carries more than one part of the sentence.':'The Arabic wording marked here corresponds to this use in the source text.'):
-      index===0?'The Arabic word index gives this form no separate expression. Its sense may be carried by the surrounding phrase.':
-      'The original and the tagged Arabic edition differ here, or the match is uncertain. The full reading is shown without a word mark.'),
-    h('small',shortName(a,num),num?' · Arabic numbering':''),
+function showArabic(data,info){
+  const {a,tr,words,token,guide}=info;
+  const [parts,align,num]=data;
+  const rev=linkedWords(data,words);
+  const initial=phraseGroup(data,rev,token);
+  const origin=initial.targets[0]||1;
+  const pair=h('div.wi-pair');
+  const copy=h('div.wi-breakdown',{'aria-live':'polite'});
+  const back=h('button.wi-return',{type:'button',onclick:()=>{
+    paint(null);
+    const first=buttons[origin-1];
+    if(first?.focus)first.focus({preventScroll:true});
+  }},ico('chev-l'),token<0?'Full verse':'Back to this word');
+  const buttons=parts.map((w,i)=>rev[i].length?h('button.wi-unit',{type:'button',lang:'ar',dir:'rtl',
+    onclick:()=>paint(i)},w):h('span',{lang:'ar',dir:'rtl'},w));
+  const line=h('div.wi-line.wi-arabic',{dir:'rtl',lang:'ar'},buttons.map((b,i)=>[i?' ':'',b]));
+  const examples=h('div');
+  function paint(focus){
+    if(focus!=null&&initial.targets.includes(focus+1))focus=null;
+    const {members,targets,text,partial}=focus==null?initial:phraseGroup(data,rev,token,focus);
+    const home=focus==null;
+    back.hidden=home;
+    examples.hidden=!home;
+    buttons.forEach((b,i)=>{
+      const on=targets.includes(i+1);
+      if(rev[i].length)b.setAttribute('aria-pressed',String(on));
+      b.replaceChildren(on?h('mark',parts[i]):parts[i]);
+    });
+    const present=!!targets.length;
+    const one=home?token:members[0];
+    const glosses=members.map(i=>studyLabel(phraseLabel(words[i])));
+    const whole=members.length>1&&glosses.every(Boolean)&&glosses.join(' · ').length<=65;
+    const summary=whole?glosses.join(' · '):home?guide.label||guide.main:members.length===1?glosses[0]:'';
+    pair.hidden=!present;
+    pair.replaceChildren(...(present?[h('b',{dir:'rtl',lang:'ar'},text),
+      ...(summary?[h('span',{dir:'auto'},summary)]:[])]:[]));
+    const note=!present?(token<0?'Choose an Arabic expression to see the source words behind it.':
+      align[token]===0?'The Arabic edition gives this form no separate expression. Its sense may be carried by the surrounding phrase.':
+        'The readings differ here or the link is uncertain. No individual expression has been marked.'):
+      partial?'The selected wording is part of a longer expression. These tags show which source words it overlaps.':
+      members.length>1?'This wording brings together '+members.length+' words in the source text.':
+      targets.length>1?'The Arabic translation spreads this word across several expressions.':
+      align[one]<0?'This wording carries part of a larger expression.':'';
+    const items=members.map(i=>{
+      const w=words[i],id=w[3],greek=a.b>=39,arc=w[4]?.startsWith('A');
+      const lang=greek?'grc':arc?'arc':'he';
+      const sense=studyLabel(phraseLabel(w))||'Part of the phrase';
+      const name=surface(w[0]);
+      const attrs=id?{href:entryHref(id,address(a),tr,i),'aria-label':'Study '+name+' · '+sense}:{};
+      return h((id?'a':'div')+'.wi-origin',{...attrs,class:i===token?'is-source':''},
+        h('div',h('b',{lang,dir:greek?'ltr':'rtl',class:greek?'grk':'heb'},name),w[1]?h('small',w[1]):null),
+        h('span',sense,h('small',parseMorph(w[4],w[3])||'')),id?ico('chev-r'):null);
+    });
+    copy.replaceChildren(...[note?h('p.wi-detail',note):null,
+      items.length?caption('From the '+(a.b>=39?'Greek':words[members[0]]?.[4]?.startsWith('A')?'Aramaic':'Hebrew')):null,
+      ...items].filter(Boolean));
+  }
+  const another=anotherUse(info,true);
+  if(another)examples.append(another);
+  paint(null);
+  return h('div.wi-translation',caption('Arabic · Smith & Van Dyck'),pair,
+    line,h('div.wi-reading-hint',h('small',shortName(a,num),num?' · Arabic numbering':''),back),
+    rev.some(item=>item.length)?h('p.wi-detail','Read from right to left. Choose any underlined phrase to see how it was translated.'):null,
+    copy,examples,
     h('details.wi-credit',h('summary','About this translation'),
       h('p','Published in 1865. Emmaus has regrouped the Arabic phrases and indexed the source tags to match the reader. The original work by STEPBible.org, and Arabic Bible Outreach Ministry, is available for free at ',external('STEPBible Arabic Bibles',arabicURL),'.'),
       external('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/')));
@@ -93,7 +144,7 @@ function translatedHebrew(data,a,word,words,token){
     h('small',shortName(a,num?a.c+':'+num:null),' · ',external('Modern Hebrew Bible','https://ebible.org/Bible/details.php?id=heb')));
 }
 function parallelPanel(type,info){
-  const {a,word,words,token,guide}=info;
+  const {a,word,words,token}=info;
   const out=h('div.wi-parallel',{'aria-live':'polite'});
   const {id}=BOOKS[a.b];
   async function load(){
@@ -105,9 +156,7 @@ function parallelPanel(type,info){
         h('button.wi-action',{onclick:load},'Try again'));
       return;
     }
-    out.replaceChildren(type==='ar'?showArabic(v,a,token,guide.label||guide.main):translatedHebrew(v,a,word,words,token));
-    const examples=type==='ar'&&anotherUse(info,true);
-    if(examples)out.append(examples);
+    out.replaceChildren(type==='ar'?showArabic(v,info):translatedHebrew(v,a,word,words,token));
   }
   load();
   return out;
@@ -129,8 +178,9 @@ function contextPanel(info){
   const rank=row=>(row[1]-row[0])*10-(guide.label?.length>3&&row[3].toLowerCase().includes(guide.label.toLowerCase())?5:0);
   const row=candidates.sort((l,r)=>rank(l)-rank(r))[0];
   const more=learningHref(reader,tr);
-  return h('div.wi-scene',caption(storyTitle(a.b,a.c)||line?.label||address(a)),
+  return h('div.wi-scene',caption(common?.[1]||storyTitle(a.b,a.c,a.v)||line?.label||address(a)),
     common?h('p',common[2]):line?.text?h('p',line.text):null,
+    passageWindow(info),
     row?h('div.wi-comment',h('small',SOURCES[row[2]].name+' · '+formatRef({...a,v:row[0],ce:a.c,ve:row[1]})),
       h('p',row[3]),creditFor(row[2],undefined,a,row[4])):null,
     common?.[3]?links(common[3],tr):null,
@@ -170,14 +220,14 @@ function meaningPanel(info){
     entry?.n?h('small.wi-totals',plural(entry.n,'use')+' across '+plural(entry.verses?.length||1,'verse')):null,
     anotherUse(info)||null,detail||null,orderSources(info.tr));
 }
-export function wordInsight({entry,word,words,a,reader=a,token,tr,notes,primary,detail,state={}}){
+export function wordInsight({entry,word,words,a,reader=a,token,tr,notes,primary,detail,ranges,state={}}){
   const unlinked=!word&&token===-1;
   if(!word&&!unlinked)return primary;
   if(unlinked)word=[];
   const greek=a.b>=39;
   const language=greek?'Greek':(unlinked?words[0]:word)?.[4]?.startsWith('A')?'Aramaic':'Hebrew';
   const guide=unlinked?{label:'',echo:[]}:meaningFor(entry,word);
-  const info={entry,word,words,token,a,reader,tr,notes,primary,detail,guide,language};
+  const info={entry,word,words,token,a,reader,tr,notes,primary,detail,guide,language,ranges};
   const rail=h('div.wi-rail',{role:'group','aria-label':'Explore this word'});
   const host=h('div.wi-body');
   const box=h('section.wi',{'aria-label':'Word and passage'},rail,host);

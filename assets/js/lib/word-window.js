@@ -193,7 +193,7 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
       h('span',h('small','Same word · '+elsewhere[0]),h('b',elsewhere[1])),ico('chev-r')):null;
     const studyWords=(ref.b===46&&ref.c===13&&ref.v===12&&(tr==='CSB'||tr==='NRSV'))?
       words.slice(i<5?0:5,i<5?5:undefined):words;
-    const insight=wordInsight({entry,word:w,words:studyWords,a:address,reader:ref,token,tr,notes,primary:section,state:viewState});
+    const insight=wordInsight({entry,word:w,words:studyWords,a:address,reader:ref,token,tr,notes,primary:section,ranges:spans.filter(s=>s.indexes.includes(occ)),state:viewState});
     answer.replaceChildren(...[head,insight,open,another,compare,form,readings(ref,tr)].filter(Boolean));
     answer.removeAttribute('aria-busy');
     requestAnimationFrame(()=>reveal(!byHand));
@@ -210,7 +210,7 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
       h('div.wi-choices',buttons));
     const address=studyRef(ref,tr);
     const notes=await notesAt(address).catch(()=>[]);
-    answer.replaceChildren(wordInsight({words,a:address,reader:ref,token:-1,tr,notes,primary,state:viewState}),readings(ref,tr));
+    answer.replaceChildren(wordInsight({words,a:address,reader:ref,token:-1,tr,notes,primary,ranges:[{start:selected.a,end:selected.z}],state:viewState}),readings(ref,tr));
   }else await show(first.i);
   requestAnimationFrame(()=>reveal(true));
   return frame;

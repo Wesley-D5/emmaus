@@ -126,7 +126,7 @@ export function surroundings(r,chapter,tr){
 }
 export function chapterScope(d){
   const {r,tr}=d;
-  const outline=outlineAt(r.b,r.c),title=storyTitle(r.b,r.c);
+  const outline=outlineAt(r.b,r.c),title=storyTitle(r.b,r.c,r.v);
   if(!title&&!outline)return null;
   return h('section.cx-frame.cx-box',h('div.cx-label',ico('book'),'The wider passage'),
     h('h2',outline?.label||title),outline?h('p',outline.text):null,
@@ -186,7 +186,7 @@ function storyDeck(d){
       if(!row||row.g===d.g||seen.has(row.g)||row.forms.every(f=>f.traditional))continue;
       const r=row.r;if(rows.length>10&&groups.has(r.b))continue;
       seen.add(row.g);groups.add(r.b);
-      show.push([address(r),storyTitle(r.b,r.c)||BOOKS[r.b].name,'',storyArt(r.b,r.c)]);
+      show.push([address(r),readingAt(r)?.[1]||storyTitle(r.b,r.c,r.v)||outlineAt(r.b,r.c)?.label||BOOKS[r.b].name,'',passageArt(r)]);
     }
   }
   if(!show.length)return null;
@@ -299,7 +299,7 @@ export function wordEncounter(d,language,query,root,goAll){
     const layout=numbering(r,tr);
     if(layout)answer.append(h('p.cx-translation-clue',layout));
     if(clue)answer.append(h('p.cx-translation-clue',h('b',tr+' · '),clue));
-    const wordStudy=row&&wordInsight({entry:e,word:row,words,a:fromGv(d.g),reader:r,token,tr,notes,primary:hint,state:viewState});
+    const wordStudy=row&&wordInsight({entry:e,word:row,words,a:fromGv(d.g),reader:r,token,tr,notes,primary:hint,ranges:spans.filter(s=>s.indexes.includes(current)),state:viewState});
     if(wordStudy||hint)answer.append(wordStudy||hint);
     const original=h('details.cx-around',{open:originalOpen,ontoggle:()=>{if(original.isConnected)originalOpen=original.open}},
       h('summary',ico('lang'),r.b<39?(language==='Aramaic'?'See the Aramaic':'See the Hebrew'):'See the Greek',ico('chev-d')),

@@ -41,3 +41,26 @@ for(const [b,book] of BOOKS.entries())for(const [i,count] of book.v.entries()){
   chapters++;
 }
 console.log('Validated entry and exact verse sharing for',chapters,'chapters.');
+
+import {neighbours} from '../assets/js/lib/ref.js';
+import {storyTitle} from '../assets/js/lib/story-art.js';
+// Every printed verse can open a panel, including the two book edges.
+let tested=0,localTitles=0;
+for(const [b,book] of BOOKS.entries()){
+ const {default:discoveries}=await import('../assets/js/content/chapters/'+book.id+'.js');
+ const printed=book.v.map((n,i)=>Array.from({length:n},(_,j)=>(i+1)+'v'+(j+1)));
+ const all=printed.flatMap((chapter,i)=>chapter.map((text,j)=>({b,c:i+1,v:j+1,text})));
+ all.forEach((row,j)=>{
+   const {c,v}=row;
+   const [start,end,,label]=discoveries[c-1];
+   const title=storyTitle(b,c,v);
+   assert.equal(title,start<=v&&v<=end?label:'',book.id+' '+c+':'+v);
+   if(title)localTitles++;
+   assert.deepEqual(neighbours(printed,row,-1,4),all.slice(Math.max(0,j-4),j).reverse());
+   assert.deepEqual(neighbours(printed,row,1,4),all.slice(j+1,j+5));
+   tested++;
+ });
+}
+assert.equal(tested,31102);
+assert.deepEqual(neighbours([['a','b',''],['','c']],{b:0,c:1,v:2},1),[{b:0,c:2,v:2,text:'c'}]);
+console.log('Checked passage windows at',tested,'verses.',localTitles,'fall inside a chapter question.');

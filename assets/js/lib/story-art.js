@@ -25,7 +25,15 @@ const single={
 };
 export const panorama=(b,c)=>PANORAMAS[BOOKS[b]?.id]?.[c-1];
 export const storyArt=(b,c)=>byChapter[BOOKS[b].id+'-'+c]?.key||panorama(b,c)?.[0]||single[BOOKS[b]?.id+'-'+c]||byBook[BOOKS[b]?.id]||'road';
-export const storyTitle=(b,c)=>panorama(b,c)?.[1]||'';
+export const storyTitle=(b,c,v)=>{
+ // The panorama title follows the chapter's discovery question. A specific
+ // word can belong to a different scene, even in the same chapter.
+ if(v!=null){
+   const row=byChapter[BOOKS[b]?.id+'-'+c];
+   if(!row||v<row.start||v>row.end)return '';
+ }
+ return panorama(b,c)?.[1]||'';
+};
 
 // Chapters can hold several scenes. The first number is the first verse in
 // that scene. The chapter keeps its own discovery and illustration.
