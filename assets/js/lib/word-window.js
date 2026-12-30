@@ -1,5 +1,6 @@
 // The small study view uses the same occurrence, printed numbering, translation
 // and source notes as the full entry. English alone cannot determine a lemma.
+import {wordInsight} from './word-insight.js';
 import {h,plural} from './dom.js';
 import {getOrig,getLex,getChapter,availableTranslations} from './bible.js';
 import {formatRef,parseRef,strongLabel} from './ref.js';
@@ -7,7 +8,7 @@ import {studyRef,studyToken,compareLines} from './numbering.js';
 import {senseInVerse,phraseLabel} from './word-meaning.js';
 import {studyLabel} from './word-pairs.js';
 import {wordMarks,splitVerse} from './verse-alignment.js';
-import {notesAt,leadNote,readingAt,learningHref,shorter,links} from './reading-notes.js';
+import {notesAt,leadNote,readingAt,learningHref,shorter,links,creditFor} from './reading-notes.js';
 import {STORIES} from '../content/word-stories.js';
 import {entryHref,glyph,ico,saveButton} from './word-tools.js';
 import {surface} from './spelling.js';
@@ -43,6 +44,12 @@ export function chooseOccurrence(words,address,tr,verse,selected){
     const printed=words.map((w,i)=>spelling(label(w))===raw&&!w[5]?i:-1).filter(i=>i>=0);
     if(raw&&printed.length===1&&verse.split(/\s+/u).filter(t=>spelling(t)===raw).length===1)
       return {i:printed[0],exact:false};
+    // Never show a polished but unrelated entry for a tap. A confident
+    // subphrase must occur once in the verse and in only one source gloss.
+    const parts=words.flatMap((w,n)=>w[3]&&!w[5]&&spelling(label(w)).split(/\s+/).includes(raw)?[n]:[]);
+    if(parts.length===1&&raw.length>2&&verse.split(/\s+/u).filter(t=>spelling(t)===raw).length===1)
+      return {i:parts[0],exact:false};
+    return {i:-1};
   }
   const i=words.findIndex(w=>!!w[3]&&!!local(w[3],address));
   if(i>=0)return {i};
@@ -61,7 +68,7 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
   const {b,c,v}=ref,greek=b>=39;
   const words=await getOrig(b,c,v,tr);
   if(!words.length)return h('div.study-empty',h('p','No original-language data for this verse.'),readings(ref,tr));
-  const answer=h('div.ww-result');
+  const answer=h('div.ww-result'),viewState={};
   const chips=h('div.ww-rail.panel-words',{dir:greek?'ltr':'rtl',role:'group','aria-label':'Words in source order'});
   const count=h('span.ww-count');
   const prev=h('button',{'aria-label':'Previous word',onclick:()=>show(index-1,true)},ico(greek?'chev-l':'chev-r'));
@@ -144,6 +151,7 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
          h('div.ww-note',h('small','Translator’s note'),h('p',note[3])));
     }
     if(w[5])section.append(h('small','This form belongs to the traditional Greek reading. Your translation may follow a different text.'));
+    if(note?.[3])section.append(creditFor('notes',undefined,address,note[4]));
     const open=id?h('a.ww-entry',{href:detail},'Full word study',ico('arrow-r')):null;
     const compare=h('details.ww-compare',h('summary','Compare translations'));
     let loaded=false;
@@ -175,12 +183,24 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
     const another=elsewhere?h('a.ww-else',{href:entryHref(id,elsewhere[0],tr)},
       artThumb(elsewhere[3]||passageArt(parseRef(elsewhere[0]))),
       h('span',h('small','Same word · '+elsewhere[0]),h('b',elsewhere[1])),ico('chev-r')):null;
-    answer.replaceChildren(...[head,section,open,another,compare,form,readings(ref,tr)].filter(Boolean));
+    const studyWords=(ref.b===46&&ref.c===13&&ref.v===12&&(tr==='CSB'||tr==='NRSV'))?
+      words.slice(i<5?0:5,i<5?5:undefined):words;
+    const insight=wordInsight({entry,word:w,words:studyWords,a:address,reader:ref,token,tr,notes,primary:section,state:viewState});
+    answer.replaceChildren(...[head,insight,open,another,compare,form,readings(ref,tr)].filter(Boolean));
     answer.removeAttribute('aria-busy');
     requestAnimationFrame(()=>reveal(!byHand));
     if(byHand&&!reduced())head.animate([{opacity:.6,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:195,easing:'ease-out'});
   }
-  await show(first.i);
+  if(first.i<0){
+    count.textContent=words.length+' words';
+    prev.disabled=true;next.disabled=false;
+    const buttons=words.map((w,i)=>h('button.wi-choice',{type:'button',onclick:()=>show(i,true)},
+      h('b',{dir:greek?'ltr':'rtl',lang:greek?'grc':'he',class:greek?'grk':'heb'},surface(w[0])),h('span',label(w))));
+    answer.replaceChildren(h('div.ww-now',h('div.ww-byline',h('b','“'+selected.text+'” in context'),h('span',tr)),
+      h('blockquote.ww-quote',verse.slice(0,selected.a),h('mark',verse.slice(selected.a,selected.z)),verse.slice(selected.z)),
+      h('p','An English expression can come from more than one source word. Here is the whole sentence in its original order.')),
+      h('div.wi-choices',buttons),readings(ref,tr));
+  }else await show(first.i);
   requestAnimationFrame(()=>reveal(true));
   return frame;
 }

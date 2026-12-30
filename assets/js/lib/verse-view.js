@@ -208,6 +208,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     if(!unit||closed)return;
     const s=player.state;
     const {verse,word}=player.sync;
+    if(dlg.dataset.wordClock!==player.wordTiming)dlg.dataset.wordClock=player.wordTiming;
     if(!travel.moving&&!queued){
       if(verse>=0&&s.active&&!s.embedded&&!s.failed)mark(verse,word,force);
       else if(current>=0)mark(current,-1);

@@ -717,3 +717,56 @@ body:has(.ls-dialog.in) .lesson .sound-dock {visibility:hidden;pointer-events:no
  .verse-view.le-stage .vv-tools .vv-text-toggle{width:40px;min-width:40px}
 }
 @media(prefers-reduced-motion:reduce){.verse-view .vv-copy{transition:none}}
+/* Passage study — one consistent set of four lenses in either view. */
+.wi{--wi-fill:color-mix(in srgb,var(--text) 4.7%,transparent);--wi-ink:var(--text);min-width:0;margin:14px 0 13px;font-family:var(--font-ui);overflow-wrap:anywhere;container:study/inline-size}
+.wi .wi-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:15px;padding:3px;background:var(--wi-fill);gap:1px}
+.wi .wi-rail button{min-width:0;min-height:44px;padding:4px 0;background:transparent;color:var(--text-2);border:0;border-radius:11px;display:grid;place-items:center;font:580 clamp(12px,3.65cqw,15px)/1.15 var(--font-ui);transition:color .16s,background-color .16s}
+.wi .wi-rail button[aria-pressed=true]{color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 23%,transparent)}
+.wi :is(button,a):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wi .wi-body{padding:2px 3px;min-height:130px}
+.wi .wi-body p{font:430 15.5px/1.61 var(--font-ui);color:var(--text-2);margin:9px 0;max-width:72ch}
+.wi .wi-body small,.wi .wi-body .wi-detail{color:var(--text-2);font:460 13.5px/1.56 var(--font-ui);letter-spacing:0}
+.wi .wi-body .wi-lead,.wi .wi-scene>p,.wi .wi-body .wi-range p{color:var(--text);font:460 clamp(16px,4.6cqw,20px)/1.5 var(--font-reading,var(--font-display));margin:7px 0 12px}
+.wi .wi-caption{font:670 11px/1.43 var(--font-ui);color:var(--gold);text-transform:uppercase;letter-spacing:.1em;margin:17px 0 6px}
+.wi .wi-form,.wi .wi-pair{display:flex;flex-wrap:wrap;gap:13px;align-items:center;margin:16px 0 11px;padding:13px 15px;border-radius:16px;background:var(--wi-fill);border:1px solid var(--line)}
+.wi .wi-form>span,.wi .wi-pair b{font-size:1.52rem;color:var(--gold);line-height:1.52;min-width:0;max-width:100%}
+.wi .wi-form>div{flex:1;min-width:min(150px,100%)}
+.wi .wi-form b,.wi .wi-pair span{display:block;color:var(--text);font:640 16px/1.4 var(--font-ui)}
+.wi .wi-form small{display:block;margin-top:2px}
+.wi .wi-body .wi-totals{display:block;padding:4px 0 10px}
+.wi .wi-comment,.wi .wi-echo{border-bottom:1px solid var(--line);padding:8px 0 16px;margin:0 0 10px}
+.wi .wi-comment small{color:var(--gold)}
+.wi .wi-line{font-size:clamp(1.25rem,6.1cqw,1.8rem);line-height:1.92;color:var(--text);letter-spacing:normal;text-align:start;text-wrap:pretty;user-select:text;-webkit-user-select:text;white-space:normal;padding:7px 0 10px}
+.wi [lang=ar]{font-family:'Geeza Pro','Noto Naskh Arabic','Traditional Arabic',Tahoma,serif;letter-spacing:normal;font-weight:400;line-height:2.08}
+.wi .wi-line a{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--gold) 28%,transparent);text-underline-offset:7px}
+.wi .wi-line mark{background:var(--gold);color:var(--bg);border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.06em .14em}
+.wi .wi-credit summary{font:550 13px/1.5 var(--font-ui);padding:13px 0;color:var(--text-2);cursor:pointer}
+.wi .wi-credit a,.wi small a,.wi .wi-action{color:var(--gold);display:inline-flex;align-items:center;gap:6px}
+.wi .wi-action{font:550 14px/1.4 var(--font-ui);min-height:44px;margin-inline-end:12px;border-radius:9px}
+.wi i svg{width:1em;height:1em}
+.wi .ww-now{padding:14px 0 6px}
+@container study (max-width:268px){.wi .wi-rail{grid-template-columns:1fr 1fr}.wi .wi-rail button{font-size:13px}}
+@media (prefers-reduced-motion:reduce){.wi .wi-rail button{transition:none}}
+@media(max-width:1099px){
+ .reader .study:has(.word-window){height:min(calc(100dvh - env(safe-area-inset-top) - 9px),91dvh,900px)}
+ .reader .study:has(.word-window) .study-body{padding-top:8px;padding-bottom:max(32px,env(safe-area-inset-bottom))}
+ .reader .study:has(.word-window) .study-title{padding-bottom:3px}
+ .reader .word-window .ww-head{min-height:110px;padding:9px 14px 14px}
+ .reader .word-window .ww-head :is(.grk,.heb){font-size:23px}
+ .reader .word-window .ww-head h2{font-size:23px}
+ .reader .word-window .ww-top{margin-bottom:-4px}
+ .reader .word-window .ww-head .lx-keep{min-width:44px;min-height:44px}
+ .reader .word-window .wi{margin-top:10px}
+ .reader .word-window .ww-trail{grid-template-columns:40px minmax(0,1fr) 40px;margin-bottom:8px}
+ .reader .word-window .ww-trail>button{width:100%;min-height:48px}
+}
+.wi .ww-now .ww-byline{flex-wrap:wrap}
+.wi .ww-now>.ww-quote{margin:7px 0}
+.wi .wi-body .wi-detail a{color:var(--gold)}
+.wi .wi-body .wi-meaning .cx-answer{padding-inline:0}
+.wi .wi-body .wi-meaning .cx-answer:empty{display:none}
+.wi-choices{display:grid;gap:6px}
+.wi-choice{display:grid;align-items:center;grid-template-columns:40% 1fr;gap:12px;padding:6px 12px;min-height:48px;border-radius:11px;background:var(--bg-1);text-align:start}
+.wi-choice b{font-size:1.18rem;color:var(--gold);font-weight:500}
+.wi-choice span{font:510 14px/1.38 var(--font-ui)}
+.wi-choice:hover{background:var(--line)}

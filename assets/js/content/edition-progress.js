@@ -1,1 +1,1 @@
-export const snapshot={"time":1798612751,"eta":1798660963,"approved":242,"total":1272,"portraits":408,"landscapes":368,"done":false};
+export const snapshot={"time":1798614866,"eta":1798660558,"approved":303,"total":1272,"portraits":477,"landscapes":390,"done":false};

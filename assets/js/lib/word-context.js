@@ -1,3 +1,4 @@
+import {wordInsight} from './word-insight.js';
 import {verseNode,verseId} from './passage-text.js';
 import {guidesById} from '../content/word-senses.js';
 import {wordComparison,companion} from './word-explore.js';
@@ -10,7 +11,7 @@ import {h,fmt,plural} from './dom.js';
 import {BOOKS,fromGv,parseRef,gv,refHref,formatRef} from './ref.js';
 import {availableTranslations,getChapter,getOrig,getVerseText,localId} from './bible.js';
 import {STORIES} from '../content/word-stories.js';
-import {isReal,wordMarks,splitVerse,wordingNote} from './verse-alignment.js';
+import {wordMarks,splitVerse,wordingNote} from './verse-alignment.js';
 import {address,learningHref,readingAt,sharedReading,notesAt,leadNote,sourceBrowser,shorter,links,animateIn} from './reading-notes.js';
 import {settings} from './store.js';
 import {surface,entryLabel} from './spelling.js';
@@ -74,11 +75,11 @@ function encounter(d,i){
     }},'Translation notes · Read the source',ico('arrow-r')));
   if(story)return h('div.cx-answer',h('b','Read on'),h('p','Which details nearby help you recognize this use of '+(e.t||e.w)+'?'),links(next,tr));
   const surrounding=words.slice(Math.max(0,token-2),token+3);
-  const readable=phraseLabel(row);
+
   return h('div.cx-answer',h('b','Listen to the phrase'),
     h('div.cx-cluster',{dir:r.b<39?'rtl':'ltr'},surrounding.map(w=>h('span',{dir:'ltr',class:w===row?'active':''},
       glyph(surface(w[0]),e.id),h('small',phraseLabel(w)||'·')))),
-    h('p',isReal(readable)?'Here “'+readable+'” is a short guide to this form. Your translation may bring several words together.':'This grammatical marker may have no separate word in English. Read the words beside it.'),
+
     row?.[5]?h('small','The tagged word belongs to the traditional Greek reading. Some translations omit it.'):null);
 }
 export function versePlayer(root,r){
@@ -229,7 +230,7 @@ export function wordEncounter(d,language,query,root,goAll){
   const {cover,art}=entryTitle(d,language);
   const player=versePlayer(root,r);
   const quote=h('section.cx-sentence.cx-box');
-  const context=h('div.cx-context');
+  const context=h('div.cx-context'),viewState={};
   const left=h('div.cx-left',quote,wordComparison(d));
   const right=h('div.cx-right');
   const leading=h('div.cx-duet',left,right);
@@ -296,7 +297,8 @@ export function wordEncounter(d,language,query,root,goAll){
     const layout=numbering(r,tr);
     if(layout)answer.append(h('p.cx-translation-clue',layout));
     if(clue)answer.append(h('p.cx-translation-clue',h('b',tr+' · '),clue));
-    if(hint)answer.append(hint);
+    const wordStudy=row&&wordInsight({entry:e,word:row,words,a:fromGv(d.g),reader:r,token,tr,notes,primary:hint,state:viewState});
+    if(wordStudy||hint)answer.append(wordStudy||hint);
     const original=h('details.cx-around',{open:originalOpen,ontoggle:()=>{if(original.isConnected)originalOpen=original.open}},
       h('summary',ico('lang'),r.b<39?(language==='Aramaic'?'See the Aramaic':'See the Hebrew'):'See the Greek',ico('chev-d')),
       originalLine(d,current,choose),

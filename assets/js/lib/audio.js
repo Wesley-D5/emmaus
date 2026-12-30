@@ -10,6 +10,7 @@ import { yltReader } from '../content/ylt-readers.js';
 import { GUESTS } from '../content/guest-readers.js';
 import { RECORDING_NOTES } from '../content/recording-notes.js';
 
+import {attachWordStarts} from './remote-words.js';
 export const AUDIO_BASE = new URL('../../../data/audio/', import.meta.url);
 const media = path => new URL(path, AUDIO_BASE).href;
 const HUMAN = {
@@ -132,7 +133,10 @@ export async function remoteRecording(track,key) {
   if(!r || key!=null&&r[0]!==key)return null;
   const [k,i,lo,d,marks,quiet]=r;
   const [source,reader]=catalog.files[i];
-  return {k,source,reader,quiet,voice:track.id,start:lo/100,d:d/100,m:marks.map(t=>t==null?null:t/100)};
+  const info={k,source,reader,quiet,voice:track.id,start:lo/100,d:d/100,m:marks.map(t=>t==null?null:t/100)};
+  // Do not hold up the first breath if the optional timing bundle is offline.
+  attachWordStarts(info,track,r).catch(()=>{});
+  return info;
 }
 
 // A handful of intact recordings carry up to five seconds of studio silence
