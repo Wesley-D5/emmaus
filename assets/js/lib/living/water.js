@@ -103,6 +103,40 @@ export const waterSurface=`
 uniform sampler2D reflection;
 uniform bool hasReflection;
 uniform vec4 wake;
+uniform vec4 keel[4];
+// A band of disturbed water hugs the visible chine, including curved,
+// foreshortened and tilted hulls. Interpolate the eye-measured waterline
+// with continuous derivatives, then advect broken crests along its length.
+float hullWave(vec2 p,vec4 ends,vec4 stations,float t,float grain,float cap){
+ float beam=ends.z-ends.x;
+ float span=clamp(beam*.12,10.,105.);
+ float x=(p.x-ends.x)/beam;
+ float u=clamp(x,0.,1.);
+ float outside=abs(x-u)*beam/span;
+ if(outside>1.85)return 0.;
+ float j=4.*u;
+ vec4 q=j<1.?vec4(ends.y,ends.y,stations.x,stations.y)
+       :j<2.?vec4(ends.y,stations.xyz)
+       :j<3.?vec4(stations.xyz,ends.w)
+       :vec4(stations.yz,ends.w,ends.w);
+ float h=j-min(3.,floor(j));
+ float rim=q.y+.5*h*(q.z-q.x+h*(2.*q.x-5.*q.y+4.*q.z-q.w+
+                h*(3.*(q.y-q.z)+q.w-q.x)));
+ float y=(p.y-rim)/span;
+ if(y<-.48||y>2.6)return 0.;
+ float speed=abs(stations.w);
+ float longitudinal=stations.w<0.?u:1.-u;
+ float current=sin(u*8.5+t*.61)+.49*sin(p.x*.047+t*1.06);
+ float edge=exp(-1.86*abs(y)-4.5*outside*outside)*sm(-.46,-.095,y);
+ float phase=(.19*span+4.8)*y-t*(2.42+speed*.85)+current+.81*grain+.21*cap;
+ float lap=sin(phase)+.33*sin(1.53*phase+2.87*u+t*.53);
+ // Short bow crests separate downstream, leaving the stern open.
+ float shoulder=y-longitudinal*1.24;
+ float wash=sin(shoulder*8.8-t*3.52+current+grain)
+     *exp(-4.1*shoulder*shoulder-2.4*longitudinal-2.9*outside*outside);
+ float broken=.7+.21*current+.31*grain;
+ return (.92*lap*edge+speed*.71*wash)*broken*sm(0.,120.,beam);
+}
 float ripples(vec2 p,vec2 centre,float rate){
  vec2 r=(p-centre)*vec2(1.,3.94);
  float ae=length(r);
@@ -181,6 +215,13 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
    circles=ripples(p,wake.xy,4.37)+.54*ripples(p,wake.zw,3.85);
    normal.y=normal.y*(1.-.47*abs(circles))+circles*1.49;
  }
+ float wash=0.;
+ if(keel[0].z>0.){
+   wash=hullWave(p,keel[0],keel[1],t,a,capillary);
+   if(keel[2].z>0.)wash+=hullWave(p,keel[2],keel[3],t,b,capillary);
+   normal.y+=1.34*wash;
+   normal.x+=.26*wash;
+ }
  if(puddle){
    vec2 bed=p*vec2(.008,.026);
    vec2 cell=floor(bed);
@@ -233,6 +274,7 @@ vec3 openWater(vec3 painted,vec2 p,float amount){
  }
  col=sun(col,min(tint,vec3(1.)),glints*strength);
  if(wake.x>0.)col=sun(col,vec3(.91,.98,1.),sm(.16,.73,circles)*.48);
+ if(wash>.05)col=sun(col,vec3(.93,.977,1.),sm(.16,.8,wash)*(.21+.23*storm)*strength);
  if(storm>.5){
    float crestShape=sm(.59,1.65,.72*swell.y+.58*shortWave.y+breaker*.75);
    float froth=sm(.08,.81,lum0+.57*spread);

@@ -48,11 +48,15 @@ function device(shared){
   const dev={canvas,gl,shared,studio:new Studio(gl),owner:null,lost:false};
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();dev.lost=true;
+    // If the graphics service resets while compiling the first frame,
+    // avoid triggering the same driver failure for every new print.
+    if(!dev.presented)disabled=true;
     for(const e of active.values())if(e.gpu===dev){
       e.release();e.restoring=dev;e.apply();
     }
   });
   canvas.addEventListener('webglcontextrestored',()=>{
+    if(disabled)return;
     try{
       dev.studio=new Studio(gl);dev.lost=false;
       for(const e of active.values()){
@@ -144,6 +148,9 @@ export class Living {
   mount(){
     if(this.alive||!this.flags)return;
     this.alive=true;this.failed=false;
+    // Atlas thumbnails are small. Animate them on the 2D path and reserve
+    // the graphics context for the relief map on this page.
+    if(this.preview&&this.host.closest('.geo-pane,.geo-map,.geo-landmark'))this.safe=true;
     const {host,img}=this;
     active.set(host,this);
     manager?.observe(host);
@@ -173,7 +180,8 @@ export class Living {
     }).catch(()=>{});
   }
   wanted(){
-    return this.alive&&this.inView&&this.host.isConnected&&!this.host.classList.contains('art-backup')&&
+    return this.alive&&this.inView&&this.host.isConnected&&
+      this.host.dataset.portrait!=='clean'&&this.host.dataset.portrait!=='waiting'&&!this.host.classList.contains('art-backup')&&
       !document.hidden&&(!modal||modal.contains(this.host))&&!reduced()&&
       !(this.preview&&navigator.connection?.saveData)&&!this.img.dataset.substitute;
   }
@@ -206,7 +214,7 @@ export class Living {
     const canvas=this.canvas=document.createElement('canvas');
     canvas.className='living-paint';canvas.width=w;canvas.height=h;
     canvas.setAttribute('aria-hidden','true');
-    this.ctx=canvas.getContext('2d',{alpha:false});
+    this.ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:!!this.gpu?.software});
     if(!this.ctx)throw Error('No drawing surface');
   }
   setup(info){
@@ -298,11 +306,18 @@ export class Living {
     try{
       const dt=this.last&&!this.paused&&!still?Math.min(.22,Math.max(0,(now-this.last)/1000)):0;
       this.last=now;
-      this.artist.look=this.look;
+      this.artist.look=this.host.dataset.portrait==='view'&&this.look
+        ?[this.look[0]*.094,this.look[1]*.21]:this.look;
       this.artist.motionScale=preferences.artStrength==='soft'?.54:preferences.artStrength==='strong'?1.42:1;
       const sky=this.artist.air?.snapshot();
       if(sky)sky.automatic=!this.preview&&preferences.shootingStars!==false;
       this.artist.draw(dt);
+      if(this.gpu.gl&&!this.gpu.presented){
+        const dev=this.gpu;
+        if(dev.gl.isContextLost())return;
+        dev.firstDraw??=now;
+        if(now-dev.firstDraw>720)dev.presented=true;
+      }
       if(this.gpu.shared&&!this.gpu.software)this.ctx.drawImage(this.gpu.canvas,0,0);
       if(this.canvas.hidden){
         this.canvas.hidden=false;

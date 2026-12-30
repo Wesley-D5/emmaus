@@ -12,6 +12,15 @@ import {cleanBook,editionKey} from '../../assets/js/lib/edition-text.js';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const dir=resolve(process.argv[2]||root+'/data/voice');
+// The two voices share a model and an aligned, 255-row style table.
+const voices=['cedar','olive'].map(name=>{
+  const data=readFileSync(root+'/data/voice/'+name+'.bin');
+  assert.equal(data.length,255*512*4,name+' voice table length');
+  const rows=new Float32Array(data.buffer,data.byteOffset,data.byteLength/4);
+  assert(rows.every(Number.isFinite),name+' voice table contains invalid samples');
+  return rows;
+});
+assert(voices[0].some((n,i)=>Math.abs(n-voices[1][i])>.001),'Narrators must use different styles');
 const data=name=>JSON.parse(readFileSync(dir+'/'+name+'.json','utf8'));
 const words=data('words'), vocab=JSON.parse(readFileSync(root+'/data/voice/cedar.json')), headings=data('headings');
 const checks=process.argv.includes('--compare')?new Map():null;

@@ -1,3 +1,4 @@
+import {verseId} from '../lib/passage-text.js';
 import {studyUrl} from '../lib/study-url.js';
 // Search: every verse of a translation, plus Hebrew/Greek words by meaning, sound or Strong's number.
 import { h, esc, fmt, plural, markTerms, debounce } from '../lib/dom.js';
@@ -108,7 +109,7 @@ export default async function view(ctx) {
       const slice = list.slice(shown, shown + PAGE); shown += slice.length;
       results.append(...slice.map((g) => {
         const r = fromGv(g);
-        return h('a.result', { href: refHref(r), dataset: { color: SECTIONS[BOOKS[r.b].sec].color } }, h('b', formatRef(r)), h('p', { html: markTerms(text[g], marks) }));
+        return h('a.result', { href: refHref(r), dataset: { color: SECTIONS[BOOKS[r.b].sec].color } }, h('b', formatRef(r)), h('p', { 'data-scripture':verseId(r,tr),html: markTerms(text[g], marks) }));
       }));
       more.hidden = shown >= list.length;
       more.textContent = `Show more (${fmt(list.length - shown)} left)`;

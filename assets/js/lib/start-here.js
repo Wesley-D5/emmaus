@@ -134,7 +134,7 @@ export function startHere(courses){
       h('h2',h('a',{href:link('continue')},l.title)),h('p',summary),
       h('div.school-actions',
         h('a.btn.school-primary',{href:link('continue')},intro?'Resume lesson':next?(done?'Next lesson':'Start lesson'):follow?'Continue':'Review lesson'),
-        h('a.btn.school-secondary',{href:link('listen')},ic('headphones'),'Listen'))));
+        h('a.btn.school-secondary',{href:link('listen')},ic('headphones'),'Narrate'))));
     const journey=h('aside.starter-journey',h('div.starter-head',h('div',h('small',done===steps.length?'Path complete':done?done+' of '+steps.length+' complete':'Your first '+(steps.length===3?'three':steps.length)+' lessons'),
       h('h3',name)),h('span',ic('clock'),timeLabel(time))),
       h('ol',steps.map((step,j)=>h('li',{class:step.done?'done':i===j?'current':''},h('a',{href:pathHref(topics,step),'aria-current':i===j?'step':null},

@@ -66,6 +66,7 @@ function annotations() {
 }
 
 import {staticHost} from './distribution.js';
+import {voiceAsset} from './cedar.js';
 export function aboutPage(ctx){
   const open=ctx.query?.has('kjv');
   const asi=staticHost?{el:null,halt(){}}:originals(open);
@@ -91,12 +92,13 @@ export function aboutPage(ctx){
             ' with a second ',link('https://librivox.org/isaiah-from-american-standard-version-1007/','LibriVox recording of Isaiah'),' for chapter 63.'),
           credit('Young’s Literal Translation','Drawn from ',link('https://librivox.org/group/434','LibriVox'),'. Readers include '+[...readers].join(', ')+'.'),
           credit('Listening with the text','The voice menu names the reader for each chapter. Recordings can differ from the printed edition. We added verse timings and corrected some missing, repeated or misplaced passages. Four YLT chapters include short AI readings by Cedar.'),
-          staticHost?credit('On-device narration',link('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX','Kokoro for ONNX'),
+          credit('On-device narration',link('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX','Kokoro for ONNX'),
             ' runs on your device through ',link('https://github.com/microsoft/onnxruntime','ONNX Runtime Web'),'. The model provider receives a download request. No chapter text is sent to it. ',
-            link(new URL('../../../data/voice/NOTICE.txt',import.meta.url).href,'Model and voice credits'),', ',link(new URL('../../../data/voice/kokoro-LICENSE.txt',import.meta.url).href,'Apache License 2.0'),', ',
-            link(new URL('../../../data/voice/onnxruntime-LICENSE.txt',import.meta.url).href,'MIT License'),', ',link(new URL('../../../data/voice/onnxruntime-NOTICES.txt',import.meta.url).href,'Software notices')):annotations(),
+            link(voiceAsset('NOTICE.txt').href,'Model and voice credits'),', ',link(voiceAsset('kokoro-LICENSE.txt').href,'Apache License 2.0'),', ',
+            link(voiceAsset('onnxruntime-LICENSE.txt').href,'MIT License'),', ',link(voiceAsset('onnxruntime-NOTICES.txt').href,'Software notices')),
+          !staticHost?annotations():null,
           credit('Cedar and Olive','Two AI voices created for Emmaus with ',link('https://huggingface.co/hexgrad/Kokoro-82M','Kokoro'),
-            ' and ',link('https://github.com/mattmireles/kokoro-coreml','Kokoro for Core ML'),'. Cedar reads the text of each local edition. Both voices teach classes and guide atlas journeys. Pronunciations can vary, especially for names and ancient languages.'),
+            ' and ',link('https://github.com/mattmireles/kokoro-coreml','Kokoro for Core ML'),'. Both can read all eleven translations, teach classes and guide atlas journeys. Pronunciations can vary, especially for names and ancient languages.'),
           credit('Online audio','The ESV.org player is provided by ',link('https://www.esv.org/resources/audio-player/','Crossway'),
             '. Links to other publisher readings open outside Emmaus. These services require a connection and have their own terms.'),
           more('#/listen','Listen and choose a voice'))),

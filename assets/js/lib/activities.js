@@ -1,3 +1,4 @@
+import {showVerses} from './passage-text.js';
 // Activities reward close reading. The source passage is the answer key,
 // and hints and narration are always available without affecting quiz scores.
 import {h,$,esc} from './dom.js';
@@ -725,7 +726,7 @@ function evidence(b) {
     if(flash&&document.activeElement===peek)next.hidden?reset.focus({preventScroll:true}):next.focus({preventScroll:true});
   }
   getPassage(b.ref,'BSB').then(vs=>{
-    text.textContent=vs.map(v=>v.text).join(' ');changed(read);
+    showVerses(text,vs,'BSB');changed(read);
   }).catch(()=>{text.textContent='Open the linked passage and check each claim against what you find.';});
   host.addEventListener('emmaus:narrate',({detail})=>{
     at=detail.p??0;reveal=detail.k==='answer'||!!attempts[at];draw();

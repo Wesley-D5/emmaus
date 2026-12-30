@@ -1,4 +1,5 @@
 import {staticHost,recordingAddress,setRecording,clearRecording} from '../lib/distribution.js';
+import {voicePreview} from '../lib/cedar.js';
 import {playlistSample} from './playlists.js';
 import {h,clamp} from '../lib/dom.js';
 import {ic,lessonHref} from '../lib/school.js';
@@ -80,7 +81,7 @@ function playerPreview(frame){
       }
       origin=+(meta?.start||0);
       limit=Math.max(.5,Math.min(20,meta?.d||20));
-      const src=t.onDevice?new URL('../../../data/voice/preview.m4a',import.meta.url).href:t.release?recordingAddress(meta):t.catalog?meta.source:t.src;
+      const src=t.onDevice?voicePreview(t.id):t.release?recordingAddress(meta):t.catalog?meta.source:t.src;
       if(!src&&!blob)throw Error('Missing preview');
       setRecording(audio,blob||(src+(origin?'#t='+origin+','+(origin+limit).toFixed(2):'')),t.release);
       if(origin)audio.currentTime=origin;
@@ -121,7 +122,7 @@ export default async function view({query}){
   const lesson=await loadCourse('whole-story');
   const iframe=h('div.ear-embed',{hidden:true}),preview=playerPreview(iframe);
   const downloads=h('a.front-more',{'aria-label':'Downloads'},ic('download'),'Downloads');
-  const top=h('header.ear-head',h('h1','Audio library'),h('nav.ear-pages',
+  const top=h('header.ear-head',h('h1','Voices'),h('nav.ear-pages',
     h('a.front-more',{href:'#/listen/sets','aria-label':'Playlists'},ic('list'),'Playlists'),
     h('a.front-more',{href:'#/together','aria-label':'Read together'},ic('people'),'Read together'),downloads));
   const frame=h('div.ear-art'),stage=h('div.ear-stage'),reader=h('div.ear-voices');
@@ -159,7 +160,7 @@ export default async function view({query}){
       const hasHuman=list.some(v=>v.kind==='human'&&!v.remote),stream=list.some(v=>v.embed||v.catalog);
       const inStore=owned.includes(t.id+'/'+slug());
       return h('button.ear-edition',{dataset:{tr:t.id},'aria-pressed':String(t.id===tr),onclick:()=>selectEdition(t.id)},
-        h('b',t.id),h('span',h('strong',t.name),h('small',inStore?'My audio · ':null,hasHuman?'Human + AI':stream?'Human online + AI':'Cedar · AI')),
+        h('b',t.id),h('span',h('strong',t.name),h('small',inStore?'My audio · ':null,hasHuman?'Human + AI':stream?'Human online + AI':'Cedar & Olive · AI')),
         t.id===tr?ic('chev-r'):null);
     }));
   }
@@ -177,7 +178,7 @@ export default async function view({query}){
     const ref=formatRef({b,c,ce:c}),name=editions.find(t=>t.id===tr)?.name||tr;
     const label=h('div.ear-overline',tr,'  ·  ',name);
     const time=h('span'),narrator=h('span');
-    const listen=h('a.btn.school-primary',{href:trackHref()+'&listen=1'},ic('headphones'),'Listen');
+    const listen=h('a.btn.school-primary',{href:trackHref()+'&listen=1'},ic('headphones'),'Narrate');
     const pos=resumePosition('bible/'+tr+'/'+slug());
     if(pos)listen.replaceChildren(ic('play'),'Resume at '+fmtTime(pos.pos));
     const tools=h('div.ear-start',listen,h('a.btn.school-secondary.ear-verse',{href:trackHref()+'&listen=1&view=verse'},ic('expand'),'Immerse'),h('a.btn.school-secondary.ear-text',{href:trackHref()},ic('book'),'Open text'));
@@ -243,7 +244,7 @@ export default async function view({query}){
     h('div',mostRecent.map(r=>h('a',{href:r.href+(r.href.includes('?')?'&':'?')+'listen='+(r.category==='bible'?'1':'resume')},
       ic('play'),h('div',h('b',r.title),h('small',r.edition||r.category,' · ',fmtTime(r.pos),' of ',fmtTime(r.duration)),h('span',h('i',{style:{width:clamp(r.pos/r.duration*100,0,100)+'%'}}))))))):null;
   const player=h('section.ear-reader',controls,starts,h('div.ear-narrators',h('div.ear-caption',h('h2','Bible reader'),remoteNotice),
-    h('p',staticHost?'Choose a narrator for each translation. Preview a reading without changing your place. Cedar’s sample plays before you install the voice.':'Choose a name to save the voice for this translation. Preview the first 20 seconds without changing your place.'),
+    h('p','Preview the voices, then choose a name to save it for this translation. Listening to a sample keeps your place.'),
     reader,iframe,actions,links,h('div.ear-flags',switcher('Follow the text','audioFollow','target'),switcher('Play next chapter','audioContinue','skip-next'))));
   const teachers=lesson?h('section.ear-narrators.ear-staff',h('div.ear-caption',h('h2','Lessons & journeys'),ratePicker('lessonSpeed')),
     h('p','Both AI teachers read all the lessons, atlas journeys and painting guides. Compare them on the opening of The Whole Story.'),
@@ -252,7 +253,7 @@ export default async function view({query}){
       h('a.front-more',{href:lessonHref(lesson,lesson.lessons[0],'listen')},ic('headphones'),'The Whole Story'),
       h('a.front-more',{href:'#/gallery/gen/1'},ic('grid'),'Art tours'))):null;
   const specifics=h('details.ear-rights',h('summary','About these recordings'),
-    h('p',staticHost?'Cedar uses a voice model on your device to read the chapter you choose. The initial download is about 110 MB. More powerful devices prepare the next lines faster. Human readings come from the Berean Bible, LibriVox and the ESV.org player.':'Cedar reads Scripture from each edition with a generated voice. Human readings come from the Berean Bible, LibriVox, Audio Scriptures International and the ESV.org player. A few KJV chapters use a different reader. The voice menu marks edits to the recordings, including the verses read by Cedar when a human reading skips a passage.'),
+    h('p',staticHost?'Cedar and Olive read all 11 translations on this device. Both share one download of about 110 MB. Your device prepares each line as you listen. Human readings come from the Berean Bible, LibriVox and the ESV.org player.':'Cedar is recorded in advance. Olive reads all 11 translations on this device after a download of about 110 MB. Human readings come from the Berean Bible, LibriVox, Audio Scriptures International and the ESV.org player. A few KJV chapters use a different reader. The voice menu marks edits to the recordings, including the verses read by Cedar when a human reading skips a passage.'),
     h('p','Online players require a connection and may have separate controls. Verse timing is approximate for personal audio and some human readings.'),
     !staticHost?h('p',h('a.front-more',{href:'#/about?kjv=1'},'Original KJV album and notice',ic('arrow-r'))):null,
     h('a.front-more',{href:'#/about'},'Sources and credits',ic('arrow-r')));

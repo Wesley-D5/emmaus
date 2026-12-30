@@ -1,3 +1,4 @@
+import {verseNode,verseId} from './passage-text.js';
 import {guidesById} from '../content/word-senses.js';
 import {wordComparison,companion} from './word-explore.js';
 import {compareFaiths} from './traditions.js';
@@ -115,7 +116,7 @@ export function versePlayer(root,r){
 export function surroundings(r,chapter,tr){
   const near=[];
   for(let v=Math.max(1,r.v-2);v<=Math.min(chapter.length,r.v+2);v++){
-    if(chapter[v-1])near.push(h('p',{class:v===r.v?'here':''},h('sup',v+' '),chapter[v-1]));
+    if(chapter[v-1])near.push(h('p',{class:v===r.v?'here':''},h('sup',v+' '),verseNode({...r,v},tr,chapter[v-1])));
   }
   return h('details.cx-around',h('summary',ico('book'),'Read around this verse',ico('chev-d')),
     h('div.cx-surround',near,h('a.lx-go',{href:chapterHere(r,tr)},'Open chapter',ico('arrow-r'))));
@@ -217,7 +218,7 @@ function challenge(d){
     animateIn(out);
   }
   for(const [i,[title]] of opts.entries()){const b=h('button',{onclick:()=>choose(i,b)},title);buttons.append(b)}
-  const quote=h('p.cx-glimpse');
+  const quote=h('p.cx-glimpse',{'data-scripture':verseId(parseRef('Matthew 12:36'),'BSB')});
   getVerseText(verseIndex('Matthew 12:36'),'BSB').then(t=>{quote.textContent=t}).catch(()=>{});
   return h('section.cx-riddle.cx-box',h('div.cx-label',ico('target'),'Try it · Matthew 12:36 · BSB'),h('h2','Which word is logos?'),quote,buttons,out);
 }
@@ -304,7 +305,7 @@ export function wordEncounter(d,language,query,root,goAll){
     const around=surroundings(r,chapter,tr);
     around.open=aroundOpen;
     around.ontoggle=()=>{if(around.isConnected)aroundOpen=around.open};
-    quote.replaceChildren(intro,main?h('blockquote.cx-verse',runs):h('p','This edition has no separate verse at this number. Try another translation.'),
+    quote.replaceChildren(intro,main?h('blockquote.cx-verse',{'data-scripture':verseId(r,tr)},runs):h('p','This edition has no separate verse at this number. Try another translation.'),
       ...(row?.[5]?[h('p.cx-help','This form is tagged in the traditional Greek text only. Your translation may follow a different reading.')]:[]),
       divider,answer,companion(d),h('div.cx-extras',around,original,h('a.lx-go.pv-byline',{href:learningHref(r,tr)},ico('book'),'Explore the whole verse',ico('arrow-r'))),pick);
     source.replaceChildren(sourceBrowser(r,notes,token));

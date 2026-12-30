@@ -1,3 +1,4 @@
+import {verseNode,verseId} from '../lib/passage-text.js';
 import {changeStudyEdition} from '../lib/study-url.js';
 import {compareFaiths} from '../lib/traditions.js';
 // Enter from the reader or a word. Every word, parallel and neighbour carries
@@ -60,7 +61,7 @@ async function scene(r,tr,g){
     heading.textContent=first?formatRef({...first,ce:last.c,ve:last.v}):'Before and after';
     passage.replaceChildren(...visible.map(({q,i,line})=>{
       const label=q.c===r.c?String(q.v):q.c+':'+q.v;
-      const inside=[h('sup',label),h('span',line)];
+      const inside=[h('sup',label),verseNode(q,tr,line)];
       return i===g?h('div.pv-here',{'aria-current':'true'},inside):
         h('a',{href:learningHref(q,tr),'aria-label':address(q)+' · '+line},inside);
     }));
@@ -87,7 +88,7 @@ async function echoes(r,tr){
     const line=await getVerseText(gv(q.b,q.c,q.v),tr).catch(()=>'');
     if(n!==token)return;
     sample.replaceChildren(h('a.pv-preview',{href:learningHref(q,tr)},artThumb(passageArt(q)),h('span',
-      h('b',address(q)),h('p',line||'Open this passage in another edition.'),h('small','Explore this verse',ico('arrow-r')))));
+      h('b',address(q)),h('p',line?verseNode(q,tr,line):'Open this passage in another edition.'),h('small','Explore this verse',ico('arrow-r')))));
     animateIn(sample);
   }
   refs.forEach((q,i)=>choice.append(h('button',{onclick:()=>select(i)},address(q))));
@@ -135,7 +136,7 @@ export default async function view({params,query}){
     h('div.pv-step',step(-1,'chev-l'),jump,step(1,'chev-r')),
     h('a.lx-go',{href:chapterMap(b,c,linksFor(b,c,v).length?v:null),'aria-label':'Open map'},ico('map'),h('span','Map')));
   const intro=h('header.cx-cover.pv-cover',art.el,h('div.cx-copy',h('div.cx-kicker','Passage study'),
-    h('h1',title),h('blockquote',{class:line.length>195?'long':''},line),controls,layout?h('p.cx-help',layout):null));
+    h('h1',title),h('blockquote',{class:line.length>195?'long':'','data-scripture':text?verseId(r,tr):null},line),controls,layout?h('p.cx-help',layout):null));
   movement(intro,move);
   const frame=chapterScope({r,tr});
   // Put the readings directly under the passage on phones, and give the

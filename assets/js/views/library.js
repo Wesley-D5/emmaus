@@ -1,3 +1,4 @@
+import {showVerses} from '../lib/passage-text.js';
 // Library: the shelf of sixty-six books, and an introduction page for each one.
 import { h, esc, fmt, plural } from '../lib/dom.js';
 import { byChapter,illustrated } from '../lib/folio.js';
@@ -72,7 +73,11 @@ function shelf() {
   return {
     el: h('div.wrap',
       h('header.page-head', h('div.kicker', 'Library'), h('h1', 'Sixty-six books. One shelf.'),
-        h('p', 'Every book has a short introduction: what it is, when it was written, how it is built, and where it fits in the larger story.')),
+        h('p','Explore each book’s story, structure and place in history.'),
+        h('nav.shelf-paths',{'aria-label':'Explore the library'},
+          h('a.btn.btn-soft',{href:'#/explore'},h('i',{html:icon('compass')}),'Connections'),
+          h('a.btn.btn-soft',{href:'#/words'},h('i',{html:icon('lang')}),'Word study'),
+          h('a.btn.btn-soft',{href:'#/search'},h('i',{html:icon('search')}),'Bible search'))),
       h('div.shelf-entries',galleryLink(),
         h('a.shelf-gallery',{href:'#/guides'},artThumb('logos'),h('span',
           h('div',h('b','Study questions'),h('small','Choose a passage, a question or a word in its original setting.')),
@@ -127,7 +132,7 @@ async function bookPage(b) {
       const r = parseRef(ref); if (!r) continue;
       const p = h('p.serif.skeleton', ' ');
       kv.append(h('div.key-verse', p, h('a.ref', { href: refHref(r), dataset: { ref: formatRef(r) } }, `${formatRef(r)} · ${localId()}`)));
-      getPassage(r).then((vs) => { p.classList.remove('skeleton'); p.textContent = vs.map((v) => v.text).join(' '); }).catch(() => { p.classList.remove('skeleton'); p.textContent = '—'; });
+      getPassage(r).then((vs) => { p.classList.remove('skeleton'); showVerses(p,vs,localId()); }).catch(() => { p.classList.remove('skeleton'); p.textContent = '—'; });
     }
     right.append(kv);
   }

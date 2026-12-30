@@ -46,7 +46,7 @@ const ROUTES = [
 const NAV = [
   { key: 'home', label: 'Home', href: '#/', icon: 'home' },
   { key: 'read', label: 'Read', href: '#/read', icon: 'book' },
-  { key: 'listen', label: 'Listen', href: '#/listen', icon: 'headphones' },
+  { key: 'listen', label: 'Voices', href: '#/listen', icon: 'headphones' },
   { key: 'learn', label: 'Learn', href: '#/learn', icon: 'cap' },
   { key: 'atlas', label: 'Atlas', href: '#/atlas', icon: 'map' },
   { key: 'cards', label: 'Practice', href: '#/practice', icon: 'target' },
@@ -63,18 +63,12 @@ const DOCK = [
   { key: 'atlas', label: 'Atlas', href: '#/atlas', icon: 'map' },
 ];
 const SHEET_ITEMS = [
-  { key: 'passage', label: 'Passage', icon: 'book' },
-  { key: 'listen', label: 'Listen', href: '#/listen', icon: 'headphones' },
-  { key: 'together', label: 'Read together', href: '#/together', icon: 'people' },
-  { key: 'plans', label: 'Plans', href: '#/plans', icon: 'path' },
-  { key: 'cards', label: 'Practice', href: '#/practice', icon: 'target' },
-  { key: 'library', label: 'Library', href: '#/library', icon: 'library' },
-  { key: 'words', label:'Word study', href:'#/words', icon:'lang' },
-  { key: 'explore', label: 'Connections', href: '#/explore', icon: 'compass' },
-  { key: 'notes', label: 'Notes', href: '#/notes', icon: 'note' },
-  { key: 'search', label: 'Search', href: '#/search', icon: 'search' },
-  { key: 'settings', label: 'Settings', href: '#/settings', icon: 'settings' },
-  { key: 'theme', label: 'Theme', icon: 'moon' },
+  {key:'listen',label:'Voices',href:'#/listen',icon:'headphones'},
+  {key:'words',label:'Word study',href:'#/words',icon:'lang'},
+  {key:'library',label:'Library',href:'#/library',icon:'library'},
+  {key:'plans',label:'Plans',href:'#/plans',icon:'calendar'},
+  {key:'cards',label:'Practice',href:'#/practice',icon:'cards'},
+  {key:'notes',label:'Notes',href:'#/notes',icon:'pen'}
 ];
 
 // ---------------------------------------------------------------- theme
@@ -89,7 +83,7 @@ function applyTheme() {
   const glyph = icon(t === 'light' ? 'moon' : 'sun');
   const btn = $('#theme-btn');
   if (btn) btn.innerHTML = glyph;
-  const tile = $('.sheet-tile[data-dock="theme"] .tile-ico');
+  const tile = $('.sheet [data-dock="theme"]');
   if (tile) tile.innerHTML = glyph;
 }
 function toggleTheme(origin) {
@@ -167,11 +161,17 @@ const sheetOpen = () => document.body.classList.contains('sheet-open');
 function buildSheet() {
   const grid = h('div.sheet-grid', SHEET_ITEMS.map((it, i) => h(it.href ? 'a' : 'button', {
     class: 'sheet-tile', href: it.href || undefined, 'data-dock': it.key, style: { '--i': i },
-    onclick: () => { if (it.key === 'theme') toggleTheme(grid.children[i]); closeSheet(); if(it.key==='passage')choosePassage(); },
+    onclick: closeSheet,
   }, h('span.tile-ico', { html: icon(it.icon) }), h('span.tile-lbl', it.label))));
   sheet = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'More places', 'aria-hidden': 'true' },
     h('div.sheet-grab', { 'aria-hidden': 'true' }, h('i')),
-    h('div.sheet-head', h('b.sheet-title', 'More'), h('button.icon-btn', { 'aria-label': 'Close', onclick: closeSheet, html: icon('x') })),
+    h('div.sheet-head',h('b.sheet-title','More'),
+      h('button.icon-btn',{'data-dock':'theme','aria-label':'Switch theme',onclick:e=>toggleTheme(e.currentTarget),html:icon('moon')}),
+      h('a.icon-btn',{href:'#/settings','data-dock':'settings','aria-label':'Settings',onclick:closeSheet,html:icon('settings')}),
+      h('button.icon-btn',{'aria-label':'Close',onclick:closeSheet,html:icon('x')})),
+    h('div.sheet-find',
+      h('button',{'data-dock':'search',onclick:()=>{closeSheet();openPalette()}},h('i',{html:icon('search')}),'Search Scripture'),
+      h('button',{'data-dock':'passage',onclick:()=>{closeSheet();choosePassage()}},h('i',{html:icon('book')}),'Go to verse')),
     grid);
   sheetBackdrop = h('div.sheet-backdrop', { 'aria-hidden': 'true', onclick: closeSheet });
   document.body.append(sheetBackdrop, sheet);
@@ -186,7 +186,7 @@ function openSheet(btn) {
   document.body.classList.add('sheet-open');
   sheet?.setAttribute('aria-hidden', 'false');
   sheetBackdrop?.setAttribute('aria-hidden', 'false');
-  requestAnimationFrame(() => {if(sheetOpen())sheet?.querySelector('.sheet-tile')?.focus({ preventScroll: true });});
+  requestAnimationFrame(() => {if(sheetOpen())sheet?.querySelector('.sheet-find button')?.focus({ preventScroll: true });});
 }
 function closeSheet() {
   if (!sheetOpen()) return;

@@ -174,7 +174,7 @@ export function openPicker({b=lastRead()?.b??0,c,at,onPick,initial=''}={}){
 const NAV = [
   { title: 'Home', href: '#/', icon: 'home' },
   { title: 'Read the Bible', href: '#/read', icon: 'book' },
-  { title: 'Listen', href: '#/listen', icon: 'headphones' },
+  { title: 'Voices', href: '#/listen', icon: 'headphones' },
   { title: 'Bible atlas', href: '#/atlas', icon: 'map' },
   { title: 'Practice', href: '#/practice', icon: 'target' },
   { title: 'Courses', href: '#/learn', icon: 'cap' },

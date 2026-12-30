@@ -4,13 +4,13 @@
 import {h,clamp} from './dom.js';
 import {icon} from './icons.js';
 import {HL_COLORS,state,setExcerpt,subscribe} from './store.js';
-import {refHref,formatRef} from './ref.js';
+import {refHref,formatRef,gv} from './ref.js';
 import {toast,copyText} from './ui.js';
 
 const scripture='[data-scripture]';
-const paragraph='p,blockquote,figcaption,.scr-text,.prose,.cx-text,.passage-quote,.study-quote,.def-body,.b-quote,.le-speaking,.vv-verse,.doc-quote,.note-verse,.ws-example,.quote-text,.art-caption,.lx-sense,.cx-line';
+const paragraph='p,blockquote,figcaption,.scr-text,.prose,.cx-text,.passage-quote,.study-quote,.def-body,.b-quote,.le-speaking,.vv-verse,.doc-quote,.note-verse,.ws-example,.quote-text,.art-caption,.lx-sense,.cx-line,.par-a,.par-b,.ch-text,.ws-definition,.lex-def,.cx-take>li,.prose>li,.prose li,article>li,.intro-prose>li,.b-list li,.read-note,.le-transcript,.gloss-text,.verse-quote,.teaching-copy,.passage-text';
 const selector=scripture+','+paragraph;
-const skip='header.nav,nav,footer,.sel-bar,.sound-dock,.reader-bar,.chapter .ch-head,.menu,.snippet-bar,.study-head,.toast,.skeleton,[contenteditable=true],textarea,input,select,[inert],[hidden],[aria-hidden=true],button:not(.vv-line),[data-no-select]';
+const skip='header.nav,nav,footer,.sel-bar,.sound-dock,.reader-bar,.chapter .ch-head,.menu,.snippet-bar,.study-head,.toast,.skeleton,[contenteditable=true],textarea,input,select,[inert],[hidden],[aria-hidden=true],button:not(.vv-line),.le-line[data-answer=true]:not([aria-current]),[data-no-select]';
 const supported=()=>!!(globalThis.CSS?.highlights&&globalThis.Highlight);
 const clean=node=>!!node&&!node.closest(skip)&&!!node.textContent.trim();
 const page=()=>location.hash.split('?')[0]||'#/';
@@ -19,14 +19,25 @@ const hash=text=>{
   for(let i=0;i<text.length;i++)value=(Math.imul(value,33)^text.charCodeAt(i))>>>0;
   return value.toString(36);
 };
-const groupFor=node=>node.closest('dialog[open],.modal.in,.chapter,.study,.ls-pass-text,.b-scripture,.lesson,.verse-view,.doc-body,.cx-page,.lx-page,.ws-page,article,#view')||document.querySelector('#view');
+const groupFor=node=>node.closest('.pv-beside,.cx-surround,.cx-verse-head,.geo-text,.plate-facts,.note-item,.result,.sense-sample,dialog[open],.modal.in,.chapter,.study,.ls-pass-text,.b-scripture,.lesson,.verse-view,.doc-body,.cx-page,.lx-page,.ws-page,article,#view')||document.querySelector('#view');
 const keyFor=node=>node.dataset.scripture?'verse/'+node.dataset.scripture:page()+'/'+hash(node.textContent.trim());
-function texts(parent,edition){
-  return [...parent.querySelectorAll(edition?scripture:selector)].filter(n=>{
+function texts(parent,edition,source){
+  if(parent.matches(scripture)&&parent===source)return [source];
+  const nodes=[...parent.querySelectorAll(edition?scripture:selector)].filter(n=>{
     if(!clean(n))return false;
     if(edition)return n.dataset.scripture.split('.').slice(3).join('.')===edition;
     return !n.querySelector(selector);
   });
+  // Several unrelated quotes may be visible on the same page. Keep a
+  // scripture selection inside the uninterrupted run the reader tapped.
+  if(!edition||!source)return nodes;
+  const index=nodes.indexOf(source);
+  if(index<0)return [];
+  const number=el=>gv(...el.dataset.scripture.split('.').slice(0,3).map(Number));
+  let lo=index,hi=index;
+  while(lo>0&&number(nodes[lo])-number(nodes[lo-1])===1)lo--;
+  while(hi+1<nodes.length&&number(nodes[hi+1])-number(nodes[hi])===1)hi++;
+  return nodes.slice(lo,hi+1);
 }
 const point=(node,offset)=>{
   const walk=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
@@ -55,7 +66,7 @@ function segment(el,a=0,z=el.textContent.length){
   if(z<=a)return null;
   return {el,key:keyFor(el),a,z,text:raw.slice(a,z)};
 }
-function word(el,event){
+export function word(el,event){
   const x=event.clientX,y=event.clientY;
   const caret=document.caretPositionFromPoint?.(x,y)||document.caretRangeFromPoint?.(x,y);
   const node=caret?.offsetNode||caret?.startContainer;
@@ -162,7 +173,7 @@ function end(commit=false){
   if(!current)return;
   const previous=current;current=null;
   previous.ctl.abort();previous.bar.remove();
-  previous.root.classList.remove('choosing-text');
+  previous.root.classList.remove('choosing-text','excerpt-focus');
   document.body.classList.remove('excerpt-open');
   getSelection()?.removeAllRanges();
   previous.onDone?.(commit);
@@ -179,7 +190,7 @@ export function chooseText(source,{text=true,onDone=null,initial=null}={}){
   end();
   const root=groupFor(first);
   const edition=first.dataset.scripture?.split('.').slice(3).join('.');
-  const nodes=texts(root,edition);
+  const nodes=texts(root,edition,first);
   if(!nodes.includes(first))return;
   const ctl=new AbortController(),{signal}=ctl;
   const bar=h('section.snippet-bar',{'aria-label':'Text selection',role:'toolbar'});
@@ -188,7 +199,16 @@ export function chooseText(source,{text=true,onDone=null,initial=null}={}){
   const status=h('div.snippet-status',label,help);
   const echo=h('p.snippet-quote');
   const close=clipButton('Close selection','x',()=>end(),false);
+  const outside=edition&&!first.closest('.chapter .verses,.verse-view');
+  const openPassage=(selectMore=false)=>{
+    const {href}=description(s.parts);
+    end();
+    location.hash=href+(selectMore?'&pick=1':'');
+  };
+  const read=clipButton('Read','book',()=>openPassage());
+  read.hidden=!outside;read.title='Open this passage in the reader';
   const extend=clipButton(edition?'More verses':'Extend','plus',()=>{
+    if(outside&&nodes.length<2){openPassage(true);return}
     s.mode='more';s.from=s.parts[0];getSelection()?.removeAllRanges();draw();
   });
   const select=clipButton('Select text','type',()=>{
@@ -211,7 +231,7 @@ export function chooseText(source,{text=true,onDone=null,initial=null}={}){
     if(!navigator.share)return copyText(text);
     try{await navigator.share({text})}catch(e){if(e.name!=='AbortError')await copyText(text)}
   },false);
-  const choices=h('div.snippet-choices',extend,select,handles);
+  const choices=h('div.snippet-choices',read,extend,select,handles);
   const swatches=HL_COLORS.map(color=>h('button.dot.dot-'+color,{title:'Highlight '+color,'aria-label':'Highlight '+color,onclick:()=>{
     const {label,href}=description(s.parts);
     const parts=s.parts.map(({key,a,z,text})=>({key,a,z,text}));
@@ -227,14 +247,16 @@ export function chooseText(source,{text=true,onDone=null,initial=null}={}){
     label.textContent=description(s.parts).label;
     echo.textContent=quote(s.parts);
     help.textContent=s.mode==='more'?'Tap the last '+(edition?'verse':'paragraph'):
-      s.mode==='words'?s.from?'Tap the last word':'Tap the first word or drag to select':
-      s.mode==='handles'?'Drag the selection handles':s.parts.length>1?'Range selected':edition?'Verse selected':'Text selected';
+      s.mode==='words'?s.from?'Tap the last word':'Tap the first word':
+      s.mode==='handles'?'Drag the handles':s.parts.length>1?'Range selected':edition?'Verse selected':'Text selected';
     handles.hidden=s.mode==='block'||s.mode==='more';
-    extend.hidden=nodes.length<2||s.mode==='words'||s.mode==='handles';
+    read.hidden=!outside||['words','handles','chosen'].includes(s.mode);
+    extend.hidden=(!outside&&nodes.length<2)||s.mode==='words'||s.mode==='handles';
     select.hidden=false;
     select.lastElementChild.textContent=s.mode==='words'?'Start over':'Select text';
     remove.hidden=matches().length!==1;
     bar.dataset.mode=s.mode;
+    if(root.matches('.verse-view'))root.classList.toggle('excerpt-focus',true);
     repaint();
   }
   bar.append(h('div.snippet-top',status,copy,share,close),echo,choices,h('div.snippet-inks',swatches,remove));
@@ -245,7 +267,7 @@ export function chooseText(source,{text=true,onDone=null,initial=null}={}){
   function activate(event){
     if(!current||event.target.closest('.snippet-bar'))return;
     const el=event.target.closest(selector);
-    if(!el||!nodes.includes(el)||event.target.closest('a,button,input,select,textarea'))return;
+    if(!el||!nodes.includes(el)||event.target.closest('input,select,textarea')||!edition&&event.target.closest('a,button:not(.vv-line)'))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(!getSelection()?.isCollapsed)return;
     const piece=['words','handles','chosen'].includes(s.mode)?word(el,event):segment(el);
@@ -279,10 +301,12 @@ export function attachTextSelection(){
   addEventListener('resize',refreshExcerpts,{passive:true});
   addEventListener('hashchange',cancelText);
   document.addEventListener('click',event=>{
-    if(current||event.defaultPrevented||event.target.closest('a,button,input,select,textarea,.chapter .verses,.sel-bar,.snippet-bar')||
+    if(current||event.defaultPrevented||event.target.closest('button,input,select,textarea,.chapter .verses,.sel-bar,.snippet-bar')||
       !getSelection()?.isCollapsed||!matchMedia('(any-pointer:coarse)').matches&&event.pointerType!=='touch')return;
     const node=event.target.closest(selector);
-    if(!clean(node)||!node.closest('#view,.modal.in')||node.querySelector(selector)||!node.dataset.scripture&&node.textContent.trim().length<12)return;
+    if(!clean(node)||!node.closest('#view,.modal.in')||node.querySelector(selector))return;
+    if(!node.dataset.scripture&&(node.closest('a')||node.textContent.trim().length<4))return;
+    if(node.dataset.scripture&&node.closest('a'))event.preventDefault();
     chooseText([node],{text:false});
   });
   document.addEventListener('selectionchange',()=>{
@@ -291,9 +315,9 @@ export function attachTextSelection(){
     if(!selected?.rangeCount||selected.isCollapsed)return;
     const start=selected.getRangeAt(0).startContainer;
     const node=(start.nodeType===1?start:start.parentElement)?.closest(selector);
-    if(!clean(node)||!node.closest('#view,.modal.in'))return;
+    if(!clean(node)||!node.closest('#view,.modal.in,.verse-view'))return;
     const owner=groupFor(node),tr=node.dataset.scripture?.split('.').slice(3).join('.');
-    const parts=fromBrowser(texts(owner,tr),selected.getRangeAt(0));
+    const parts=fromBrowser(texts(owner,tr,node),selected.getRangeAt(0));
     if(parts.length)chooseText([node],{initial:parts});
   });
   // Repaint only after a passage or an asynchronously loaded teaching block

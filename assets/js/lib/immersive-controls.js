@@ -1,13 +1,14 @@
 // Shared input for following a chapter and listening to a lesson. A horizontal
 // swipe commits once on release. Vertical travel stays with the transcript.
 import {h} from './dom.js';
+import {chooseText,cancelText} from './text-marks.js';
 import {reduced} from './motion.js';
 export const immerseBadge=()=>h('i.immerse-symbol',{'aria-hidden':'true',html:
   '<svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M2.5 9v10q5-1 10.5 2 5.5-3 10.5-2V9M6 7v7.5M9.5 4v11.5M13 7v10M16.5 3v12.5M20 6v8.5"/></svg>'});
 export function stageInputs({dialog,surface,signal,step,play,move,close,disabled=()=>false}){
   let touch=null,block=0,lastPad=[],raf=0,lastTime=0;
   const passive={signal,passive:true};
-  const locked=()=>!dialog.open||document.hidden||disabled()||dialog.querySelector('.menu,dialog[open]')||window.visualViewport?.scale>1.03;
+  const locked=()=>!dialog.open||document.hidden||disabled()||dialog.querySelector('.menu,dialog[open],.eye-sheet,.snippet-bar')||window.visualViewport?.scale>1.03;
   const reset=()=>{
     touch=null;
     surface.style.removeProperty('--swipe-x');surface.removeAttribute('data-turn');
@@ -48,8 +49,19 @@ export function stageInputs({dialog,surface,signal,step,play,move,close,disabled
   },{signal,passive:false});
   surface.addEventListener('touchcancel',reset,passive);
   surface.addEventListener('click',e=>{
-    if(e.detail&&performance.now()<block){e.preventDefault();e.stopImmediatePropagation()}
+    if(e.detail&&performance.now()<block){e.preventDefault();e.stopImmediatePropagation();return}
+    // Another line always seeks. A tap on the current words (or any line
+    // number) opens the same excerpt tools as the ordinary reader.
+    const line=e.target.closest('.vv-line');
+    if(!line||locked()||!e.detail||line.dataset.answer==='true'&&!line.hasAttribute('aria-current'))return;
+    const mobile=e.pointerType==='touch'||matchMedia('(any-pointer:coarse)').matches;
+    if(!e.target.closest('.vv-no')&&!(mobile&&line.hasAttribute('aria-current')))return;
+    const body=line.querySelector('.vv-verse,.le-speaking');
+    if(!body)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    chooseText([body],{text:false});
   },{signal,capture:true});
+  signal.addEventListener('abort',()=>{if(dialog.querySelector('.snippet-bar'))cancelText()},{once:true});
   // Poll only while a standard controller is actually connected, at 24 Hz.
   const pads=()=>{try{return [...(navigator.getGamepads?.()||[])].filter(p=>p&&p.connected&&p.mapping==='standard')}catch{return []}};
   function tick(t){

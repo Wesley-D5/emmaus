@@ -1,3 +1,4 @@
+import {verseId} from './passage-text.js';
 import {guidesById,sameSentence} from '../content/word-senses.js';
 import {STORIES} from '../content/word-stories.js';
 import {h} from './dom.js';
@@ -55,6 +56,7 @@ export function wordComparison(d){
     if(!verse)return;
     const {spans}=wordMarks(id,data,d.tr,verse,words.filter(w=>w[3]===id));
     const {runs}=splitVerse(verse,spans,text=>h('mark',text));
+    line.dataset.scripture=verseId(printed,d.tr);
     line.replaceChildren(...runs);
     const clue=wordingNote(id,ref,d.tr);
     if(clue)line.after(h('p.cx-help',clue));

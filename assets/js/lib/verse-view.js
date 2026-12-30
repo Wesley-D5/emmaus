@@ -1,6 +1,7 @@
 // Verse view shares a single media element, transport, bookmarks and passage
 // limits with the reader. It can be opened or closed without a seek or a restart.
 import {h} from './dom.js';
+import {verseId} from './passage-text.js';
 import {holdScene,revealScene} from './scene-turn.js';
 import {stageInputs,jumpButton,jumpPosition} from './immersive-controls.js';
 import {peek} from './living/peek.js';
@@ -73,7 +74,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   });
   const buttons=h('div.vv-tools',voice,tilt,guide,font,save,study);
   const canvas=h('div.vv-canvas',lines,reset,hint,moving);
-  const wake=h('button.vv-listen',{onclick:()=>current>=0&&!unit?.queue?hear(current):player.toggle()},glyph('play'),'Listen');
+  const wake=h('button.vv-listen',{onclick:()=>current>=0&&!unit?.queue?hear(current):player.toggle()},glyph('play'),'Narrate');
   const standBy=h('div.vv-idle',wake);
   const bottom=h('div.vv-bottom',standBy);
   const unitButtons=h('div.vv-picker');
@@ -118,7 +119,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
   }
   const travel=verseScroll(lines,{
     signal,rows:()=>rows,
-    canSeek:()=>settings.verseSeek!==false&&!player.state.embedded&&!!unit,
+    canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false&&!player.state.embedded&&!!unit,
     browse:enabled=>{away=true;queued=null;if(enabled)reset.hidden=true;else returnButton()},
     preview,
     read:i=>hear(i,false),
@@ -138,6 +139,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     const label=s.track?.name||'Choose narrator';
     voice.replaceChildren(glyph('volume'),h('span',label),h('small',trackType(s.track)),glyph('chev-d'));
     voice.title=label+' · '+trackType(s.track)+' · Choose narrator';
+    voice.setAttribute('aria-description',label+' · '+trackType(s.track));
     const available=player.wordTiming;
     guide.setAttribute('aria-pressed',String(settings.guideWords!==false&&available));
     guide.disabled=!available;
@@ -152,7 +154,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     }
     if(!s.active){
       standBy.replaceChildren(wake);
-      wake.replaceChildren(glyph('play'),(queue?.complete?'Replay ':'Listen to ')+(unit?.ref||'chapter'));
+      wake.replaceChildren(glyph('play'),(queue?.complete?'Replay ':'Narrate ')+(unit?.ref||'chapter'));
       if(queue)standBy.append(h('a',{href:queue.url},queue.id.startsWith('day-')?'View plan':'View playlist'));
     }
     if(s.embedded)away=true;
@@ -164,7 +166,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     if(!reset.hidden)reset.replaceChildren(glyph('target'),'Return to verse '+(current+1));
   }
   function center(immediate=false,onlyIfNeeded=false){
-    if(!rows[current]||!dlg.open||away||travel.active||queued)return;
+    if(dlg.classList.contains('choosing-text')||!rows[current]||!dlg.open||away||travel.active||queued)return;
     const bounds=lines.getBoundingClientRect();
     const r=rows[current].getBoundingClientRect();
     const long=r.height>bounds.height*.78;
@@ -250,7 +252,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     travel.stop();
     const s=player.state;
     if(s.embedded){
-      hint.hidden=false;hint.textContent='Choose Cedar to start at a verse';
+      hint.hidden=false;hint.textContent='Choose Cedar or Olive to start at a verse';
       player.voices(voice);return;
     }
     if(s.loading&&!s.canSeek){
@@ -308,7 +310,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       });
       words[i]=parts;
       return h('button.vv-line',{onclick:()=>hear(i),dataset:{verse:i+1},title:'Play verse '+(i+1)},
-        h('span.vv-no',i+1),h('span.vv-verse',content));
+        h('span.vv-no',i+1),h('span.vv-verse',{'data-scripture':verseId({b,c,v:i+1},edition)},content));
     });
     lines.replaceChildren(...rows.filter(Boolean));
     const range=queue?.clip;

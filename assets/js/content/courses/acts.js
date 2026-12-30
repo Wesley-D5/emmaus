@@ -14,9 +14,9 @@ export default {
     'Retell the ending from the point of view of a host in Rome'
   ],
   lessons:[
-    lesson('a-map','A Question of When and Where','Acts 1:8','Put down four marks on a map and listen for the first surprise in the answer Jesus gives.','road','dawn',10,[
-      text('Pretend you have been given one sheet of paper to illustrate a book you have never read. The opening tells you the name of a person, the name of a city and the direction a group of people are looking. Then a cloud gets in the way.',
-        'What would you draw first? Keep the sheet handy. Each time we travel in this class you will be able to add a place, a person or a question. By the end you will have a map you could use to tell the story from memory.'),
+    lesson('a-map','A Question of When and Where','Acts 1:8',"Jesus’ friends ask when God will restore Israel. Why does his answer start with a city?",'road','dawn',10,[
+      text("Acts opens near Jerusalem. Jesus has risen from the dead. For forty days he has been talking with his followers about God’s kingdom. They have lived under Roman rule, and they want to know whether Israel is about to be restored. They ask him a question about time.",
+        "Jesus answers with a promise about the Holy Spirit and a list of places. That list gives us a way to follow the whole book. Start a map with Jerusalem at the center. The first surprise is how long the travelers have to stay there."),
       heading('Find the earlier book','An opening that looks backward'),
       scripture('Acts 1:1–3',['first book','Theophilus','began','forty days'],'One of these words makes room for the possibility that something is still happening. Which would you choose?'),
       compare('Two dedications',['The Gospel','Luke 1:1–4'],['The sequel','Acts 1:1–2'],[
@@ -55,9 +55,9 @@ export default {
       reflect('Choose one person in the room in Acts 1:14. What could that person already testify to, and what might they still be waiting to understand? Mark any details you have imagined.')
     ]),
 
-    lesson('many-hearers','The Festival Soundtrack','Acts 2:11','Build a soundtrack for Pentecost. Listen for the people who understand the words and still have a question.','pentecost','fire',11,[
-      text('Close your eyes for ten seconds and sort the sounds around you into layers. There might be a hum you had stopped noticing, footsteps that have a direction, the rise and fall of a voice. What happens to your attention when you recognize a word?',
-        'For this scene you get to be the sound designer. Your audience will hear the opening before they see a single picture. Decide where to put the microphones, when to turn up the noise and which voice to bring forward first.'),
+    lesson('many-hearers','The Festival Soundtrack','Acts 2:11',"What did the visiting crowd hear in Jerusalem, and how did they explain it?",'pentecost','fire',11,[
+      text("The followers of Jesus have stayed in Jerusalem to wait for the Holy Spirit. Now it is Pentecost, a Jewish festival. Visitors have come from far beyond Judea. Their presence explains how a story that starts inside one house can reach people from so many places in a single morning.",
+        "Listen to the change in point of view. First Luke tells us what the people inside the house experience. Out in the street the question is different. How can these visitors hear the wonders of God in the languages of home?"),
       heading('Inside the house','The first few seconds'),
       scripture('Acts 2:1–4',['a sound like','like flames of fire','each of them','as the Spirit enabled them'],'Count the comparisons. Which effect could you make with a microphone?'),
       gallery('pentecost','A room full of light','Figures beneath small flames in a room hung with pale cloth.','The painter has made choices about this room. Tap each detail and decide what you could have drawn from the account alone.',[
@@ -98,9 +98,9 @@ export default {
       ),
       reflect('Imagine the last sound before your film cuts to black. Write the line of dialogue or describe the ordinary noise you chose. Link it to one verse from Acts 2.')
     ]),
-    lesson('the-table','Someone Missed a Meal','Acts 6:1','Follow the bread from house to house. Discover how an argument about distribution introduces two of the next storytellers.','feast','city',12,[
-      text('Picture sitting down with a guest for a third evening in a row. You pass the bread. She asks how the distribution of food is going. You say that everyone has enough. She asks how you know.',
-        'That last question is the one to take into this reading. Draw a little table inside Jerusalem on your map. Put a dot beside it for every person you can name who has a part in getting food from one household to another. Keep an eye on the people whose names we never learn.'),
+    lesson('the-table','Someone Missed a Meal','Acts 6:1',"A community shares its possessions. How can some of its widows still miss a meal?",'feast','city',12,[
+      text("In the opening chapters of Acts, the believers in Jerusalem share food and sell property to help people in need. By chapter six the group has grown, and a complaint comes from its Greek-speaking members. Their widows are being overlooked when food is handed out each day.",
+        "That detail puts a claim about generosity to the test. Who can tell whether the sharing is working? Watch who raises the problem, who gets to choose a response, and whose names we hear for the first time."),
       compare('What happens to possessions?',['A first glimpse','Acts 2:44–46'],['A closer look','Acts 4:32–35'],[
         ['shared','shared','Listen to how often a description of unity is followed by something a neighbor could actually receive.'],
         ['in need','as he had need','The measure in both summaries concerns what somebody lacks. To meet that measure, someone has to find out what the need is.']
@@ -144,9 +144,9 @@ export default {
       ),
       reflect('Return to the question of how you know everyone has enough. Write one question you could ask your own community that would make space for an overlooked person to speak.')
     ]),
-    lesson('a-chariot','Read It With Me','Acts 8:35','Ride with an Ethiopian official and learn to ask a good question of a difficult text.','chariot','scroll',11,[
-      text('If a stranger could hear the last paragraph you read aloud, what question would you like that stranger to ask? What would make it easier to admit there was a line you could not follow?',
-        'Fold a narrow strip of paper in two. On one side write down each question that comes up on a road south of Jerusalem. On the other side keep track of who gets to ask it. We are about to sit in on a remarkable reading lesson.'),
+    lesson('a-chariot','Read It With Me','Acts 8:35',"Two travelers meet over an unfinished question in the book of Isaiah.",'chariot','scroll',11,[
+      text("After Stephen is killed, persecution scatters many of the believers from Jerusalem. Philip brings the news about Jesus to a city in Samaria. Then he is sent away from the crowds to the road that leads south toward Gaza.",
+        "On that road an official returning from Jerusalem to Ethiopia is reading a scroll of Isaiah. He can read the words. He wants to know who the prophet is talking about. That question gives Philip a place to begin, and it gives us a way to study the conversation."),
       heading('Before anyone climbs aboard','From a crowd to a conversation'),
       scripture('Acts 8:4–8',['Philip','Samaria','undivided attention','great joy'],'Where have we seen this name before? What sound might carry from one street into the next?'),
       practice('What can money buy here?','Acts 8:14–24','Read Simon’s request as a proposed exchange. Make two columns. What would he give, and what would he get in return?',
@@ -191,9 +191,9 @@ export default {
       ),
       reflect('Choose a passage that has puzzled you recently. Write a question as precise as the official’s. How would you invite someone to sit beside you and explore it?')
     ]),
-    lesson('two-doors','Two Doors to Knock On','Acts 10:28','Pause at two doorways and listen to the way Ananias and Peter explain their reluctance to go inside.','courtyard','light',12,[
-      text('The first address is surprisingly precise. You have the street, the householder’s name, the visitor’s name and his town of origin. You even know what he is doing inside. It should be a simple errand.',
-        'There is one reason you might hesitate on the doorstep. The man on the other side has come to arrest people like you.'),
+    lesson('two-doors','Two Doors to Knock On','Acts 10:28',"What makes a person hesitate at the door of a particular house?",'courtyard','light',12,[
+      text("Saul has gone to Damascus to arrest followers of Jesus. After an encounter on the road leaves him blind, he waits in a house on Straight Street. The person sent to help him is Ananias, a disciple who has heard how dangerous Saul is.",
+        "In the next chapter Peter faces a different threshold. Cornelius, a Roman army officer, has sent for him. Watch what each visitor says before going inside. Their reasons for hesitating tell us why these two meetings matter."),
       heading('Straight Street in Damascus','Ananias'),
       practice('Make a case for staying home','Acts 9:1–2','Put yourself in the place of a disciple in Damascus. Write down the specific authority Saul has sought and whom it might affect. What would worry you about the future of your household?',
         'Saul has asked for letters to synagogues so he can take followers of the Way back to Jerusalem in bonds. Men and women are in view. News of what he has done has traveled ahead of him.',
@@ -235,9 +235,9 @@ export default {
       ),
       reflect('Write two lines of dialogue for a person returning from Caesarea. What could they say they personally witnessed? What would they have to attribute to Peter’s report?')
     ]),
-    lesson('two-antiochs','An Envelope Addressed to Antioch','Acts 15:31','Tell two cities with the same name apart and reconstruct the meeting that sent a letter back to one of them.','scrolls','scroll',11,[
-      text('A messenger hands you an envelope. It says Antioch on the outside. You reach for a map, find a city with that name and start packing for the trip. Then you notice a second Antioch. Which one is expecting you?',
-        'Today the map needs two pins and a little room for meeting notes. We will visit a church that receives a teacher, sends him out and expects a report when he comes back. The report will leave a difficult question on the table.'),
+    lesson('two-antiochs','An Envelope Addressed to Antioch','Acts 15:31',"Two cities share a name. Only one is waiting for a decision from Jerusalem.",'scrolls','scroll',11,[
+      text("Acts follows Paul and Barnabas from Antioch in Syria to another Antioch near Pisidia. The first city is the community that sent them. The second is a stop on their journey. Mixing them up makes a later argument hard to follow.",
+        "Back in the sending community, a question divides the believers. Must men from other nations be circumcised to belong? Trace who carries that question to Jerusalem and who brings the answer home."),
       heading('Find the right city','An older connection'),
       observe('Pick out the traveling verbs','Acts 11:22–26','Find a person sent from Jerusalem, the city where he looks for help and the stretch of time devoted to teaching.',[
         ['Barnabas','We have met him as a landowner with a gift and as the person who helped Saul meet the apostles. What does he see on arrival that gives him joy?'],
@@ -280,9 +280,9 @@ export default {
       ),
       reflect('Think of a person who missed the meeting. In three sentences tell them what the argument was, what evidence mattered and what the letter asked of the people receiving it.')
     ]),
-    lesson('the-river','A River, a Prison and a Workshop','Acts 16:15','Read the journey into Macedonia through its changes of setting. Meet a cloth merchant, a jailer and two tentmakers.','river','waters',12,[
-      text('There is a sentence in Acts where someone quietly steps into the frame. One moment we are hearing about a group of people on a journey. The next moment it sounds as though the narrator has a bag packed too.',
-        'Find the change by circling the little words that tell you who is traveling. On the map make a dotted line for each intended trip and a solid line for the trip the travelers actually take.'),
+    lesson('the-river','A River, a Prison and a Workshop','Acts 16:15',"Follow the change from “they” to “we” on the way to Philippi.",'river','waters',12,[
+      text("Paul and his companions are traveling through Asia Minor. Twice, Acts says, they are prevented from taking a route they had in mind. At the coast Paul sees a man from Macedonia asking for help. Reaching him will mean crossing the sea.",
+        "The narrator has been describing the travelers as they. At this point the word changes to we. Listen for it. Across the water, the first meeting Luke describes in Philippi will be with a group of women beside a river."),
       heading('A pronoun at the water’s edge','Troas'),
       scripture('Acts 16:6–10',['prevented','Bithynia','Troas','we got ready'],'Who has the vision? Who shares in the decision about what it means?'),
       practice('Read the change into a microphone','Acts 16:8–12','Read aloud once as printed. Read again with every first person plural turned into a third person plural. Does it change where you picture the storyteller standing?',
@@ -326,9 +326,9 @@ export default {
       ),
       reflect('Draw a map of Philippi with no streets. Label the places by the people you met there. Whose name do you wish the narrator had preserved?')
     ]),
-    lesson('a-rented-house','A Rented House in Rome','Acts 28:31','Survive a storm on the way to Rome. Compare the final two sentences of Acts with the opening scene and decide what the map leaves unfinished.','storm','waters',13,[
-      text('You have one sound effect left for the end of Acts. Will you choose the crash of a ship breaking up, footsteps on the road into Rome or the knock of a visitor at a rented house?',
-        'Take out the page you started with. Find the arrow you drew pointing off the edge and decide how much of that paper you want to give to the city of Rome. Getting there will occupy far more space in the book than being there.'),
+    lesson('a-rented-house','A Rented House in Rome','Acts 28:31',"Paul arrives in Rome under guard. Why does Acts end with an open door?",'storm','waters',13,[
+      text("Paul was arrested in Jerusalem. After hearings before Roman officials, he appealed to Caesar. That is why he boards a ship as a prisoner bound for Rome, and why a storm threatens more than his travel plans. Earlier in Acts, Jesus told Paul that he would bear witness in Rome.",
+        "Keep that promise in mind as the ship breaks apart. Then notice how little Luke tells us about the outcome of the trial, and how much he tells us about the visitors Paul receives in his rented home."),
       heading('Three reasons to expect Rome','Intention, promise and appeal'),
       thread('Listen for the name of the city',[
         ['A plan','Acts 19:21','While still in Ephesus, Paul looks toward Macedonia, Achaia and Jerusalem. The sentence reaches beyond all three. Whose intention do you hear expressed?'],

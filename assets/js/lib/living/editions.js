@@ -32,11 +32,16 @@ async function verify(bytes,tag,n){
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   return [...hash.subarray(0,9)].map(b=>b.toString(16).padStart(2,'0')).join('')===tag;
 }
+export async function quietURL(id,hash,length){
+  if(!/^[-a-z0-9]+$/.test(id)||!archive||!hash||!length)return;
+  const bytes=await get({id,row:[hash,length]},'quiet');
+  if(bytes)return URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+}
 async function get(source,type){
   const {id,row}=source,pos=type==='depth'?4:type==='full'?2:0;
   const tag=row[pos],length=row[pos+1];
   if(!length)return null;
-  const url=gallery+archive+'/'+type+'/'+id+(type==='depth'?'.bin':'.avif');
+  const url=gallery+archive+'/'+type+'/'+id+(type==='depth'?'.bin':type==='quiet'?'.webp':'.avif');
   if(recent.has(url)){
     const data=recent.get(url);recent.delete(url);recent.set(url,data);
     return data;

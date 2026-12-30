@@ -1,3 +1,4 @@
+import {showVerses} from '../lib/passage-text.js';
 import {holdScene,revealScene} from '../lib/scene-turn.js';
 // Browsing begins with one book. Load a preview for nearby cards and a
 // single full painting for the plate on display, even in a very long book.
@@ -61,8 +62,8 @@ function paintingNote(item,signal,play){
     try{
       const text=await getChapter(version,b,c);
       if(signal.aborted)return;
-      const verses=text.slice(v-1,ve).filter(Boolean);
-      excerpt.textContent=verses.join(' ')||'This edition places the words in a nearby verse. Open the chapter to compare.';
+      const verses=text.slice(v-1,ve).map((line,i)=>({b,c,v:v+i,text:line}));
+      showVerses(excerpt,verses,version,'This edition places the words in a nearby verse. Open the chapter to compare.');
     }catch{
       if(signal.aborted)return;
       fetched=false;
@@ -273,7 +274,7 @@ export default function view(ctx){
     const links=h('div.plate-links',
       h('button.plate-world',{type:'button',onclick:e=>viewShelf(item,e.currentTarget,art.living.paused,true)},glyph('compass'),'Panorama'),
       h('a.plate-main',{href:reader},glyph('book'),'Read'),
-      h('a',{href:reader+'?listen=1'},glyph('headphones'),'Listen'),
+      h('a',{href:reader+'?listen=1'},glyph('headphones'),'Narrate'),
       linksFor(b,c).length?h('a',{href:chapterMap(b,c)},glyph('map'),'Map'):null);
     tour.visit(item,fromPlayer);
     if(tour.box.parentNode===side){

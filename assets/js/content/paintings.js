@@ -456,7 +456,7 @@ export const PAINTINGS={
   "gen-6":["0d921f9ac8a122b",429122,26986,"aa3734136c021da","dust",68,50,"ark","Noah looks up at the wooden framework of the ark.",14,16],
   "gen-7":["8130d2e3a44bec0",364384,23498,"ad260a6ae215c7d","rain",61,50,"storm","A line of animals approaches the light in the doorway of the ark through the first rain.",15,16],
   "gen-8":["48cbf8acfd7d239",313910,19564,"f3dd1621573a7c3","dust",78,50,"ark","The long wooden ark rests in the mountains as a white dove crosses the sky.",8,12],
-  "gen-9":["aef5debd5163c99",399958,26754,"fe745143de1f793","dust",68,50,"ark","A rainbow rises from newly green foothills after the flood.",12,16],
+  "gen-9":["31158295065828b",422178,27596,"934bd268a319e0e","dust",68,50,"ark","A rainbow rises from newly green foothills after the flood.",12,16],
   "gen-10":["f698b46c024ea2f",558472,32768,"8c827f35b7fc30d","dust",72,50,"harbor","A network of rivers leads from a high valley toward a sea and scattered islands.",5,5],
   "gen-11":["8ac5148e629a33a",409552,23058,"173284976317b7f","dust",70,50,"babel","Small figures carry loads up a terrace of a vast brick tower on a river plain.",3,5],
   "gen-12":["d57095d4ac3cedc",502342,30296,"a0d7d76659f4b5a","leaves",67,50,"road","Abram looks out across Canaan from a stone altar beneath a great tree.",7,8],

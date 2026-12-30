@@ -1,5 +1,6 @@
 // Software water for browsers without WebGL 2. Cache columns of reflected
 // colour once. Every frame replaces the short waves inside each shoreline.
+import {hulls,contactField} from './waterlines.js';
 import {W,H,mw,mh,clamp,ease,flowFrame,surfaceWakes} from './surfaces.js';
 
 export class CanvasWater {
@@ -21,6 +22,7 @@ export class CanvasWater {
     const reach=Math.max(2,Math.min(7,span*.12));
     const points=[];
     const [ax,ay]=surfaceWakes(info);
+    const lines=hulls(info.id);
     for(let i=0;i<ids.length;i++){
       const id=ids[i];if(id!==3&&id!==4)continue;
       const x=i%mw,y=i/mw|0,at=i*4;
@@ -51,8 +53,10 @@ export class CanvasWater {
         const u=fall?across*.82:this.wall?sy:x-left*mw/W;
         const v=fall?Math.sqrt(sy+40)*22:this.wall?x*(x<373?1:-1)-sy*(.14+depth*.4):(.58*span+56)*Math.log1p(z*3.65)+.42*sy;
         const distance=ax&&!fall?Math.hypot(x*W/mw-ax,(sy*H/mh-ay)*3.94):0;
-        points.push(at,u,v,.38+.62*z,fall?2+slope:0,out,distance,
-          distance>0?ease(30,64,distance)*Math.exp(-distance*.0061):0);
+        const contact=lines[2]&&!fall?contactField(lines,x*W/mw,sy*H/mh):null;
+        points.push(at,u,v,.38+.62*z,fall?2+slope:0,out,
+          contact?contact[0]/.143:distance,
+          contact?contact[1]:distance>0?ease(30,64,distance)*Math.exp(-distance*.0061):0);
       }
     }
     this.cells=Float32Array.from(points);

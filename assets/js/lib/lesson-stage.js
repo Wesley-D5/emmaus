@@ -56,7 +56,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   let closed=false,pending=null,current=-1,art=null,stopLooking=null;
   let away=false,tick=0,resizing=0,seen=-1,lastProgress=-1,previewIndex=-1;
   const scroll=verseScroll(lines,{
-    signal,rows:()=>rows,canSeek:()=>settings.verseSeek!==false,
+    signal,rows:()=>rows,canSeek:()=>!dlg.classList.contains('choosing-text')&&settings.verseSeek!==false,
     read:i=>go(i,false),
     bars:value=>dlg.classList.toggle('vv-compact',value&&!!settings.compactBars),
     browse:seek=>{away=true;notice.hidden=seek},
@@ -100,7 +100,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     player.jump(i,play);
   }
   function center(immediate=false,follow=false){
-    if(!dlg.open||away||scroll.active||!rows[current])return;
+    if(dlg.classList.contains('choosing-text')||!dlg.open||away||scroll.active||!rows[current])return;
     notice.hidden=true;
     const rect=rows[current].getBoundingClientRect(),box=lines.getBoundingClientRect();
     const long=rect.height>box.height*.8;
@@ -139,7 +139,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     }
     visual.update(f);
     if(away)notice.hidden=false;
-    else center(force);
+    else if(!dock.dataset.clock||!player.state.active)center(force);
     progress();
   }
   function progress(){
@@ -155,7 +155,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
     const s=player.state;
     if(!scroll.active&&!pending&&s.active&&!s.loading&&!s.failed){
       if(!away&&s.index>=0&&current!==s.index)mark(s.index,immediate);
-      else center(immediate||!reduced(),!immediate);
+      else if(immediate)center(true);
       progress();
     }
     if(!s.paused&&s.active&&!s.failed)tick=setTimeout(sync,140);
@@ -205,7 +205,7 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   stageInputs({dialog:dlg,surface:lines,signal,step:d=>go((pending?.i??current)+d),move:section,play:()=>player.toggle(),close:()=>close()});
   const observer=new ResizeObserver(()=>{
     cancelAnimationFrame(resizing);
-    resizing=requestAnimationFrame(()=>{if(!closed)center(true)});
+    resizing=requestAnimationFrame(()=>{if(!closed&&!dock.dataset.clock)center(true)});
   });
   dlg.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.target.closest('input,textarea,select,.menu')||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -222,5 +222,10 @@ export function lessonStage({course,lesson,player,script,titles,types,first=0,do
   dock.querySelector('.sound-row').prepend(jump);
   dlg.focus({preventScroll:true});
   observer.observe(lines);mark(clamp(first,0,rows.length-1),true);change();
-  return {close,change,cue,end,snapshot};
+  function wordView(i){
+    if(closed||current!==i||pending)return;
+    return {root:rows[i]?.lastElementChild,port:lines,literal:true,speaking:visual.speaking,
+      follow:!away&&!scroll.active&&!dlg.classList.contains('choosing-text')};
+  }
+  return {close,change,cue,end,snapshot,wordView};
 }

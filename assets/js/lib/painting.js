@@ -6,6 +6,7 @@ import {centers} from '../content/portrait-centers.js';
 import {paintingId} from './art-motion.js';
 import {storyFiles} from '../content/story-files.js';
 import {storyPrints} from '../content/story-prints.js';
+import {portrait} from './living/portrait.js';
 import {Living} from './living/engine.js';
 import {byImage,byChapter,previewKey,illustrated} from './folio.js';
 import {COURSE_PAINTINGS} from '../content/course-paintings.js';
@@ -214,7 +215,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   const pic=showFallback(h('img',{src:artUrl(key),alt,fetchpriority:priority,decoding:'async',draggable:'false',style:{objectPosition:artPosition(key)}}),key);
   const sky=h('canvas',{'aria-hidden':'true'});
   const el=h('div.illumination',{dataset:{art:key},style:{'--ink':state.tint},'aria-hidden':alt?null:'true'},pic,sky);
-  let raf=0,visible=false,closed=false,last=0,t=0;
+  let quiet,raf=0,visible=false,closed=false,last=0,t=0;
   let w=0,height=0,pw=0,ph=0,ox=0,oy=0,dpr=1,ctx=null;
   let io=null,ro=null,unsub=null;
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
@@ -251,6 +252,8 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       ox=clamp(target,w-pw,0);
     }
     oy=(height-ph)*center[1];
+    const view=quiet?.size(w,height,ratio);
+    if(view)({pw,ph,ox,oy}=view);
     if(pw<w-.01&&!fullHeight){
       pic.style.maskImage='linear-gradient(90deg,transparent,#000 26%)';
       pic.style.webkitMaskImage=pic.style.maskImage;
@@ -836,6 +839,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
   function run() {
     if(raf)cancelAnimationFrame(raf);
     raf=0;
+    if(el.dataset.portrait==='clean'||el.dataset.portrait==='waiting')return;
     if(living.state==='paused'&&!closed&&!reduced())return;
     const painted=living.state==='playing'&&(constellation||accent);
     const basic=living.state==='fallback';
@@ -855,7 +859,9 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
     mount(){
       if(closed||ro)return;
       pic.addEventListener('load',size);
+      quiet=portrait(el,key,living);
       ro=new ResizeObserver(size);ro.observe(el);
+      if(quiet&&el.closest('.verse-view'))ro.observe(el.closest('.verse-view'));
       if(animate){
         living.mount();
         io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;run();});
@@ -866,7 +872,7 @@ export function painting(key,{alt='',priority='high',animate=true,seed='',fullHe
       size();
     },
     destroy(){
-      closed=true;endTurn(el);living.destroy();run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
+      closed=true;quiet?.close();endTurn(el);living.destroy();run();pic.removeEventListener('load',size);ro?.disconnect();io?.disconnect();unsub?.();
       mq.removeEventListener('change',run);document.removeEventListener('visibilitychange',run);
       sky.width=sky.height=0;
     },

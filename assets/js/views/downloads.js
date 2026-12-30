@@ -35,7 +35,7 @@ export default async function view({query}){
     loadAllCourses(),inventory().catch(()=>({})),
     fetch(DATA_BASE+'manifest.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>({core:[],translations:{}}))
   ]);
-  let localCedar=staticHost&&await cedarReady();
+  let localCedar=await cedarReady();
   const all=[...packs.core,...Object.values(packs.translations).flat()];
   const allText=all.filter(([f])=>f.startsWith('text/'));
   const editions=availableTranslations().filter(t=>bibleTracks(t.id,0,1).length);
@@ -45,7 +45,7 @@ export default async function view({query}){
   let tr=editions.find(t=>t.id===query.get('tr'))?.id||editions.find(t=>t.id===localId())?.id||editions[0]?.id||'BSB';
   let course=courses.find(c=>c.id===query.get('course'))||courses[0];
   let kind=kinds.find(([k])=>k===query.get('kind'))?.[0]||(query.has('course')?'learn':'bible');
-  let c=0,voice=settings.lessonVoice==='cedar'?'cedar':'olive',human=settings.narratorBy?.[tr]!=='cedar',route='all',study='core';
+  let c=0,voice=settings.lessonVoice==='cedar'?'cedar':'olive',human=!['olive','cedar'].includes(settings.narratorBy?.[tr]),route='all',study='core';
   const requestVoice=query.get('voice');
   let theme=themes.find(([key])=>key===query.get('collection'))?.[0]||'';
   let galleryVoice=kind==='art'&&query.has('book')?(['cedar','olive'].includes(requestVoice)?requestVoice:voice):'none';
@@ -63,7 +63,7 @@ export default async function view({query}){
       'Keep this tab open while saving. Your browser can free storage when space runs low. Online videos and publisher players always require a connection.');
   const active=()=>!!currentDownload()?.busy||busy;
   const heading=h('header.pref-head',h('h1','Downloads'),h('div',
-    h('a.front-more',{href:'#/listen'},ic('headphones'),'Listen'),h('a.front-more',{href:'#/settings'},ic('settings'),'Settings')));
+    h('a.front-more',{href:'#/listen'},ic('headphones'),'Voices'),h('a.front-more',{href:'#/settings'},ic('settings'),'Settings')));
   const el=h('div.preferences.downloads',heading,h('div.download-grid',
     h('section.card.set-card',h('h2','Save for offline use'),tabs,fields,result,status,help),
     h('section.card.set-card',h('h2','On this device'),meter,savedRows)));
@@ -95,11 +95,11 @@ export default async function view({query}){
     fields.replaceChildren();
     let title='',note='',art='',paths=[],files=[],href='',galleryLabels=[];
     if(kind==='bible'){
-      fields.append(select('Translation',editions.map(t=>[t.id,t.id+' · '+t.name]),tr,id=>{tr=id;human=settings.narratorBy?.[tr]!=='cedar';draw()}));
+      fields.append(select('Translation',editions.map(t=>[t.id,t.id+' · '+t.name]),tr,id=>{tr=id;human=!['olive','cedar'].includes(settings.narratorBy?.[tr]);draw()}));
       const reader=bibleTracks(tr,b,c||1).find(t=>t.kind==='human'&&!t.remote);
       const usePerson=human&&reader;
       const name=tr==='YLT'?'LibriVox':tr==='KJV'?'Dan Wagner & guests':tr==='ASV'?'Ron Altman & guest':reader?.name;
-      const options=reader?[['human',name],['ai','Cedar · AI']]:[['ai','Cedar · AI']];
+      const options=staticHost?[['ai','Cedar & Olive · AI']]:reader?[['human',name],['ai','Cedar · AI']]:[['ai','Cedar · AI']];
       fields.append(select('Narrator',options,usePerson?'human':'ai',id=>{human=id==='human';draw()}));
       const chapters=bookFields();
       title=BOOKS[b].name+(c?' '+c:'')+' · '+tr;
@@ -224,10 +224,10 @@ export default async function view({query}){
     let fileDownloads=null,voicePack=null,extraBytes=0;
     if(staticHost&&kind==='bible'){
       paths=[];
-      note='Text and art with the Cedar reader for this book';
+      note='Text, art and both on-device voices for this book';
       voicePack={tr,book:BOOKS[b].id};
       extraBytes=localCedar?50000:110000000;
-      fileDownloads=h('p.download-tip',localCedar?'Cedar is installed. Saving this book includes its pronunciations.':'The first save installs Cedar for all translations. Select other books to keep their text and pronunciations on this device.');
+      fileDownloads=h('p.download-tip',localCedar?'The voice model is installed. Saving this book includes its pronunciations.':'The first save installs Cedar and Olive for all translations. Select other books to keep their text and pronunciations on this device.');
     }else if(staticHost&&(['learn','atlas','discover'].includes(kind)||kind==='art'&&paths.length)){
       const narrator=kind==='art'?galleryVoice:voice;
       const tracks=paths.filter(p=>p.startsWith('studio/lessons'));
@@ -311,9 +311,9 @@ export default async function view({query}){
         h('button.icon-btn',{'aria-label':'Remove '+label,disabled:active(),onclick:remove},ic('trash')));
     });
     if(localCedar)rows.unshift(h('div.download-row',
-      h('div',h('b','Cedar · AI'),h('small','On-device Bible reader')),
+      h('div',h('b','Cedar & Olive · AI'),h('small','On-device Bible voices')),
       h('button.btn',{disabled:active(),onclick:async()=>{
-        if(!confirm('Remove Cedar and saved pronunciations? Text and bookmarks stay on this device.'))return;
+        if(!confirm('Remove both voices and saved pronunciations? Text and bookmarks stay on this device.'))return;
         await forgetCedar();localCedar=false;refresh();
       }},'Remove voice')));
     if(!rows.length)rows.push(h('p.download-blank',ic('headphones'),'The audio you save here will appear in this list. Playback positions and study notes are kept separately.'));
@@ -326,7 +326,7 @@ export default async function view({query}){
       const [items,usage]=await Promise.all([collection(),storageInfo()]);
       if(ended||sequence!==version)return;
       saved=items;
-      if(staticHost)localCedar=await cedarReady();
+      localCedar=await cedarReady();
       meter.textContent=number(saved.size,'audio track')+(usage.usage?' · '+sizeLabel(usage.usage)+' in browser storage':'');
       draw();list();
     }catch{if(!ended)meter.textContent='Storage is unavailable in this browser.'}

@@ -214,7 +214,7 @@ function round(id,initial){
       if(play.active&&!play.paused)quiz?.stop();
       const button=reference?.querySelector('.pt-hear');
       if(!button)return;
-      const label=!play.active?'Listen':play.failed?'Retry':play.loading?'Loading…':play.paused?'Resume':'Pause';
+      const label=!play.active?'Narrate':play.failed?'Retry':play.loading?'Loading…':play.paused?'Resume':'Pause';
       button.replaceChildren(pic(label==='Pause'?'pause':'headphones'),label);
       button.disabled=play.loading;
     }
@@ -322,7 +322,7 @@ function round(id,initial){
     const play=h('button.pt-text.pt-hear',{disabled:true,onclick:()=>{
       if(player.state.active){player.toggle();return}
       quiz?.stop();player.excerpt(d.ref.v-1,d.ref.ve-1);
-    }},pic('headphones'),'Listen');
+    }},pic('headphones'),'Narrate');
     const refBody=h('div.pt-excerpt',{'aria-live':'polite'},'Loading passage…');
     reference.append(h('div.pt-ref-top',h('b',label+' · '+tr),play),refBody,
       h('div.pt-ref-bottom',link('Read chapter',refHref({b,c}),'book'),link('Atlas',chapterMap(b,c),'map')));

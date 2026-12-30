@@ -15,9 +15,9 @@ export default {
     'Tell the story in three minutes using details you can locate on the page'
   ],
   lessons:[
-    lesson('morning','What the Women Remember','Luke 24:8','Follow the spices across a chapter break and the first report back into the city.','tomb','dawn',11,[
-      text('It is still early. Someone has had to decide what to carry. By the time the women return, the most important thing they bring back will be something they had with them long before they set out.',
-        'Put three headings on a page. What did they see? What did they hear? What did they remember? Leave a little room below each question. We will come back to the same page on the road to Emmaus.'),
+    lesson('morning','What the Women Remember','Luke 24:8',"Why did the first witnesses bring spices to a tomb that was already empty?",'tomb','dawn',11,[
+      text("The road to Emmaus begins at a grave in Jerusalem. Jesus was executed by the Romans on a Friday. Women who had followed him from Galilee watched a man named Joseph lay his body in a rock tomb. They went home to prepare burial spices and rested on the Sabbath, the weekly day of rest.",
+        "At dawn on the first day of the week, they returned to finish what they had begun. Luke tells us what the women saw, then what they remembered. Both matter when two travelers later try to explain why they have lost hope."),
       scripture('Luke 23:49',['the women','from Galilee','watching'],'Take your place with the people standing at a distance. Before turning to the next scene, ask how long some of these witnesses have been traveling with Jesus.'),
       practice('Find two familiar names','Luke 8:1–3','Go back to the time when Jesus was traveling from place to place. List the named women. How are these travelers contributing to the journey?',
         'Mary Magdalene, Joanna and Susanna are named alongside others. Luke mentions both healing and the material support the women give out of their own resources.',
@@ -54,9 +54,9 @@ export default {
       ),
       reflect('Choose a detail you might once have skipped. How would the story of the morning change if Luke had left it out?')
     ]),
-    lesson('stranger','The Only One Who Doesn’t Know','Luke 24:18','Stand in three different places to hear one question. Try a speaking part on the road.','road','dust',13,[
-      text('Two people have just spent part of a walk discussing someone who has died. A third person joins them. What if only the reader knows the name of this third person?',
-        'Read the opening of the walk twice. On the first pass give yourself the same information as the two friends. On the second let the narrator tell you the name. Notice which words make you want to interrupt.'),
+    lesson('stranger','The Only One Who Doesn’t Know','Luke 24:18',"One traveler thinks the stranger knows nothing. Luke has already told us who knows the most.",'road','dust',13,[
+      text("Two of Jesus’ followers are leaving Jerusalem on the day the women found the tomb empty. They are headed for Emmaus, a village that Luke places about seven miles away in most surviving copies of his Gospel. The report from the tomb has reached them. They are still trying to make sense of it.",
+        "Luke names the person who joins them long before the travelers recognize him. So when Cleopas asks how a visitor could know so little about what happened in Jerusalem, we hear the question twice. We hear what Cleopas means and what he would mean if he could see who was beside him."),
       scripture('Luke 24:13–16',['That same day','two of them','Jesus Himself','their eyes'],'How many lines does Luke let us spend with the newcomer before telling us who He is? Whose recognition will have to wait?'),
       journey('emmaus',0,'Put a finger on the point of departure','Find Jerusalem and the village. Follow the line out and look for the length of the walk in Luke’s account. Use the village marker in the full atlas to compare possible sites.',
         'Identifying the exact site of Emmaus remains difficult. The direction of travel within the story is clear. These two are going away from the place where the others have heard the report.'),
@@ -90,9 +90,9 @@ export default {
       ),
       reflect('Write one line about the moment the friends stand still from the point of view of Cleopas. Then write a second line from the point of view of someone reading the Gospel. What can only the second person say so far?')
     ]),
-    lesson('hope','We Were Hoping','Luke 24:21','Put the travelers’ reply beside an old song, two people waiting in the temple and a question at the beginning of Acts.','temple','city',11,[
-      text('Say the words “We were hoping.” Let the silence after them do some work. What do you expect to follow? How does it sound if you change the verb to “We hope”?',
-        'The companions give the stranger a short account of several crowded days. At the center of the account comes a sentence that lets Him hear what they had wanted those days to mean.'),
+    lesson('hope','We Were Hoping','Luke 24:21',"What did the travelers expect Jesus to do for Israel, and why did the cross seem to rule it out?",'temple','city',11,[
+      text("The stranger on the road has asked why these two people are so sad. Cleopas and his companion tell him about a prophet whose words and actions carried authority. Then they explain what they had wanted from him. They had hoped he would redeem Israel.",
+        "For listeners who know Israel’s story, redemption has a history. God brought a people out of slavery in Egypt. In a land now ruled by Rome, the public execution of a hoped-for deliverer looks like a terrible ending. Notice where the travelers put their hope in relation to the reports about an empty tomb."),
       arrange('Rebuild their reply','Set the parts in the order the travelers give them. Keep their description of Jesus separate from what they say they wanted.',[
         ['A prophet in word and deed','Luke 24:19','Listen to the people in whose presence this description of Jesus holds good.'],
         ['A sentence of death','Luke 24:20','The companions name leaders and an outcome. How does that outcome affect the description you just heard?'],
@@ -133,9 +133,9 @@ export default {
       ),
       reflect('Imagine the stranger asked, “What would redemption have looked like to you?” Collect two phrases from Luke’s opening chapters that might help the travelers answer. Label the rest of your imagined reply as your own.'),
     ]),
-    lesson('scrolls','The Missing Reading List','Luke 24:27','Which passages did Jesus explain? Learn to test a connection without pretending to have a transcript of the walk.','scrolls','scroll',12,[
-      text('If you could slip a sheet of paper into a traveler’s pocket on this road, what would you want them to write down for you? Many readers would ask for a list of every passage Jesus explained.',
-        'Open the three verses that describe His answer. Try to build that list. Then mark the things you can learn even without it.'),
+    lesson('scrolls','The Missing Reading List','Luke 24:27',"Luke says Jesus explained the Scriptures. Which passages can we actually identify?",'scrolls','scroll',12,[
+      text("The two travelers have just given Jesus their account of his own death. For them, the cross ended a promising story. Jesus asks a question that turns their account around. What if suffering belonged in the story of God’s anointed king all along?",
+        "He begins with Moses and the prophets, a way of referring to Israel’s sacred writings. Luke tells us the scope of the lesson and what it concerned. He leaves out the list of passages. That gap gives us a useful way to test our reading. Which connections does Luke make elsewhere, and which ones are our own suggestions?"),
       observe('The scale of an answer','Luke 24:25–27','Find the word describing the speed of belief, the order of two events in a question and the place where the explanation begins.',[
         ['how slow are your hearts','What do the travelers already know? What might be slow even in people who remember a great deal?'],
         ['suffer these things and then to enter His glory','The order matters. The travelers have been talking as though death had interrupted the hope they shared. Where does suffering belong in this question?'],
@@ -175,9 +175,9 @@ export default {
       ),
       reflect('Choose one earlier passage and give two reasons for reading it alongside the road story. Then add a line telling a reader exactly where your confidence ends.')
     ]),
-    lesson('table','When the Guest Gives the Bread','Luke 24:30','Watch four actions at a table and compare them with two earlier meals. Who has become the host?','bread','light',12,[
-      text('There is a moment when the story could end with two grateful travelers watching a remarkable teacher disappear down the road. They have arrived. He seems ready to go on. Listen for the words that give the story a table.',
-        'As you read, give one hand to the travelers and the other to the stranger. When one side takes the initiative, turn that palm up. Watch what happens to your hands at the meal.'),
+    lesson('table','When the Guest Gives the Bread','Luke 24:30',"Two people invite a stranger in. By supper he is the one handing them bread.",'bread','light',12,[
+      text("The travelers reach Emmaus near evening. They have heard a stranger explain why the Messiah would suffer. They still have no idea that they have been talking with Jesus. He appears ready to walk on, so they urge him to stay.",
+        "Their invitation matters because the next discovery comes at a meal. The person who arrived as a guest takes the bread and distributes it. Luke has described those hands at work before. Set the verbs from this supper beside two earlier meals and listen for what the travelers might recognize."),
       observe('Two movements toward a house','Luke 24:28–30','Find the appearance that prompts an invitation, a reason for making it and the first thing the guest takes at the table.',[
         ['He seemed to be going farther','Luke chooses a word about how something looks. What questions does that leave open about the traveler’s intention?'],
         ['it is nearly evening','The travelers can give a good reason to stop walking. Keep hold of that reason when they make their next decision.'],
@@ -214,9 +214,9 @@ export default {
       ),
       reflect('Describe the painting in two sentences. Now remove every detail you learned only from the artist. Which changes brought you closer to Luke’s particular interests?')
     ]),
-    lesson('open','Eyes, Scriptures, Minds','Luke 24:32','Find a verb hiding in plain sight. Learn how a search can reveal a pattern and why an English search can miss it.','scroll','scroll',11,[
-      text('Imagine trying to tell the story with a single verb. You could make a good case for walking. You could tell it through the different things people see. Today we will follow a word that appears three times in the second half of the chapter.',
-        'Take three objects from your desk or place three marks on a page. Give one to a pair of eyes, one to the Scriptures and one to a mind. Find out what happens to each one.'),
+    lesson('open','Eyes, Scriptures, Minds','Luke 24:32',"What do a pair of eyes, a collection of writings and a mind have in common?",'scroll','scroll',11,[
+      text("Something odd happens at the Emmaus table. The travelers finally recognize Jesus just as he disappears from their sight. When they talk about it, they go back to something he did on the road, when they were still unable to recognize him.",
+        "Luke wrote in Greek. He uses the same verb for what happens to their eyes and what Jesus did with the Scriptures. He will use it once more when the group gathers in Jerusalem. Tracking a verb through different sentences lets us see a connection even when a translator chooses a different English phrase."),
       observe('At the table and on the road','Luke 24:30–32','Find two openings and a question about something that was already happening before the meal.',[
         ['their eyes were opened','The companions receive the ability to recognize the person at the table. Which earlier description of their eyes does this reverse?'],
         ['our hearts burning','The friends are remembering a feeling together. Does the account of the walk mention that feeling when it happens?'],
@@ -256,9 +256,9 @@ export default {
       ),
       reflect('Draw three open doors and write the object of one verb over each. Under each door write one question the sentence answers and one question that it leaves open.')
     ]),
-    lesson('return','The Second Walk','Luke 24:33','Hurry back to Jerusalem, trade news with the group and attend a meal with a very different menu.','gathering','city',11,[
-      text('It was nearly evening. The day was almost over. Those were good reasons to stop. The path between the village and Jerusalem has grown no shorter in the time it has taken to break bread.',
-        'Make room for the least convenient decision in the chapter. What has happened to make the friends use the remaining hours of the day like this?'),
+    lesson('return','The Second Walk','Luke 24:33',"Why walk back to Jerusalem on the very evening the travelers said it was too late to go on?",'gathering','city',11,[
+      text("A few hours earlier these two followers of Jesus left Jerusalem with news they could barely believe. Then they recognized Jesus at supper in Emmaus. Before the day is over, they decide to make the journey in reverse.",
+        "They expect to bring the others a story. When they reach the gathering, the others have news of their own about Simon, the disciple also called Peter. Pay attention to who gets to speak first. Luke is bringing several accounts of the same day together, and the next visitor will ask for something surprisingly ordinary to eat."),
       compare('Two decisions about the same evening',['A reason to stay','Luke 24:28–29'],['A reason to go','Luke 24:32–35'],[
         ['the day is almost over','that very hour','Could both statements be true at once? Imagine a change of intention taking place in the time between them.'],
         ['Stay with us','returned to Jerusalem','One decision concerns the welcome of a guest. The other brings a report to a gathering. What does each decision say about who else matters to the two friends?']
@@ -297,9 +297,9 @@ export default {
       ),
       reflect('Tell the difference between the two meals to someone who has heard only one of them. Use a detail about what Jesus’ hands do in each place.')
     ]),
-    lesson('witness','A Story That Starts Again','Luke 24:48','Finish Luke with a blessing. Then tell the whole Emmaus story to someone who has three minutes to listen.','city','dawn',12,[
-      text('What sort of ending would you write for two friends who have arrived home with news? One possibility would be to close the door and let the conversation go on without us. Luke opens the door very wide.',
-        'Read the final words spoken in the room as directions for taking a story somewhere else. Imagine a listener who has never seen this city, this village or this road. What will that person need to hear?'),
+    lesson('witness','A Story That Starts Again','Luke 24:48',"How does the road to a small village lead to an invitation for every nation?",'city','dawn',12,[
+      text("The two travelers have rejoined the disciples in Jerusalem. Jesus has shown the group his hands and feet and eaten in front of them. Now he returns to the subject he taught on the road, the relationship between his death, his resurrection and Israel’s Scriptures.",
+        "There is a new piece this time. The people in this room will be witnesses. The message of forgiveness is to go out from the very city where Jesus was killed. Luke’s next book, Acts, will follow it from here. What must the group understand before anyone sets out?"),
       observe('A widening circle','Luke 24:44–49','Find the name of a collection of songs, the city that comes first in the directions and an instruction that sounds like a delay.',[
         ['the Psalms','Compare the groups of writings named on the road. What might this added name invite a reader to open?'],
         ['beginning in Jerusalem','Underline the destination in the same sentence. Consider the distance between one room and that destination.'],

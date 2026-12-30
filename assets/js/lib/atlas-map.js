@@ -2,6 +2,7 @@
 // the 33°N standard parallel latitude is stretched to preserve local shape.
 import { h, clamp } from './dom.js';
 import { reduced } from './motion.js';
+import {raisedGround} from './earth.js';
 import { mapLight } from './living/relief.js';
 import { icon } from './icons.js';
 import { located, sites, nameOf } from './geography.js';
@@ -44,13 +45,19 @@ function segment(steps,i) {
   if (i<1 || steps[i][4]===false) return [];
   return [sites.get(steps[i-1][0]).point,...(steps[i][4]||[]),sites.get(steps[i][0]).point];
 }
-export function createRelief(root,{mini=false,onPick,interactive=true,inline=false}={}) {
+export function createRelief(root,{mini=false,onPick,interactive=true,inline=false,relief=false}={}) {
   const canvas=h('canvas.relief-canvas',interactive?{tabindex:0,role:'group','aria-label':'Bible places. Drag or use arrow keys to move. Plus and minus zoom. Press Home to fit. The place and journey lists provide text navigation.'}:{'aria-hidden':'true'});
   const base=h('canvas.relief-base',{'aria-hidden':'true'});
   const light=h('canvas.relief-light',{'aria-hidden':'true'});
-  const terrainContext=base.getContext('2d',{alpha:false});
-  const ctx=canvas.getContext('2d');
+  const terrainContext=base.getContext('2d',{alpha:false,willReadFrequently:true});
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  for(const layer of [base,canvas,light])layer.addEventListener('contextrestored',schedule);
   const weather=mapLight(root,base,light,mini);
+  const ground=raisedGround(root,base,schedule,mini);
+  let raised=relief;
+  const tilt=h('button.relief-tilt',{type:'button',title:'View 3D terrain','aria-label':'3D terrain','aria-pressed':String(raised),
+    onclick:()=>{raised=!raised;tilt.setAttribute('aria-pressed',String(raised));schedule()}},'3D');
+  if(interactive&&!mini)root.append(tilt);
   const scaleLabel=h('span.relief-scale',{'aria-hidden':'true'});
   const compass=h('div.relief-north',{'aria-hidden':'true',html:'<b>N</b><svg viewBox="0 0 32 34"><path fill="#fff9e5" d="M16 1 3 31l13-6 13 6Z"/><path fill="#17303a" d="M16 4v19l10 5Z"/></svg>'});
   const btn=(ic,label,action)=>h('button',{type:'button','aria-label':label,title:label,onclick:action,html:icon(ic)});
@@ -72,7 +79,8 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   const cancel=()=>{ animation=null; revealLeg=1; };
   const x=val=>w/2+(val-lon)*k;
   const y=val=>(hgt-inset)/2+(lat-val)*k*Y;
-  const unproject=(px,py)=>[lon+(px-w/2)/k,lat-(py-(hgt-inset)/2)/(k*Y)];
+  const pos=([u,v])=>[x(u),ground.y(y(v),u,v)];
+  const unproject=(px,py)=>[lon+(px-w/2)/k,lat-(ground.flatY(px,py)-(hgt-inset)/2)/(k*Y)];
   const level=()=> Math.min(fitPins?.k??85,85,Math.max(w/86,hgt/44/Y));
   const maxK = 4300;
   function bounds(lon,lat,k) {
@@ -92,7 +100,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   }
   function move(to,animate=true,leg=false,duration=740) {
     cancel();
-    if (!animate || reduced() || !interactive) apply(to);
+    if (!animate || reduced() || (!interactive&&!raised)) apply(to);
     else {
       const target=bounds(to.lon,to.lat,to.k);
       const travel=Math.hypot((target.lon-lon)*Math.min(k,target.k),(target.lat-lat)*Y*Math.min(k,target.k))/Math.max(w,hgt,1);
@@ -129,17 +137,20 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   function zoom(factor,px=w/2,py=(hgt-inset)/2,animate=true) {
     const [u,v]=unproject(px,py);
     const z=clamp((animation && px===w/2 ? animation.target.k:k)*factor,level(),maxK);
-    const a=u-(px-w/2)/z,b=v+(py-(hgt-inset)/2)/(z*Y);
+    const a=u-(px-w/2)/z,b=v+(ground.flatY(px,py)-(hgt-inset)/2)/(z*Y);
     manual=true;
     move({lon:a,lat:b,k:z},animate,false,260);
   }
   function currentArea() {
-    const [w0,n]=unproject(0,0),[e,s]=unproject(w,hgt);
+    const cy=(hgt-inset)/2,scale=ground.stride;
+    const w0=lon-w/(2*k),e=lon+w/(2*k);
+    const n=lat+cy/(scale*k*Y),s=lat-(hgt-cy)/(scale*k*Y);
     return {w:w0,s,e,n};
   }
   function terrain(area,ctx) {
     let plates='';
-    ctx.fillStyle=pinSet?'#202d35':'#163b51';ctx.fillRect(0,0,w,hgt);
+    ctx.fillStyle=pinSet?'#202d35':'#163b51';
+    ctx.fillRect(0,-hgt*2,w,hgt*5);
     if(pinSet&&(area.w< -13||area.e>73||area.n>50||area.s<6)){
       ctx.beginPath();
       for(let u=0;u<w+hgt;u+=18){ctx.moveTo(u,0);ctx.lineTo(u-hgt,hgt);}
@@ -193,7 +204,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
       ctx.fillStyle='rgba(238,237,215,.5)';ctx.fillRect(0,0,w,hgt);
     }
     if(base.dataset.terrain!==plates.trim())base.dataset.terrain=plates.trim();
-    weather.changed([lon,lat,k,inset,plates].join('/'),!!animation||pointer.size>0,showTerrain&&!!plates);
+    weather.changed([lon,lat,k,inset,plates].join('/'),!!animation||pointer.size>0,showTerrain&&!!plates&&!ground.shown);
     ctx.lineJoin=ctx.lineCap='round';
     const rank=k>180?12:k>80?7:k>40?4:2;
     for (const r of STREAMS) {
@@ -231,7 +242,16 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   function linework() {
     if (stops.length<2) return;
     for (let i=1;i<stops.length;i++) {
-      const pts=segment(stops,i).map(([u,v])=>[x(u),y(v)]);
+      const leg=segment(stops,i);
+      const pts=[];
+      for(let j=0;j<leg.length;j++){
+        if(j&&ground.shown){
+          const [a,b]=leg[j-1],[c,d]=leg[j];
+          const count=Math.min(100,Math.ceil(Math.hypot(a-c,(d-b)*Y)*k/8));
+          for(let n=1;n<count;n++)pts.push(pos([a+(c-a)*n/count,b+(d-b)*n/count]));
+        }
+        pts.push(pos(leg[j]));
+      }
       if (!pts.length) continue;
       const past=i<=step;
       path(pts,past?'#193743':'#fff9ebcf',past?5:3.8);
@@ -253,13 +273,13 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   function paintPlaces() {
     hits.length=0;
     const occupied=[];
-    if (interactive) occupied.push([w-66,0,w,hgt>430?119:55],[w-67,hgt-182,w,hgt],[0,hgt-45,129,hgt],[0,0,164,48],[w-206,hgt-33,w,hgt]);
+    if (interactive) occupied.push([w-(mini?66:114),0,w,57],[w-66,0,w,hgt>430?119:55],[w-67,hgt-182,w,hgt],[0,hgt-45,129,hgt],[0,0,164,48],[w-206,hgt-33,w,hgt]);
     const used=new Set(),omit=new Set();
     if(pinSet){
       // DOM buttons use the exact same projection on every frame as the
       // underlying terrain. Reserve their space before laying out place names.
       pinSet.forEach(({place,button})=>{
-        const u=x(place.point[0]),v=y(place.point[1]);
+        const [u,v]=pos(place.point);
         used.add(place.id);omit.add(nameOf(place));
         occupied.push([u-36,v-36,u+36,v+36]);
         button.style.transform='translate3d('+u.toFixed(2)+'px,'+v.toFixed(2)+'px,0) translate(-50%,-50%)';
@@ -271,7 +291,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     function add(p,priority) {
       if (!p?.point || used.has(p.id)||omit.has(nameOf(p))) return;
       used.add(p.id);
-      const u=x(p.point[0]),v=y(p.point[1]);
+      const [u,v]=pos(p.point);
       if (u<-10||u>w+10||v<-10||v>hgt+10) return;
       const hot=same(p,selected), strong=priority || hot;
       const r=hot ? (mini?7:11) : strong ? (mini?5:8) : mini?2.8:3.55;
@@ -335,7 +355,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     }
     if (!mini && showLabels) {
       for (const [name,a,b,lo,hi] of BODIES) {
-        const u=x(a),v=y(b);
+        const [u,v]=pos([a,b]);
         if (accepted.some(a=>a.p.name===name)||k<lo||k>hi || u<70||u>w-70||v<20||v>hgt-20) continue;
         ctx.font='italic 500 15px Fraunces, Georgia, serif';
         const bw=ctx.measureText(name).width/2;
@@ -365,9 +385,15 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     }
     hits.push(...accepted.filter(a=>!a.suppressed));
   }
+  let pendingSize=null;
   function draw(now) {
     frame=0;
     if (disposed||!w||!hgt) return;
+    if(pendingSize){
+      canvas.width=base.width=pendingSize.width;
+      canvas.height=base.height=pendingSize.height;
+      pendingSize=null;
+    }
     if (animation) {
       const {start,duration,origin:a,target:b,arc,leg}=animation;
       const p=reduced()?1:clamp((now-start)/duration,0,1);
@@ -379,8 +405,13 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     }
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.clearRect(0,0,w+1,hgt+1);
-    terrainContext.setTransform(ratio,0,0,ratio,0,0);
-    terrain(currentArea(),terrainContext);linework();paintPlaces();
+    const cy=(hgt-inset)/2;
+    ground.prepare({k,lon,lat,w,h:hgt,cy},raised&&showTerrain&&!pinSet,now);
+    const stride=ground.stride;
+    terrainContext.setTransform(ratio,0,0,ratio*stride,0,cy*(1-stride)*ratio);
+    terrain(currentArea(),terrainContext);
+    ground.render(!!animation||pointer.size>0||ground.amount>0&&ground.amount<1);
+    linework();paintPlaces();
   }
   function resize() {
     if (disposed) return;
@@ -389,7 +420,12 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     w=Math.round(r.width);hgt=Math.round(r.height);
     if (!w||!hgt) return;
     ratio=Math.min(window.devicePixelRatio||1,mini?2:2.3,Math.sqrt(6800000/(w*hgt)));
-    canvas.width=base.width=Math.round(w*ratio);canvas.height=base.height=Math.round(hgt*ratio);
+    const width=Math.round(w*ratio),height=Math.round(hgt*ratio);
+    // Resizing clears an opaque canvas to black. Commit the new dimensions
+    // and draw them in one animation frame, including after a sheet resize.
+    if(canvas.width!==width||canvas.height!==height){
+      pendingSize={width,height};
+    }else pendingSize=null;
     weather.resize(w,hgt);
     if (!was||!manual||pinSet) {
       if (focus) fit(focus.pts,{...focus,animate:false});
@@ -438,13 +474,13 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
       pointer.set(e.pointerId,[u,v]);
       const after=pinch();
       if (before && after) {
-        lon-=(after.u-before.u)/k;lat+=(after.v-before.v)/k/Y;
+        lon-=(after.u-before.u)/k;lat+=(after.v-before.v)/k/Y/ground.pitch;
         zoom(after.d/before.d,after.u,after.v,false);
       } else {
         if (!wind.moved && Math.hypot(u-wind.start[0],v-wind.start[1])>5)wind.moved=true;
         if (!wind.moved)return;
         manual=true;
-        apply({lon:lon-(u-u0)/k,lat:lat+(v-v0)/k/Y,k});
+        apply({lon:lon-(u-u0)/k,lat:lat+(v-v0)/k/Y/ground.pitch,k});
         schedule();
       }
     });
@@ -483,7 +519,7 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
   }
   return {
     configure({places=[],selection=null,journey=null,index=0,alternatives=[],mode='all',view=null,animate=true,pins=null}={}) {
-      pinSet=pins;fitPins=null;
+      pinSet=pins;fitPins=null;tilt.hidden=!!pins;
       if(pins)for(const {button} of pins)button.hidden=true;
       pinLayer.replaceChildren(...(pins||[]).map(p=>p.button));
       root.classList.toggle('quiz-in-view',!!pinSet);
@@ -514,7 +550,9 @@ export function createRelief(root,{mini=false,onPick,interactive=true,inline=fal
     get visible(){return hits.map(h=>h.p);},
     get camera(){return {lon,lat,k};},
     destroy(){
-      disposed=true;ro.disconnect();weather.destroy();cancelAnimationFrame(frame);
+      disposed=true;ro.disconnect();
+      for(const layer of [base,canvas,light])layer.removeEventListener('contextrestored',schedule);
+      weather.destroy();ground.close();cancelAnimationFrame(frame);
       for (const img of images.values()) img.removeEventListener('load',schedule);
       root.replaceChildren();pointer.clear();images.clear();
     },

@@ -1,15 +1,15 @@
-import {chooseText,cancelText} from '../lib/text-marks.js';
+import {wordWindow} from '../lib/word-window.js';
+import {chooseText,cancelText,word as tappedWord} from '../lib/text-marks.js';
 import {immerseBadge} from '../lib/immersive-controls.js';
 import {holdScene,revealScene} from '../lib/scene-turn.js';
 import {navPair} from '../lib/navigation.js';
 import {verseRail,verseScroller,enterChapter} from '../lib/verse-rail.js';
 import {chapterSwipe} from '../lib/page-turn.js';
-import {phraseLabel,senseInVerse} from '../lib/word-meaning.js';
+import {phraseLabel} from '../lib/word-meaning.js';
 import {traditionAt} from '../lib/traditions.js';
 import {shareSelection} from '../lib/share-verses.js';
 import {verseLink,linkedVerses} from '../lib/verse-message.js';
-import {studyRef,studyToken,numbering,compareLines,printedLast} from '../lib/numbering.js';
-import {entryHref} from '../lib/word-tools.js';
+import {numbering,compareLines,printedLast} from '../lib/numbering.js';
 import { readingLayout, readingControls, applyReading, studyDivider } from '../lib/reading.js';
 import {readingAt,learningHref} from '../lib/reading-notes.js';
 import { peek } from '../lib/living/peek.js';
@@ -23,15 +23,11 @@ import { makePopover } from '../lib/popover.js';
 // The reader: chapter text, parallel translations, interlinear, and the study panel.
 import { h, esc, $, $$, debounce, clamp, plural } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { BOOKS, SECTIONS, bookIndex, parseRef, formatRef, refHref, gv, nextChapter, prevChapter, verseCount, strongLabel } from '../lib/ref.js';
+import { BOOKS, SECTIONS, bookIndex, parseRef, formatRef, refHref, gv, nextChapter, prevChapter, verseCount } from '../lib/ref.js';
 import { addToNote } from '../lib/notebook.js';
-import { translation, availableTranslations, isAvailable, getChapter, getOrig, getLex, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
+import { translation, availableTranslations, isAvailable, getChapter, getXrefs, getPassage, loadOrigBook } from '../lib/bible.js';
 import { state, settings, setSetting, subscribe, HL_COLORS, setHighlight, setNote, toggleBookmark, pushHistory, markRead, lastRead, rememberVerse, rememberedVerse, addMemoryCard } from '../lib/store.js';
-import { parseMorph, lexPos } from '../lib/morph.js';
 import { animate, stagger, reduced, burstFrom } from '../lib/motion.js';
-import {STORIES} from '../content/word-stories.js';
-import {studyLabel} from '../lib/word-pairs.js';
-import {notesAt,leadNote} from '../lib/reading-notes.js';
 import { toast, copyText, openPicker, openPalette, loading, errorBox } from '../lib/ui.js';
 import { bibleTracks, humanAvailable, officialAudio, trackType } from '../lib/audio.js';
 import {queueAt,queueBanner,addToPlaylist,selectedParts} from '../lib/playlist.js';
@@ -74,7 +70,7 @@ export default async function reader(ctx) {
   const trBtn = h('button.tool-btn.tr-btn', { 'aria-label': 'Translation', onclick: (e) => trMenu(e.currentTarget, false) });
   const parBtn = h('button.tool-btn', { 'aria-label': 'Parallel translation', title: 'Compare side by side', onclick: (e) => trMenu(e.currentTarget, true) });
   const ilBtn = h('button.tool-btn', { 'aria-label': 'Interlinear', title: 'Hebrew / Greek word by word (I)', html: `${icon('lang')}<span>Original</span>`, onclick: () => setInterlinear(!interlinear) });
-  const listenBtn = h('button.tool-btn', { 'aria-label': 'Listen', title: 'Listen', html: icon('volume'), onclick: () => listen() });
+  const listenBtn = h('button.tool-btn', { 'aria-label': 'Narrate', title: 'Narrate this chapter', html: icon('volume'), onclick: () => listen() });
   const typeBtn = h('button.tool-btn', { 'aria-label': 'Text settings', title: 'Text settings', html: icon('type'), onclick: (e) => typeMenu(e.currentTarget) });
   const panelBtn = h('button.tool-btn', { 'aria-label': 'Study panel', title: 'Study panel (S)', html: icon('panel'), onclick: () => togglePanel() });
   const moreBtn = h('button.tool-btn.read-more', { 'aria-label':'More reading tools', html:icon('sliders'), onclick:e=>readerTools(e.currentTarget) });
@@ -234,6 +230,14 @@ export default async function reader(ctx) {
         if(token!==loadToken)return;
         const target = $(`[data-v="${fv}"]`, chapterEl);
         centerVerse(target,reduced()||initial?'instant':'smooth');rail.indicate(fv);
+        if(cx.query.get('pick')==='1'){
+          const query=new URLSearchParams(cx.query);
+          query.delete('pick');
+          readingHash=location.hash.split('?')[0]+(query.size?'?'+query:'');
+          history.replaceState(history.state,'',readingHash);
+          const anchor=$('.sel-more',selBar);
+          if(anchor)moreVerses(anchor,selectedList());
+        }
         for (const i of sel) $(`[data-v="${i}"]`, chapterEl)?.classList.add('flash');
       }));
       if(mounted)revealVerse();else afterMount=revealVerse;
@@ -403,7 +407,7 @@ export default async function reader(ctx) {
   }
 
   // ---------------------------------------------------------------- selection
-  let alternateText=false;
+  let alternateText=false,pickedWord=null;
   function paintSelection() {
     $$('.v', chapterEl).forEach((n) => { const v = +n.dataset.v; n.className = n.className.replace(/\b(hl(-\w+)?|has-note|has-mark|sel|active)\b/g, '').replace(/\s+/g, ' ').trim(); const extra = verseClasses(v); if (extra) n.className += ` ${extra}`; if (v === active) n.classList.add('active'); });
   }
@@ -414,6 +418,9 @@ export default async function reader(ctx) {
     if (window.getSelection()?.toString().length > 1) return;
     const v = +vn.dataset.v;
     alternateText=!!e.target.closest('.vcell.alt');
+    const line=e.target.closest('.vt');
+    const piece=line&&!alternateText&&e.detail!==0?tappedWord(line,e):null;
+    pickedWord=piece&&piece.text.length<49&&!/\s/u.test(piece.text)?{text:piece.text,a:piece.a,z:piece.z,b,c,v,tr:settings.translation}:null;
     if (w) { sel = new Set([v]); active = v; tab = 'words'; activeWord = +w.dataset.w; openPanel(); }
     else if (sel.has(v) && active === v) { sel.delete(v); active = sel.size ? [...sel].pop() : null; }
     else { if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !matchMedia('(hover: none)').matches) sel = new Set(); sel.add(v); active = v; activeWord = null; }
@@ -485,7 +492,10 @@ export default async function reader(ctx) {
     const playTitle='Listen from verse '+list[0]+(clip?' or play selection':'');
     selBar.replaceChildren(
       h('div.sel-mode-row',
-        h('span.sel-count',list.length>1?list.length+' verses':'Verse '+list[0]),
+        list.length===1?h('button.sel-word',{title:'Study a word','aria-label':'Study a word',onclick:()=>{
+          active=list[0];tab='words';openPanel();renderPanel();
+        }},symbol('lang'),h('span',pickedWord&&pickedWord.v===list[0]&&pickedWord.b===b&&pickedWord.c===c?pickedWord.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')||'Words':'Words')):
+          h('span.sel-count',list.length+' verses'),
         h('button.sel-more',{type:'button',onclick:e=>moreVerses(e.currentTarget,list)},'More verses'),
         h('button.sel-text',{type:'button',onclick:()=>textSelection(list)},'Select text')),
       h('span.sel-label', list.length === 1 ? formatRef(selectionRef(), { short: true }) : `${list.length} verses`),
@@ -608,7 +618,7 @@ export default async function reader(ctx) {
         panelStudy=studyGuide({b,c,verse:ref.v});
         panelBody.replaceChildren(panelStudy.el,content);
       }else panelBody.replaceChildren(content);
-      if(tab==='xref'||tab==='words'||tab==='compare'){
+      if(tab==='xref'||tab==='compare'){
         const topic=readingAt(ref)?.[1];
         panelBody.prepend(h('a.pv-teaser',{href:learningHref(ref,settings.translation)},artThumb(passageArt(ref)),
           h('span',h('small','Verse context'),h('b',topic||'Compare interpretations')),symbol('chev-r')));
@@ -631,48 +641,12 @@ export default async function reader(ctx) {
     return wrap;
   }
 
-  async function wordsTab(ref) {
-    const words = await getOrig(b, c, ref.v,settings.translation);
-    const greek = b >= 39;
-    if (!words.length) return h('div.study-empty', h('p', 'No original-language data for this verse.'));
-    const detail = h('div.word-detail');
-    const row = h('div.il-row.panel-words', { dir: greek ? 'ltr' : 'rtl' });
-    const show = async (i) => {
-      activeWord = i;
-      $$('.il-w', row).forEach((n, j) => n.classList.toggle('on', j === i));
-      const w = words[i];
-      detail.replaceChildren(loading(''));
-      const lex = w[3] ? await getLex(w[3]).catch(() => null) : null;
-      if (activeWord !== i) return;
-      const address=studyRef(ref,settings.translation,i);
-      const story=STORIES[lex?.id||w[3]]?.find(([label])=>{
-        const a=parseRef(label);return a&&a.b===address.b&&a.c===address.c&&a.v===address.v;
-      });
-      const note=leadNote(await notesAt(address),studyToken(ref,settings.translation,i));
-      if(activeWord!==i)return;
-      const sense=senseInVerse(lex,w,story);
-      const alternatives=(lex?.x||[]).map(([g])=>studyLabel(g)).filter(g=>g&&g.toLowerCase()!==sense?.toLowerCase()).slice(0,4);
-      const plain=(lex?.d||'').replace(/<br[^>]*>/gi,' · ').replace(/<[^>]+>/g,'').trim();
-      detail.replaceChildren(h('div.wd-card', { 'data-color': greek ? 'lapis' : 'gold' },
-        h('div.wd-top', h(`div.wd-lemma.${greek ? 'grk' : 'heb'}`, lex?.w || w[0]), h('div', h('div.wd-tl', lex?.t || w[1]), h('div.wd-gloss',sense))),
-        h('dl.wd-facts',
-          h('dt', 'In this verse'), h('dd', h(`span.${greek ? 'grk' : 'heb'}`, w[0]), ` — “${phraseLabel(w)||"joined to the phrase"}”`),
-          h('dt', 'Grammar'), h('dd', parseMorph(w[4], w[3]) || '—'),
-          w[3] ? [h('dt', 'Strong’s'), h('dd', `${strongLabel(w[3])}${lex?.m ? ` · ${lexPos(lex.m)}` : ''}`)] : null,
-          lex?.n ? [h('dt', 'Used'), h('dd', `${plural(lex.n, 'time')} in ${plural(lex.verses.length, 'verse')}`)] : null),
-        story?.[2]?h('p.wd-def',story[2]):null,
-        note?.[3]?h('details.wd-def',h('summary','Translator’s note'),h('p',note[3])):null,
-        alternatives.length?h('p.wd-def',h('b','Other uses · '),alternatives.join(' · ')):null,
-        plain?h('details.wd-def',h('summary','Dictionary entry'),h('p',plain)):null,
-        w[5] ? h('p.wd-note', 'This word appears in the traditional Greek text used by the KJV. Greek editions differ here.') : null,
-        w[3] ? h('a.btn.btn-accent.btn-sm', { href:entryHref(lex?.id||w[3],formatRef(studyRef(ref,settings.translation,i)),settings.translation,studyToken(ref,settings.translation,i)), html: `<span>Full word study</span>${icon('arrow-r')}` }) : null));
-      animate(detail.firstChild, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
-    };
-    words.forEach((w, i) => row.append(h(`button.il-w${w[5] ? '.tr-only' : ''}`, { dir: 'ltr', 'data-in': '', onclick: () => show(i) }, h(`span.${greek ? 'grk' : 'heb'}`, w[0]), h('em', w[1]), h('small', phraseLabel(w) || '·'))));
-    const wrap = h('div.words-tab', h('p.study-hint', `${greek ? 'Greek' : 'Hebrew'} word by word. Tap a word.`), row, detail);
-    const firstContent = words.findIndex((w) => w[3] && !/^(H0853|G3588|G2532)$/.test(w[3]));
-    show(activeWord != null && words[activeWord] ? activeWord : Math.max(0, firstContent));
-    return wrap;
+  async function wordsTab(ref){
+    const tr=settings.translation;
+    const selected=pickedWord?.v===ref.v&&pickedWord?.b===b&&pickedWord?.c===c&&pickedWord?.tr===tr?pickedWord:null;
+    const ticket=panelToken;
+    return wordWindow({ref,tr,at:activeWord,selected,verse:verses[ref.v-1]||'',
+      onChange(i){if(ticket===panelToken)activeWord=i}});
   }
 
   async function compareTab(ref) {
@@ -886,7 +860,7 @@ export default async function reader(ctx) {
     speaking=play.active;rail?.schedule();
     cinema?.change();
     if(play.active&&!play.paused)panelStudy?.stop();
-    const action=play.active?(play.embedded?'Close audio':play.paused?'Play':'Pause'):'Listen';
+    const action=play.active?(play.embedded?'Close audio':play.paused?'Play':'Pause'):'Narrate';
     listenBtn.classList.toggle('on',speaking);
     listenBtn.title=action+' · '+settings.translation;
     listenBtn.setAttribute('aria-label',action);

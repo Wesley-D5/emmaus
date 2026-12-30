@@ -105,7 +105,7 @@ export function lessonTranscript({modal,body,search,script,player,timing,here,ti
       chosen=i;
     }
     at.style.setProperty('--read-to',((chosen+1)/rows.length).toFixed(5));
-    if(following&&(i>=0||chosen>0))align(chosen,instant);
+    if(following&&(i>=0||chosen>0)&&(instant||!player.dock.dataset.clock))align(chosen,instant);
     state(player.state);
   }
   function filter(){
@@ -140,6 +140,10 @@ export function lessonTranscript({modal,body,search,script,player,timing,here,ti
   follow(true);
   cue(player.state.active?player.state.index:-1,true);
   return {cue,state,
+    wordView(i){
+      if(closed||rows[i]?.hidden)return;
+      return {root:rows[i]?.lastElementChild?.lastElementChild,port:body,literal:true,follow:following};
+    },
     times(data){rows.forEach((row,i)=>{row.firstChild.textContent=fmtTime(data.m[i])})},
     destroy(){
       closed=true;cancelAnimationFrame(jumpFrame);

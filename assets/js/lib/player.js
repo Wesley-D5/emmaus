@@ -120,7 +120,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     label.classList.toggle('verse-link',!!item?.verseView&&!dock.closest('dialog'));
     updateCueLabel();
     const resume=!active&&saved() && item?.startAt?.()==null ? saved():null;
-    const word=active?action:resume?'Resume':gallery?'Play art tour':'Listen';
+    const word=active?action:resume?'Resume':gallery?'Play art tour':'Narrate';
     mainPlay.replaceChildren(h('i',{html:icon(active&&isEmbed()?'x':!active||paused?'play':'pause')}),h('span',word));
     const title=(item?.title||'')+(resume?' at '+fmtTime(resume.pos):'');
     rename(mainPlay,word+' '+title);
@@ -455,8 +455,8 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
       if(!live())return;
       if(ok)return render();
       needsPack=true;
-      voiceMessage='Get Cedar for this device';
-      retry.replaceChildren(h('span','Cedar reads all 11 translations on this device. The first download is about 110 MB. Your text stays here.'),
+      voiceMessage='Get '+track.name+' for this device';
+      retry.replaceChildren(h('span',track.name+' can read all 11 translations on this device. The voice pack is about 110 MB. Your text stays on this device.'),
         h('button',{onclick:()=>{if(!silent)openListeningSession();render()}},'Download & play'),
         h('button',{onclick:()=>stop(false,false)},'Cancel'));
       notify();
@@ -739,7 +739,7 @@ export function narrationPlayer({root,lesson=false,journey=false,gallery=false,o
     cueProgress(i){
       if(!active||!duration||!info||i<0||marks[i]==null)return null;
       const seconds=time(),span=(marks[i+1]??duration)-marks[i];
-      return {seconds,fraction:clamp((seconds-marks[i])/Math.max(.04,span),0,1)};
+      return {seconds,span,elapsed:seconds-marks[i],hash:info.sha256,fraction:clamp((seconds-marks[i])/Math.max(.04,span),0,1)};
     },
     get sync(){return sync();},closeMenu:()=>menu.close(),
     get wordTiming(){return !!info?.w;},get postscript(){return info?.postscript;},

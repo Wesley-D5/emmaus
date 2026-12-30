@@ -33,7 +33,7 @@ function spotlight(c,resuming=false){
       h('p',resuming?c.title:c.subtitle),
       h('div.school-actions',
         h('a.btn.school-primary',{href:resuming?lessonHref(c,l,'continue'):link},resuming?'Continue learning':'Explore course',ic('arrow-r')),
-        h('a.btn.school-secondary',{href:lessonHref(c,l,'listen')},ic('headphones'),'Listen')),
+        h('a.btn.school-secondary',{href:lessonHref(c,l,'listen')},ic('headphones'),'Narrate')),
     )),
   };
 }

@@ -13,9 +13,9 @@ export default {
     'Explain why a genealogy can be the climax of a story'
   ],
   lessons:[
-    lesson('two-directions','Which Way Is Home?','Ruth 1:16–17','Listen to the same road described as a return, a goodbye and a beginning.','road','dust',10,[
-      text('You are standing at the fork in a road. The woman you love has just told you to leave. She is crying. She has kissed you, called you her daughter and prayed for your future. Everything in your life until this morning is behind you. Ahead is a town where everyone will know you as a foreigner.',
-        'Hold that picture for a moment. Whose decision did you just imagine? There are two young women on this road. For a little while the story gives them the same answer.'),
+    lesson('two-directions','Which Way Is Home?','Ruth 1:16–17',"Three widows share a road. Only one of them calls the place at the far end home.",'road','dust',10,[
+      text("A famine sent a family from Bethlehem in Judah across the Dead Sea region to Moab. Now the famine has ended, but the family has changed. Naomi’s husband and both her sons have died. The women walking beside her are the Moabite women her sons married, Orpah and Ruth.",
+        "Naomi has heard that there is food again in Bethlehem. For her, going back means living among her people. For Ruth and Orpah, it means leaving theirs. That difference gives a surprisingly ordinary word its force. Who can go home if the three stay together?"),
       heading('First count the people','Listen for a change'),
       scripture('Ruth 1:1–5',['two sons','was left','without'],'Read the five verses again, this time pausing after every name.'),
       text('A hungry household travels from Bethlehem to Moab. The first sentence calls the traveler “a certain man.” He is soon named, along with his wife and sons. Then, almost as quickly, the sentences begin to subtract. When Elimelech dies, we learn who is left with Naomi. At the end of verse five we learn who she is left without.',
@@ -51,9 +51,9 @@ export default {
       reflect('Choose a person in this chapter. What is one thing the narrator tells you about them, and one thing you would still like to ask them?')
     ]),
 
-    lesson('field','A Field with Room at the Edges','Ruth 2:12','Find the difference between being free to gather grain and being safe enough to gather it.','harvest','garden',11,[
-      text('How long would it take you to notice that somebody was quietly helping you? Imagine following a line of harvesters. You stoop, pick a few heads of grain off the ground, take several steps, stoop again. A little later you find a whole stalk. Then another. Somebody up ahead has started pulling grain out of bundles.',
-        'You and I get to overhear the order. The narrator never says that Ruth does. In this chapter, one of the best questions we can ask of any detail is, “Who knows this yet?”'),
+    lesson('field','A Field with Room at the Edges','Ruth 2:12',"Ruth has permission to pick up grain. What will make the field safe enough for her to use it?",'harvest','garden',11,[
+      text("Ruth and Naomi reach Bethlehem just as the barley harvest begins. That is good news for a town. It still leaves the two widows with a problem. The grain in the fields belongs to other households.",
+        "Israel’s law told landowners to leave some of the crop for poor people and foreigners. Gathering what the harvesters left behind was called gleaning. It required a stranger to walk right into someone else’s workplace. Ruth does that, and the first question the owner asks is whose young woman she is. What happens to her depends on what he does with the answer."),
       gallery('harvest','Look across the field','A woman gathers grain behind a line of workers. A path climbs toward the town beyond them.',
         'Explore three parts of this imagined scene. Follow a handful of barley from the field to a home. Which details can you confirm in the text?',[
           [86,84,'At ground level','Ruth 2:2','The first proposal comes from Ruth. She asks Naomi for permission to go out and glean. Picture the repeated movement from walking to bending.'],
@@ -95,9 +95,9 @@ export default {
       reflect('Which small practical decision in this chapter most changed Ruth’s day? Imagine the same day without it.')
     ]),
 
-    lesson('midnight','The Question at Midnight','Ruth 3:9','Follow a word from a bird’s wing to the edge of a cloak. Listen for the moment Ruth goes beyond her instructions.','stars','stars',11,[
-      text('Two people have a plan for Ruth. One describes it at home before nightfall. The other describes it at the threshing floor after midnight. The difference is easy to miss because a storyteller has just assured us that Ruth did everything she was told.',
-        'Our task is to compare the instructions with the event. Keep a finger on the final clause of Naomi’s plan. When the scene takes place, who actually tells whom what to do?'),
+    lesson('midnight','The Question at Midnight','Ruth 3:9',"Why does Ruth ask a man to spread a wing over her? The answer starts in the barley field.",'stars','stars',11,[
+      text("The harvest has fed two widows for a season. When the work ends, Ruth and Naomi still need a lasting home. Naomi knows that Boaz, the man whose workers protected Ruth, belongs to her late husband’s extended family. He will be spending the night where the grain is being separated from the chaff.",
+        "At that threshing floor Ruth makes a request of her own. Earlier, Boaz prayed that the God of Israel would shelter her under his wings. Now the same Hebrew word for wing turns up in the middle of her request. Listen for the part Boaz himself could play in answering his prayer."),
       heading('The promised place of rest','Listen for an old prayer'),
       compare('From asking to seeking',['On the road','Ruth 1:9'],['At home','Ruth 3:1'],[
         ['find rest','a resting place','Both speeches are about security in a household. The first is a prayer. The second proposes action.'],
@@ -136,9 +136,9 @@ export default {
       reflect('Describe an occasion when someone asked you to put one of your good wishes into practice. Which part of this scene gives you language for it?')
     ]),
 
-    lesson('the-gate','A Sandal Changes Hands','Ruth 4:9–10','Take a seat with the elders. Find the sentence that reverses a decision, then ask why the man protecting his own name goes unnamed.','scroll','city',10,[
-      text('Imagine arriving at the city gate just in time to hear a man say, “I will redeem it.” You hurry home to tell Naomi. What would you have to tell her if you waited two more verses?',
-        'The close of chapter three has given a private promise a public problem. There is someone ahead of Boaz. Our first task is to stay at the gate long enough to hear the entire offer.'),
+    lesson('the-gate','A Sandal Changes Hands','Ruth 4:9–10',"Why does a man agree to help Naomi, then change his mind in front of ten witnesses?",'scroll','city',10,[
+      text("Boaz wants to help Ruth and Naomi. First he must speak to a relative with a closer claim to Naomi’s family property. In a small town, the entrance through the city wall is a good place to find a neighbor and gather witnesses. That is where Boaz sits down.",
+        "He brings up a field that belonged to Naomi’s husband. The relative is ready to take responsibility for it. Then Boaz mentions Ruth and the name of her dead husband. Listen to what the man says he fears losing. It explains why a family’s future can turn on a public conversation about land."),
       heading('Who needs to be in the room?','Take your seat'),
       arrange('Call the witnesses','Put the preparations and the opening offer in the order the narrator gives them.',[
         ['Boaz sits at the gate','Ruth 4:1','He chooses a place where the relative will pass.'],
@@ -180,9 +180,9 @@ export default {
       reflect('Choose one detail from the meeting that you would want to keep in a stage production. What would an audience miss if it were left out?')
     ]),
 
-    lesson('a-child','The Last Name on the Page','Ruth 4:17','Watch the neighbors tell the ending, then follow ten names back to the book’s opening line.','harvest','dawn',10,[
-      text('Here is a small experiment. Suppose a friend asks what happens at the end of Ruth. You say, “Boaz and Ruth have a son.” Your friend checks the text and finds a group of women declaring that Naomi has had a son. Have they got the wrong mother?',
-        'We have reached a chapter in which several people get to say what a birth means. Rather than choosing the one sentence that sounds most like a birth announcement in our town, give every speaker a turn.'),
+    lesson('a-child','The Last Name on the Page','Ruth 4:17',"A child is born to Ruth. Why do the neighbors say a son has been born to Naomi?",'harvest','dawn',10,[
+      text("When Naomi returned to Bethlehem after burying her husband and sons, she told the women of the town that she had come back empty. Those women speak again when Ruth and Boaz have a son. This time Naomi has the baby in her arms.",
+        "The neighbors know this child will matter to the woman holding him. The narrator knows something else. Three names at the end of the story connect a family that almost disappeared with the future of Israel. Watch how far the story travels without leaving the room."),
       scripture('Ruth 4:13–17',['she gave birth','said to Naomi','your daughter-in-law','on her lap','they named him Obed']),
       layers('Widen the circle',[
         ['Ruth','Ruth 4:13','The narrator names the marriage, the conception and the birth. The LORD is explicitly credited with enabling conception.'],

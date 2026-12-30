@@ -20,7 +20,7 @@ export default async function view({params}){
     h('h1',c.title),h('p',c.subtitle),
     h('div.school-actions',
       h('a.btn.school-primary',{href:lessonHref(c,next,'continue')},heading,ic('arrow-r')),
-      h('a.btn.school-secondary',{href:lessonHref(c,next,'listen')},ic('headphones'),position(c,next)?'Resume audio':'Listen'),pin(c,undefined,false)),
+      h('a.btn.school-secondary',{href:lessonHref(c,next,'listen')},ic('headphones'),position(c,next)?'Resume audio':'Narrate'),pin(c,undefined,false)),
     begun?h('div.school-next',p.pct===100?'All lessons complete':'Up next · '+next.title):null));
   const gallery=c.lessons.flatMap(l=>l.blocks).find(b=>b.type==='gallery'&&b.art===artOf(c));
   hero.append(expandArt(artOf(c),{...gallery,title:c.title}));
@@ -31,7 +31,7 @@ export default async function view({params}){
     const done=lessonDone(c.id,l.id),current=!done&&l.id===next.id;
     const score=state.courses[c.id]?.quiz?.[l.id],audio=position(c,l),time=h('time');
     durations.push({l,time});
-    const label=audio?'Resume audio':'Listen';
+    const label=audio?'Resume audio':'Narrate';
     return h('li.school-unit',{class:current?'now':done?'done':''},
       h('a.school-unit-link',{href:lessonHref(c,l,'continue')},
         h('div.school-unit-thumb',artThumb(artOf(c,l)),h('span',done?ic('check'):String(i+1).padStart(2,'0'))),

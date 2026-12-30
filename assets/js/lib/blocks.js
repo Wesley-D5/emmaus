@@ -267,7 +267,7 @@ B.thread = (b, env) => {
         h('button.btn.btn-soft.btn-sm', { onclick: () => pick(cur + 1), html: `<span>Next</span>${icon('arrow-r')}` })));
     card.animate?.([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 1 : 420, easing: 'cubic-bezier(.16,1,.3,1)' });
     card.dispatchEvent(new CustomEvent('emmaus:content', { bubbles: true }));
-    if (s.r) getPassage(s.r, TR).then((vs) => { verse.classList.remove('skeleton'); const short = vs.slice(0, 3); verse.innerHTML = passageHTML(short, [], { numbers: false }) + (vs.length > 3 ? ' …' : ''); }).catch(() => verse.remove());
+    if (s.r) getPassage(s.r, TR).then((vs) => { verse.classList.remove('skeleton'); const short = vs.slice(0, 3); verse.innerHTML = passageHTML(short, [], { numbers: false, selectBook: short[0]?.b }) + (vs.length > 3 ? ' …' : ''); }).catch(() => verse.remove());
     else verse.remove();
   }
   const el = h('section.b-thread', head('Trace the thread', b, { icon: 'path' }),
@@ -283,7 +283,7 @@ B.compare = (b, env) => {
     const body = h('div.cmp-text', h('span.skeleton', ' '.repeat(40)));
     const r = parseRef(s.ref);
     const col = h('div.cmp-side.card', h('div.cmp-label', s.label || ''), body, h('div.cmp-ref', refA(s.ref, r ? formatRef(r) : s.ref)));
-    const done = r ? getPassage(r, TR).then((vs) => { body.innerHTML = passageHTML(vs, links.map((l) => l[which]), { cls: 'lk', colors: true }); }).catch(() => { body.textContent = '—'; }) : Promise.resolve();
+    const done = r ? getPassage(r, TR).then((vs) => { body.innerHTML = passageHTML(vs, links.map((l) => l[which]), { cls: 'lk', colors: true, selectBook:r.b }); }).catch(() => { body.textContent = '—'; }) : Promise.resolve();
     return [col, body, done];
   };
   const [L, lb, ld] = side(b.left, 'a'), [Rr, rb, rd] = side(b.right, 'b');

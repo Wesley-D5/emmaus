@@ -13,7 +13,44 @@ export function lessonVisual({seek,practice}){
   const head=h('div.le-topic',flag,heading);
   const bar=h('div.le-detail',ref,tryIt);
   const el=h('aside.le-visual',{'aria-label':'Lesson illustration'},head,chart,bar);
-  let item=null,map=null,serial=0;
+  let item=null,map=null,serial=0,track=null;
+  let lastWord=0;
+  function speaking(at){lastWord=at;track?.(at)}
+  async function locate(frame,version){
+    const spots=frame.places.filter(m=>m.p.point);
+    const first=frame.places[0];
+    if(!spots.length){
+      chart.replaceChildren(h('a.le-site-link',{href:first.href},glyph('pin'),first.name+' · '+first.label));
+      return;
+    }
+    const {createRelief}=await import('./atlas-map.js');
+    if(serial!==version||!el.isConnected)return;
+    const place=h('a.le-location',{},glyph('pin'),h('span'),glyph('arrow-r'));
+    const box=h('div.le-terrain');
+    const locations=spots.map(m=>m.p);
+    const wrap=h('div.le-land',box,place);
+    chart.replaceChildren(wrap);
+    map=createRelief(box,{mini:true,interactive:false,inline:true,relief:true});
+    const points=locations.map(p=>p.point);
+    map.configure({places:locations,mode:'focus',selection:locations[0],animate:false,
+      view:{pts:points,limit:locations[0].area?3:.48}});
+    let here;
+    track=word=>{
+      const spot=spots.findLast(m=>m.at<=word)||spots[0];
+      if(here===spot)return;
+      const prev=here;
+      here=spot;
+      place.href=spot.href;
+      place.title=spot.name+' · '+spot.label;
+      t(place.querySelector('span'),spot.name+(['debated','proposed'].includes(spot.p.status)?' · '+spot.label:''));
+      if(prev&&prev.p!==spot.p){
+        const km=Math.hypot(spot.p.point[0]-prev.p.point[0],spot.p.point[1]-prev.p.point[1]);
+        if(km>5)map.select(spot.p,[spot.p.point],spot.p.area?3.5:1.35);
+        else map.select(spot.p,[prev.p.point,spot.p.point],spot.p.area?2:.52);
+      }
+    };
+    speaking(lastWord);
+  }
   function ribbon(frame){
     const position=frame.track.findIndex(x=>x.index===frame.i);
     const pane=h('div.le-path',{role:'group','aria-label':frame.tag});
@@ -52,7 +89,7 @@ export function lessonVisual({seek,practice}){
     const prev=h('button',{'aria-label':'Previous stop',onclick:()=>move(-1)},glyph('chev-l')),
       next=h('button',{'aria-label':'Next stop',onclick:()=>move(1)},glyph('chev-r')),label=h('strong');
     chart.replaceChildren(paper,h('div.le-map-nav',prev,label,next));
-    map=createRelief(paper,{mini:true,interactive:false,inline:true});
+    map=createRelief(paper,{mini:true,interactive:false,inline:true,relief:true});
     map.configure({places:points,journey,index:at,mode:'focus',selection:points[at],animate:false});
     move(0);
   }
@@ -60,7 +97,7 @@ export function lessonVisual({seek,practice}){
     if(!frame||frame===item)return;
     const same=frame.b===item?.b;
     const version=++serial;
-    map?.destroy();map=null;
+    map?.destroy();map=null;track=null;
     item=frame;el.dataset.kind=frame.type;
     const suffix=frame.k==='answer'?' · Explanation':frame.k==='prompt'?' · Your turn':'';
     t(flag,frame.tag+suffix);
@@ -81,6 +118,8 @@ export function lessonVisual({seek,practice}){
         chart.replaceChildren(h('a.le-greek',{href:ref.href},h('strong',{lang:heb?'he':'grc',dir:heb?'rtl':'ltr'},entry.w),
           h('span',entry.t||entry.id)));
       }).catch(()=>{});
+    }else if(frame.places?.length&&frame.type!=='gallery'&&frame.type!=='quiz'&&frame.k!=='prompt'){
+      locate(frame,version).catch(()=>{});
     }else if(frame.track)ribbon(frame);
     else if(frame.type==='stats'&&frame.block.items?.length){
       chart.replaceChildren(h('div.le-numbers',frame.block.items.slice(0,3).map(x=>h('span',h('b',x.value),h('small',x.label)))));
@@ -93,5 +132,5 @@ export function lessonVisual({seek,practice}){
         {duration:same?280:505,delay:elem===bar?80:0,fill:'backwards',easing:'cubic-bezier(.16,.79,.19,1)'});
     }
   }
-  return {el,update,destroy(){++serial;map?.destroy();map=null}};
+  return {el,update,speaking,destroy(){++serial;map?.destroy();map=null}};
 }

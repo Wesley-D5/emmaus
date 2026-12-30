@@ -151,7 +151,7 @@ function detail(p,query){
       }},ic('path'),'Start plan'),h('a.btn.school-secondary',{href:hear},ic('headphones'),'Hear day 1'));
     }else if(next){
       actions.append(h('a.btn.school-primary',{href:read},ic('book'),'Read day '+(day+1)),
-        h('a.btn.school-secondary',{href:hear},ic('headphones'),'Listen'));
+        h('a.btn.school-secondary',{href:hear},ic('headphones'),'Narrate'));
     }else actions.append(h('span.rp-finished',ic('check'),'Plan finished'),
       h('a.btn.school-secondary',{href:hear},ic('replay'),'Hear day 1'));
     caption.replaceChildren(h('small',overview(p)),h('h1',p.title),h('p',p.text||'Your reading plan.'),actions);
@@ -193,7 +193,7 @@ function detail(p,query){
         h('div.rp-prompt',h('h3',title),guided?.[2]?h('p',guided[2]):null,
           chs.length>8?h('details.rp-expand',h('summary',ref(first)+' – '+ref(chs.at(-1))),refs):refs),
         h('div.rp-bar',h('a',{href:read},ic('book'),'Read'),
-          h('a.rp-hear',{href:hear,'aria-label':'Listen to day '+(i+1)},ic('headphones'),'Listen'),
+          h('a.rp-hear',{href:hear,'aria-label':'Listen to day '+(i+1)},ic('headphones'),'Narrate'),
           link?h('a',{href:'#/'+link},ic(link.startsWith('together/')?'people':'cap'),link.startsWith('together/')?'Take a part':'Class'):
           h('a',{href:target(first)+'?study=1'},ic('target'),'Study')));
     }));

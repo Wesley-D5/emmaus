@@ -1,3 +1,4 @@
+import {hulls} from './waterlines.js';
 import {W,H,mw,mh,materials,surfaceWakes} from './surfaces.js';
 import {makePlanes} from './planes.js';
 import {depthField} from './depth.js';
@@ -153,6 +154,7 @@ export class Painter {
   }
   this.reflection=environment(this,s);
   this.wake=surfaceWakes(s.info);
+  this.keels=hulls(s.info.id);
   this.rect=this.geometry(...terrain(s.id,s),2);
   this.meshes=s.pieces.map((p,i)=>{
    if(this.stationary.has(i))return null;
@@ -205,6 +207,7 @@ export class Painter {
   gl.uniform1i(u.separated,Number(!!this.planes));
   gl.uniform1i(u.hasReflection,Number(!!this.reflection));
   gl.uniform4fv(u.wake,this.wake);
+  if(u['keel[0]'])gl.uniform4fv(u['keel[0]'],this.keels);
   gl.bindVertexArray(this.rect.vao);gl.drawElements(gl.TRIANGLES,this.rect.n,gl.UNSIGNED_SHORT,0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);

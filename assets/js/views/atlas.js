@@ -1,3 +1,4 @@
+import {verseNode,showVerses} from '../lib/passage-text.js';
 import {readingPlace,renumber} from '../lib/reading-place.js';
 import {studyUrl} from '../lib/study-url.js';
 import {h,clamp,plural} from '../lib/dom.js';
@@ -14,6 +15,8 @@ import {createRelief} from '../lib/atlas-map.js';
 import {PLACES,JOURNEYS,sites,journeys,searchPlaces,siteSource,siteName,siteSubtitle,nameOf,
   atlasChapter,chapterMap,chapterJourneys,linksFor,bookPlaces,routeMap,placeMap,nearestPlaces,statusLabel} from '../lib/geography.js';
 
+import {vista} from '../lib/ridge.js';
+import {fieldGuide} from '../content/atlas/field-guide.js';
 import {artThumb} from '../lib/painting.js';
 import {openArt,viewingArt} from '../lib/art-lens.js';
 import {journeyArt,stopArt} from '../content/scene-paintings.js';
@@ -31,7 +34,8 @@ function credits() {
       h('h3','Places and references'),h('p','Names, verse links, proposed sites and coordinates adapted from ',
         outside('https://github.com/openbibleinfo/Bible-Geocoding-Data','OpenBible.info, Bible Geocoding Data'),', ',
         outside('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0'),'. We normalized names and verse numbers, selected representative coordinates and grouped confidence levels. Select a place to inspect the evidence.'),
-      h('h3','Land and water'),h('p','Coastlines and rivers from ',outside('https://www.naturalearthdata.com/','Natural Earth'),
+      h('h3','Land and water'),h('p','3D uses modern elevation samples. Heights are exaggerated to make ridges and valleys legible. Water levels and coastlines in antiquity may have been different. Switch to the overhead view for distances.'),
+      h('p','Coastlines and rivers from ',outside('https://www.naturalearthdata.com/','Natural Earth'),
         '. Relief derived from ',outside('https://www.ncei.noaa.gov/products/etopo-global-relief-model','NOAA ETOPO 2022'),', and ',
         outside('https://registry.opendata.aws/terrain-tiles/','Mapzen terrain tiles'),' including data from the U.S. Geological Survey and NOAA. ',
         outside('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','Elevation credits'),'.'),
@@ -202,7 +206,7 @@ export default function view(ctx) {
   function place(p) {
     pageTitle=nameOf(p);
     const other=candidateList(p);
-    configure({places:p.point?[p]:[],selection:p,alternatives:other,view:p.point && !other.length?{pts:[p.point],limit:p.area?4:1.32}:null});
+    configure({places:p.point?[p]:[],selection:p,alternatives:other,view:p.point && !other.length?{pts:[p.point],limit:p.kind==='body of water'&&['sea-of-galilee','dead-sea'].includes(p.id)?.52:p.area?3:.62}:null});
     const status=statusLabel(p);
     stamp(p.point?nameOf(p):'No marker · location unknown');
     const desc=p.point?[siteName(p),status].filter(Boolean).join(' · '):'The location is uncertain. This view gives regional context only.';
@@ -210,6 +214,37 @@ export default function view(ctx) {
     const related=JOURNEYS.filter(j=>j.stops.some(s=>s[0]===p.id));
     panel.append(navRow('All places','#/atlas?places=all',outside(siteSource(p),'Source')),
       head(p.kind,nameOf(p),desc));
+    const story=fieldGuide[p.id];
+    const landmark=h('section.geo-landmark',{'aria-label':'Explore '+p.name});
+    const print=h('button.geo-illustration',{type:'button'});
+    const article=story&&parseRef(story[0]);
+    const slide=()=>{if(!article)return null;return h('div.geo-detail-story',
+      h('p',story[1]),h('a',{href:refHref(article)},iconEl('book'),story[0],iconEl('arrow-r')),
+      story[2]?outside(story[2],'Textual note'):null)};
+    const view=p.point?vista(p):null;
+    function updateIllustration(rows,allBooks){
+      // Prefer a picture actually set here. The fallback is clearly labeled
+      // as an illustration of the passage, even if it depicts another town.
+      const candidates=new Map();
+      const add=r=>{
+        if(!r)return;
+        const chapter=BOOKS[r.b].name+' '+r.c;
+        if(!candidates.has(chapter))candidates.set(chapter,stopArt(chapter));
+      };
+      if(allBooks)add(article);
+      for(const g of rows)add(spanRef(g));
+      const pictures=[...candidates.values()].filter(Boolean);
+      const pick=pictures.find(a=>a.alt?.toLowerCase().includes(p.name.toLowerCase()))||pictures[0];
+      print.hidden=!pick;if(!pick)return;
+      print.replaceChildren(artThumb(pick.key),h('span',h('small','Chapter illustration'),h('strong',pick.title)),iconEl('expand'));
+      print.setAttribute('aria-label','Explore the painting for '+pick.title+'. '+pick.alt);
+      print.title=pick.alt;
+      print.onclick=()=>openArt(pick.key,{title:pick.title+' · Chapter illustration',caption:pick.alt,seed:p.id});
+    }
+    landmark.append(print);
+    if(article)landmark.append(slide());
+    if(view)landmark.append(view);
+    panel.append(landmark);
     if(p.area)panel.append(h('p.geo-muted','The pin represents a larger area or feature. Its extent may have changed over time.'));
     if(other.length) {
       panel.append(label('Compare proposed sites'),h('div.geo-candidates',[p,...other].map(s=>h('button.geo-candidate',{type:'button','aria-pressed':String(s===p),dataset:{id:s.id},onclick:()=>selectCandidate(s)},iconEl('pin'),s===p?s.site:s.name))));
@@ -226,6 +261,7 @@ export default function view(ctx) {
       const rows=select.value===''?p.refs:p.refs.filter(g=>spanRef(g).b===Number(select.value));
       if(reset) {
         listStart=0;citations.replaceChildren();
+        updateIllustration(rows,select.value==='');
         const g=rows[0];first.href=refHref(spanRef(g));first.replaceChildren();
         getVerseText(g).then(text=>{
           if (first.getAttribute('href')===refHref(spanRef(g)))
@@ -264,7 +300,7 @@ export default function view(ctx) {
       const edition=localId();
       const text=h('p');
       const origin=h('div.geo-origin',h('div.geo-between',label('From your reading'),h('b',formatRef(chapterRef({b,c,v:focus}))+' · '+edition)),text);
-      getPassage(chapterRef({b,c,v:focus}),edition).then(rows=>{text.textContent=rows[0]?.text||''}).catch(()=>{text.hidden=true});
+      getPassage(chapterRef({b,c,v:focus}),edition).then(rows=>{showVerses(text,rows.slice(0,1),edition)}).catch(()=>{text.hidden=true});
       if(!v&&inVerse.length)origin.append(h('a',{href:chapterMap(b,c,focus)},iconEl('pin'),'Only places in verse '+focus,iconEl('chev-r')));
       else if(!v&&mapped.length)origin.append(h('small','No mapped place in this verse. The map shows the rest of the chapter.'));
       panel.append(origin);
@@ -303,7 +339,7 @@ export default function view(ctx) {
     const open=refHref(ref);
     const passage=h('details.geo-passage',h('summary',iconEl('book'),ref,h('small','BSB'),iconEl('chev-d')));
     const actions=h('div.geo-shift',h('a',{href:open},iconEl('book'),'Open in reader'),h('a',{href:open+'?listen=1'},iconEl('headphones'),'Listen in '+localId()));
-    if(reading?.[i])passage.append(h('div.geo-text',reading[i].map(row=>h('span',h('sup',String(row.v)),row.text,' '))),actions);
+    if(reading?.[i])passage.append(h('div.geo-text',reading[i].map(row=>h('span',h('sup',String(row.v)),verseNode(row,'BSB'),' '))),actions);
     else passage.append(actions);
     const image=stopArt(ref),heading=h('div.geo-heading',h('h3',title));
     if(image){

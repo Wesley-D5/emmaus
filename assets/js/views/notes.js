@@ -1,3 +1,4 @@
+import {verseId} from '../lib/passage-text.js';
 import {reduced} from '../lib/motion.js';
 // Notes: your own notebook pages (with any verses you attach), plus verse notes, highlights,
 // bookmarks and course reflections. Everything is stored on this device.
@@ -160,7 +161,7 @@ function lists(ctx) {
 
   function verseItem(g, { color, note, t, onDelete }) {
     const r = fromGv(+g);
-    const text = h('p.serif.skeleton', ' ');
+    const text = h('p.serif.skeleton',{'data-scripture':verseId(r,localId())},' ');
     const turn=ticket;
     getVerseText(+g).then(v=>{
       text.classList.remove('skeleton');text.textContent=v;

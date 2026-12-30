@@ -158,11 +158,17 @@ class Reader extends EventTarget {
     this.events.abort();
     this.unlink();
     for(const w of this.workers){clearTimeout(w.watch);w.terminate()}
+    if(this.workerURL){URL.revokeObjectURL(this.workerURL);this.workerURL=null}
     this.workers=[];this.ready.clear();
     this.resources=null;
   }
   addWorker(){
-    const w=new Worker(new URL('./narrate.mjs',import.meta.url),{type:'module',name:'Emmaus audio'});
+    const entry=new URL('./narrate.mjs',import.meta.url);
+    // The signed-in reader uses the same module as GitHub Pages. Begin
+    // that worker on this origin, and import the fixed public entry point.
+    if(entry.origin!==location.origin)this.workerURL??=URL.createObjectURL(
+      new Blob(['import '+JSON.stringify(entry.href)+';'],{type:'text/javascript'}));
+    const w=new Worker(this.workerURL||entry,{type:'module',name:'Emmaus audio'});
     this.workers.push(w);
     const fail=(missingStart=false)=>{
       if(this.dead||!this.workers.includes(w))return;
@@ -174,7 +180,7 @@ class Reader extends EventTarget {
         // allocation or inference error, switch to a single instance.
         this.capacity=missingStart?Math.min(2,this.capacity):1;
         this.retryingStart=missingStart;
-        if(!this.paused)this.progress('Restarting Cedar on this device…');
+        if(!this.paused)this.progress('Restarting the reading on this device…');
         this.schedule();return;
       }
       if(!this.workers.length||this._errors>3){this.emit('error');return}
@@ -203,7 +209,7 @@ class Reader extends EventTarget {
       if(data.error){fail();return}
       if(data.warming){
         w.arm();
-        if(!this._opened&&this.workers.length===1&&!this.paused)this.progress('Starting Cedar on this device…');
+        if(!this._opened&&this.workers.length===1&&!this.paused)this.progress('Starting the voice on this device…');
         return;
       }
       if(!data.ready&&!data.wav){fail();return}
@@ -267,7 +273,7 @@ class Reader extends EventTarget {
     if(!this.ready.has(this.i)||!this._opened&&!this._selected&&this.i<this.last&&!this.ready.has(this.i+1)) {
       if(!this._wait){
         this._wait=true;
-        this.progress(this._opened?'Preparing the next line…':this.workers.some(w=>w.loaded)?'Preparing the first lines…':'Starting Cedar on this device…');
+        this.progress(this._opened?'Preparing the next line…':this.workers.some(w=>w.loaded)?'Preparing the first lines…':'Starting the voice on this device…');
         this.emit('waiting');
       }
       return;
@@ -316,5 +322,5 @@ export function reading(options){
   const wanted=startAt??marks[from]??0;
   while(at<last&&jobs[at+1].start<=wanted+.00001)at++;
   const audio=new Reader({...options,jobs,d,at,first,last});
-  return {audio,info:{k:item.key,m:marks,d,voice:'cedar',estimated:true}};
+  return {audio,info:{k:item.key,m:marks,d,voice:options.resources.id||'cedar',estimated:true}};
 }

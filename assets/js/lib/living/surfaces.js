@@ -1,5 +1,6 @@
 import {primeGeometry,opening,transferSky} from './editions.js';
 import {decodeDepth} from './depth.js';
+import {hasHull} from './waterlines.js';
 import {getRig} from '../art-motion.js';
 
 // Material slots for the renderer. One original painting, one set of
@@ -141,8 +142,8 @@ export async function materialMap(info){
 // Wakes are lighting and displacement inside the water surface.
 // Locate each source on the wet side of a shore or point of impact.
 export function surfaceWakes(info){
+  if(hasHull(info?.id))return [0,0,0,0];
   const specified={
-    '2ki-6':[1281,523,687,505], 'luk-5':[1208,684,722,307],
     'psa-36':[1253,605,1212,602], 'pro-20':[1381,569,1363,567],
     'pro-4':[1027,525,1034,531], 'psa-42':[1033,605,1017,608],
     'zec-13':[1368,518,1336,518], 'jos-3':[1498,647,1579,641],

@@ -13,13 +13,15 @@ export function holdScene(art){
   const {width,height,top,bottom}=el.getBoundingClientRect();
   if(width<4||height<4||bottom<0||top>innerHeight)return null;
   const {living}=art;
-  const pic=el.querySelector(':scope > img');
+  if(el.dataset.portrait==='waiting')return null;
+  const clean=el.dataset.portrait==='clean';
+  const pic=el.querySelector(clean?':scope > .quiet-window':':scope > img');
   if(!pic?.naturalWidth)return null;
   try{
     // WebGL clears the back buffer after compositing. Redraw once, at dt=0,
     // then copy it synchronously while the same buffer is still current.
-    if(living?.artist)living.draw(performance.now(),true);
-    const source=living?.canvas&&!living.canvas.hidden&&!el.hasAttribute('data-original')?living.canvas:pic;
+    if(!clean&&living?.artist)living.draw(performance.now(),true);
+    const source=!clean&&living?.canvas&&!living.canvas.hidden&&!el.hasAttribute('data-original')?living.canvas:pic;
     const frame=document.createElement('div');
     frame.className='scene-echo';
     frame.setAttribute('aria-hidden','true');
@@ -65,7 +67,7 @@ export function revealScene(art,frame,dir=1){
     });
   }
   function painted(){
-    if(el.dataset.living==='on'||art.living?.state==='fallback')begin();
+    if(el.dataset.portrait==='clean'||(el.dataset.portrait!=='waiting'&&(el.dataset.living==='on'||art.living?.state==='fallback')))begin();
   }
   async function ready(){
     try{await img.decode()}catch{}

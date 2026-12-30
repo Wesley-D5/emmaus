@@ -1,3 +1,4 @@
+import {showVerses} from '../lib/passage-text.js';
 import {renumber} from '../lib/reading-place.js';
 import {activePlans} from '../lib/plans.js';
 import {planDay,jumpTo} from '../lib/playlist.js';
@@ -63,7 +64,7 @@ function panorama(){
       h('h1',a,' ',h('em',b)),h('p',blurb),
       h('div.front-actions',
         h('a.btn.school-primary',{href},ic('book'),'Read the story'),
-        h('a.btn.school-secondary',{href:href+'?listen=1&range=1'},ic('headphones'),'Listen'),
+        h('a.btn.school-secondary',{href:href+'?listen=1&range=1'},ic('headphones'),'Narrate'),
         map?h('a.front-locate',{href:'#/atlas?journey='+map,'aria-label':'Open this journey in the atlas',title:'See the journey'},ic('map'),h('span','Journey')):null));
     copy.replaceChildren(inner);
     if(previous)nudge(inner,back);
@@ -89,7 +90,7 @@ function todaysReading(){
   const line=h('blockquote'),title=h('h3'),hint=h('div.front-hint',{hidden:true});
   const opening=more('#/read','Open chapter');
   const change=h('button.front-switch',{'aria-label':'Another passage',title:'Another passage',onclick:()=>show(n+1)},ic('refresh'));
-  const sound=h('a.front-hear',{'aria-label':'Listen to this passage'},ic('headphones'),'Listen');
+  const sound=h('a.front-hear',{'aria-label':'Narrate this passage'},ic('headphones'),'Narrate');
   const where=h('a.front-where');
   const reveal=h('button.front-peek',{'aria-expanded':'false',onclick:()=>{
     hint.hidden=!hint.hidden;
@@ -119,7 +120,7 @@ function todaysReading(){
     try{
       const words=await getPassage(ref,tr);
       if(request!==version)return;
-      line.textContent=words.map(v=>v.text).filter(Boolean).join(' ')||'Open the chapter to read this passage in context.';
+      showVerses(line,words,tr,'Open the chapter to read this passage in context.');
     }catch{if(request===version)line.textContent='This passage is unavailable offline. Open it once while connected.'}
     if(request===version)line.removeAttribute('aria-busy');
   }
@@ -132,7 +133,7 @@ function journeyCard(day){
   return h('article.front-journey',artThumb(journeyArt(chosen)),
     h('div',cap('Atlas · '+chosen.stops.length+' stops','map'),h('h3',chosen.title),h('p',chosen.question),
       h('div.front-route-cta',h('a.front-map',{href:map},'Explore route',ic('arrow-r')),
-      h('a.front-hear',{href:map+'&listen=1'},ic('headphones'),'Listen'))));
+      h('a.front-hear',{href:map+'&listen=1'},ic('headphones'),'Narrate'))));
 }
 const shortcut=(ico,over,title,href,color='gold')=>h('a.front-start',{href,dataset:{color}},
   h('span.front-start-symbol',ic(ico)),h('div',h('small',over),h('b',title)),ic('chev-r'));
@@ -150,7 +151,7 @@ function nextReading(){
   const title=plan.lessons?.[day]?.[1]||formatRef(next[at]);
   return h('section.rp-home',
     h('a',{href:destination},ic('path'),h('div',h('small',plan.title+' · Day '+(day+1)+' of '+days.length),h('b',title))),
-    h('a',{href:jumpTo(queue,at)},ic('headphones'),'Listen'),
+    h('a',{href:jumpTo(queue,at)},ic('headphones'),'Narrate'),
     h('a',{href:refHref(next[at])},ic('book'),'Read'));
 }
 function shortcuts(){
@@ -170,7 +171,7 @@ function shortcuts(){
     read.title='Resume '+formatRef(reference);
   }
   const listen=audio?shortcut('headphones','Resume · '+fmtTime(audio.pos)+' / '+fmtTime(audio.duration),audio.title,safeResume(audio),'teal'):
-    shortcut('headphones','Listen to Scripture','Choose a voice','#/listen','teal');
+    shortcut('headphones','Voices','Choose a narrator','#/listen','teal');
   const study=shortcut('cap',COURSE_IDS.length+' courses','Browse classes','#/learn','sky');
   const savedIds=COURSE_IDS.filter(id=>state.courses[id]?.last);
   if(savedIds.length)Promise.all(savedIds.map(loadCourse)).then(cs=>{

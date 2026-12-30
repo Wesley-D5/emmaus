@@ -1,3 +1,4 @@
+import {verseNode} from './passage-text.js';
 import {h,clamp,plural} from './dom.js';
 import {iconEl} from './icons.js';
 import {toast} from './ui.js';
@@ -129,7 +130,7 @@ export function mapGame({trip,atlas,el,surface,panel,toggleFull,mode}){
     const passage=h('details.geo-passage',h('summary',iconEl('book'),reference,h('small','BSB'),iconEl('chev-d')),
       body,h('div.geo-shift',h('a',{href:refHref(reference)},iconEl('book'),'Read in context')));
     getPassage(reference,'BSB').then(rows=>{
-      body.replaceChildren(...rows.map(row=>h('span',h('sup',String(row.v)),row.text,' ')));
+      body.replaceChildren(...rows.map(row=>h('span',h('sup',String(row.v)),verseNode(row,'BSB'),' ')));
     }).catch(()=>{body.textContent='Save the BSB text to read this passage offline.';});
     const places=h('div.mg-reveal',question.pins.map((p,index)=>
       h('a.geo-item',{href:placeMap(p.id)},h('strong',letter(index)),

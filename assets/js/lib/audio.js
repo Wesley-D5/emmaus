@@ -1,6 +1,9 @@
 // Select recordings strictly by translation. Every generated file also has to
 // match the exact edition fingerprint before its audio can start.
 import { BOOKS, TRANSLATIONS } from './books.js';
+import CONFIG from '../../../config.js';
+import { archive } from '../content/editions-art.js';
+import { retakes } from '../content/retakes.js';
 import { staticHost,publicTimings } from './distribution.js';
 import { kjvReader } from '../content/kjv-readers.js';
 import { yltReader } from '../content/ylt-readers.js';
@@ -50,20 +53,28 @@ export function bibleTracks(tr,b,c) {
       note:'ESV.org player · Online',embed:'https://www.esv.org/audio-player/'+ref+'/'});
   }
   const root=media('studio/'+name);
-  if(staticHost)tracks.push({tr,id:'cedar',name:'Cedar',kind:'ai',note:'Generated on this device · All chapters · 110 MB setup',
+  if(staticHost)tracks.push({tr,id:'cedar',name:'Cedar',kind:'ai',note:'Low, measured reading · All chapters · Shared 110 MB setup',
     onDevice:true,book:BOOKS[b].id,chapter:c});
   else tracks.push({tr,id:'cedar',name:'Cedar',kind:'ai',note:'Low, measured voice · Complete Bible',
     src:root+'.m4a',meta:root+'.json'});
+  tracks.push({tr,id:'olive',name:'Olive',kind:'ai',
+    note:'Warm, clear reading · All chapters · Shared 110 MB setup',
+    onDevice:true,book:BOOKS[b].id,chapter:c});
   return tracks;
 }
 
 export function lessonTracks(course,lesson,voices=['olive']) {
+  // A revised recording and its timing sheet ship together. Signed-in
+  // editions keep the existing library for lessons that have not changed.
+  const revision=Object.hasOwn(retakes,course+'-'+lesson);
+  const streamed=CONFIG.online&&revision;
+  const base=streamed?'https://raw.githubusercontent.com/Wesley-D5/emmaus/'+archive+'/recordings/':publicTimings;
   return voices.map(id=>{
     const path=(id==='olive'?'lessons':'lessons-'+id)+'/'+course+'-'+lesson;
     const root=media('studio/'+path);
     return {tr:'lessons',id,name:id==='olive'?'Olive':'Cedar',kind:'ai',
       note:id==='olive'?'Warm, conversational teaching voice':'Low, measured teaching voice',
-      ...(staticHost?{remote:true,release:true,meta:new URL(path+'.json',publicTimings).href}:{src:root+'.m4a',meta:root+'.json'})};
+      ...(staticHost||streamed?{remote:true,release:true,meta:new URL(path+'.json',base).href}:{src:root+'.m4a',meta:root+'.json'})};
   });
 }
 

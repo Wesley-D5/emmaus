@@ -9,6 +9,10 @@ am_michael (76%), bm_george (16%) and am_fenrir (8%). cedar.json is the
 model's token lookup. The pinned quantized model is fetched from Hugging Face
 on request and its SHA-256 digest is checked before use.
 
+Olive uses the same voice blend for Scripture and lessons. olive.bin
+combines af_heart (65%), bf_emma (20%) and af_bella (15%) from Kokoro.
+The preview is an AI reading of Psalm 23 in the Berean Standard Bible.
+
 ONNX Runtime Web v1.31.1, copyright Microsoft Corporation, MIT.
 https://github.com/microsoft/onnxruntime
 See onnxruntime-LICENSE.txt and onnxruntime-NOTICES.txt.

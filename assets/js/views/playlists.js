@@ -17,7 +17,7 @@ const label=s=>plural(s.items.length,'reading');
 const timeHint=s=>{
   const tr=localId();
   const clocks=SECONDS[s.id];
-  const d=clocks?.[tr+'-human']&&settings.narratorBy?.[tr]!=='cedar'?clocks[tr+'-human']:clocks?.[tr];
+  const d=clocks?.[tr+'-human']&&!['olive','cedar'].includes(settings.narratorBy?.[tr])?clocks[tr+'-human']:clocks?.[tr];
   if(d)return Math.max(1,Math.round(d/60));
   return Math.max(1,Math.round(s.items.reduce((n,r)=>n+(r.v?r.ve-r.v+1:verseCount(r.b,r.c)),0)/9));
 };
