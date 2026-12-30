@@ -19,3 +19,11 @@ The English reading order for BSB uses the [Berean Bible translation tables](htt
 English position tags for ESV are adapted for noncommercial use from TTESV 1.1 by Tyndale House, Cambridge and STEPBible.org, part of [STEPBible Data](https://stepbible.github.io/STEPBible-Data/), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The adaptation projects word positions into this reader's source order and keeps positions corroborated by its English vocabulary. The tag license concerns the tags only. Translation rights remain with their respective owners.
 
 Examples use the same identifier in other passages. Differences in English or Arabic wording do not by themselves prove a difference in meaning.
+
+## Word divisions in the Old Testament
+
+The written parts, glosses, and grammar in `parts` are adapted from the [Translators Amalgamated Hebrew Old Testament](https://github.com/STEPBible/STEPBible-Data/tree/master/Translators%20Amalgamated%20OT%2BNT), STEPBible.org, Tyndale House, Cambridge, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Emmaus indexes the divisions by occurrence, omits cantillation, reorders English labels on Aramaic articles into spelling order, resolves one internal separator in 1 Chronicles 27 and supplies a connector label in Esther 5. Its short explanations are editorial. The forms show how a word is written in this passage. They are not proposed etymologies.
+
+## Arabic expression lookup
+
+The `ar-words` index groups 430,238 tagged links from TTArabicSVD by Arabic spelling. It retains the original verse and word locations and omits vocalization and elongation marks from the search keys. Some Arabic expressions represent more than one source word. The index shares the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license and attribution of the Arabic text above.
