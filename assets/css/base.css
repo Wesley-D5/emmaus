@@ -387,3 +387,24 @@ html.reduce-motion [data-reveal] { opacity: 1; transform: none; filter: none; }
 .install-hint > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .install-hint b { font-size: 14.5px; } .install-hint small { font-size: 13px; color: var(--muted); }
 .ih-icon svg { width: 30px; height: 30px; color: var(--gold); display: block; } .ih-share svg { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; color: var(--c-lapis, var(--gold)); }
 @media (min-width: 861px) { .install-hint { bottom: 24px; } }
+
+/* Opt-in progress display on the studio link. No space reserved on reading links. */
+.edition-reporting{position:fixed;z-index:4100;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:500 14px/1.5 var(--font-ui);pointer-events:none;isolation:isolate;color:#fcf6e6}
+.edition-reporting:is([data-side="0"],[data-side="1"]){bottom:calc(var(--safe-b) + 86px);flex-direction:column-reverse}
+.edition-reporting:is([data-side="2"],[data-side="3"]){top:calc(var(--safe-t) + 12px)}
+.edition-reporting:is([data-side="0"],[data-side="3"]){right:calc(var(--safe-r) + 12px)}
+.edition-reporting:is([data-side="1"],[data-side="2"]){left:calc(var(--safe-l) + 12px);align-items:flex-start}
+.edition-reporting button{font:inherit;cursor:pointer;min-height:44px;color:inherit}
+.edition-clock,#edition-report{background:#101b29f5;box-shadow:0 4px 18px #05091033;border:1px solid #ffffff40;pointer-events:auto}
+.edition-clock{display:inline-flex;gap:8px;align-items:center;padding:0 14px;border-radius:28px;font-variant-numeric:tabular-nums}
+.edition-dial{height:18px;width:18px;border-radius:50%;background:conic-gradient(#ffd477 var(--edition-angle),#ffffff38 0);display:grid;place-items:center}
+.edition-dial:after{content:"";width:12px;height:12px;border-radius:50%;background:#142233}
+#edition-report{padding:18px 18px 9px;width:min(300px,calc(100vw - 24px - var(--safe-l) - var(--safe-r)));max-height:calc(100dvh - 165px - var(--safe-b) - var(--safe-t));overflow:auto;overscroll-behavior:contain;border-radius:19px}
+#edition-report[hidden]{display:none}
+#edition-report h3{font:600 21px/1.2 var(--font-display);color:#ffe4af;margin:0 0 14px}
+#edition-report progress{display:block;accent-color:#ffcc70;width:100%;margin:6px 0 8px;height:9px}
+#edition-report p{margin:6px 0;font-size:13px;line-height:1.45;color:#fcf6e6}
+#edition-report small{display:block;margin-top:4px;color:#d0d8e3;font-size:12px}
+.edition-actions{margin-top:12px;border-top:1px solid #ffffff29;display:flex}
+.edition-actions button{flex:1;border:0;background:none;color:#ffdb8f}
+@media print{.edition-reporting{display:none}}

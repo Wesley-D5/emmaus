@@ -32,36 +32,73 @@ async function verify(bytes,tag,n){
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   return [...hash.subarray(0,9)].map(b=>b.toString(16).padStart(2,'0')).join('')===tag;
 }
-export async function quietURL(id,hash,length){
+export async function quietURL(id,hash,length,signal){
   if(!/^[-a-z0-9]+$/.test(id)||!archive||!hash||!length)return;
-  const bytes=await get({id,row:[hash,length]},'quiet');
+  const bytes=await get({id,row:[hash,length]},'quiet',signal);
   if(bytes)return URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
 }
-async function get(source,type){
+// Load the small, figure-free version from the installed edition if a
+// reader opens a tightly framed portrait without an internet connection.
+export async function quietPreview(hash){
+  if(!globalThis.caches||!/^\w{18}$/.test(hash))return;
+  try{
+    const file=await caches.match('assets/art/portrait/'+hash+'.webp');
+    if(file?.ok)return URL.createObjectURL(await file.blob());
+  }catch{}
+}
+// Share a transfer between simultaneous views. Cancel an obsolete request
+// only after the last reader of this particular file leaves the screen.
+function subscribe(task,signal){
+  if(signal?.aborted)return Promise.resolve(null);
+  task.readers++;
+  return new Promise((resolve,reject)=>{
+    let done=false;
+    function finish(fn,value){
+      if(done)return;
+      done=true;
+      signal?.removeEventListener('abort',exit);
+      if(!--task.readers&&!task.settled)task.ctrl.abort();
+      fn(value);
+    }
+    const exit=()=>finish(resolve,null);
+    signal?.addEventListener('abort',exit,{once:true});
+    task.promise.then(v=>finish(resolve,v),e=>finish(reject,e));
+  });
+}
+async function get(source,type,signal){
   const {id,row}=source,pos=type==='depth'?4:type==='full'?2:0;
   const tag=row[pos],length=row[pos+1];
-  if(!length)return null;
+  if(!length||signal?.aborted)return null;
   const url=gallery+archive+'/'+type+'/'+id+(type==='depth'||type==='still'?'.bin':type==='quiet'?'.webp':'.avif');
+  // A new art release changes the remote commit, even for untouched
+  // pages. Keep their verified copies available offline across upgrades.
+  const slot=gallery+'local-cache/'+type+'/'+tag+'-'+length;
   if(recent.has(url)){
     const data=recent.get(url);recent.delete(url);recent.set(url,data);
     return data;
   }
-  if(queue.has(url))return queue.get(url);
-  const request=(async()=>{
+  const running=queue.get(url);
+  if(running&&!running.ctrl.signal.aborted)return subscribe(running,signal);
+  const task={ctrl:new AbortController(),readers:0,settled:false};
+  const ctrl=task.ctrl;
+  task.promise=(async()=>{
     const cache=await storage();
-    const saved=await cache?.match(url).catch(()=>null);
+    let saved=await cache?.match(slot).catch(()=>null);
+    const legacy=!saved;
+    if(legacy)saved=await cache?.match(url).catch(()=>null);
     let bytes=saved&&await saved.arrayBuffer();
-    if(!bytes||!await verify(bytes,tag,length)){
-      if(navigator.onLine===false)return null;
-      const ctrl=new AbortController();
+    if(bytes&&await verify(bytes,tag,length)){
+      if(legacy)pin(cache,slot,bytes);
+    }else{
+      if(navigator.onLine===false||ctrl.signal.aborted)return null;
       const timeout=setTimeout(()=>ctrl.abort(),24000);
       try{
         const reply=await fetch(url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',
-          signal:ctrl.signal,priority:type==='full'?'auto':'low'});
+          signal:ctrl.signal,priority:type==='quiet'?'high':type==='full'?'auto':'low'});
         if(!reply.ok||reply.redirected)throw Error('Illustration unavailable');
         bytes=await reply.arrayBuffer();
         if(!await verify(bytes,tag,length))throw Error('Illustration failed verification');
-        pin(cache,url,bytes);
+        pin(cache,slot,bytes);
       }finally{clearTimeout(timeout)}
     }
     while(recent.size&&length+used>memory){
@@ -70,15 +107,18 @@ async function get(source,type){
     }
     recent.set(url,bytes);used+=length;
     return bytes;
-  })().finally(()=>queue.delete(url));
-  queue.set(url,request);
-  return request;
+  })().finally(()=>{
+    task.settled=true;
+    if(queue.get(url)===task)queue.delete(url);
+  });
+  queue.set(url,task);
+  return subscribe(task,signal);
 }
 // The original is displayed immediately. Only after the enhancement is
 // decoded can it take the place of the print. Never remove a good image if
 // the high-resolution host, the network or an AVIF decoder is unavailable.
 export async function resolvePrint(source,full,signal){
-  const bytes=await get(source,(full&&source.row[3])||!source.row[1]?'full':'reader');
+  const bytes=await get(source,(full&&source.row[3])||!source.row[1]?'full':'reader',signal);
   if(!bytes||signal.aborted)return;
   const src=URL.createObjectURL(new Blob([bytes],{type:'image/avif'}));
   try{
@@ -108,7 +148,7 @@ export function primeGeometry(key){
 export async function opening(key,info,signal,quiet){
   const source=edition(key);
   if(!source||navigator.connection?.saveData)return null;
-  const bytes=quiet?await get({id:source.id,row:quiet.planes},'still'):await get(source,'depth');
+  const bytes=quiet?await get({id:source.id,row:quiet.planes},'still',signal):await get(source,'depth',signal);
   if(!bytes||signal.aborted)return null;
   const n=new DataView(bytes).getUint32(0,true);
   if(n>bytes.byteLength-4)throw Error('Invalid occlusion map');

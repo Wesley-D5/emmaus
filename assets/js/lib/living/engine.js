@@ -167,7 +167,7 @@ export class Living {
     const {host,img}=this;
     if(this.preview||this.printJob||!this.alive||!this.inView||document.hidden||!host.isConnected||
       !img.complete||!img.naturalWidth||img.dataset.substitute||this.missed>=2||this.retryPrint||
-      host.dataset.portrait==='clean'||host.dataset.portrait==='waiting'||
+      host.dataset.portrait==='clean'||host.dataset.portrait==='waiting'||host.dataset.portrait==='view'&&host.dataset.backdrop==='pending'||
       (navigator.connection?.saveData&&!this.requestDetail))return;
     const source=edition(this.key);
     if(!source||(!source.row[1]&&!source.row[3]))return;
@@ -226,6 +226,11 @@ export class Living {
   // Swap the entire camera source. Never composite an actor from a
   // pending wide image on a different portrait background, even for a frame.
   portrait(plate=null){
+    if(this.host.dataset.portrait==='clean'&&this.printAbort){
+      this.printAbort.abort();
+      this.printJob=this.printAbort=null;
+      delete this.host.dataset.detail;
+    }
     if(plate!==this.quiet){
       this.quiet=plate;
       this.release();
@@ -237,7 +242,7 @@ export class Living {
     return this.alive&&this.inView&&this.host.isConnected&&
       (this.host.dataset.portrait!=='clean'||!!this.quiet)&&this.host.dataset.portrait!=='waiting'&&!this.host.classList.contains('art-backup')&&
       !document.hidden&&(!modal||modal.contains(this.host))&&!reduced()&&
-      !(this.preview&&navigator.connection?.saveData)&&!this.img.dataset.substitute;
+      !(this.preview&&navigator.connection?.saveData)&&(!this.img.dataset.substitute||!!this.quiet);
   }
   needs(){
     return this.wanted()&&!this.job&&!this.artist&&!this.failed&&this.img.complete&&this.img.naturalWidth>0;
@@ -248,7 +253,7 @@ export class Living {
     this.enhance();
     if(!this.wanted()){
       this.last=0;
-      if(reduced()||this.img.dataset.substitute||!this.host.isConnected||this.host.classList.contains('art-backup')){
+      if(reduced()||this.img.dataset.substitute&&!this.quiet||!this.host.isConnected||this.host.classList.contains('art-backup')){
         this.release();announce(this,'still');
       }else if(this.artist||this.job){
         this.linger=setTimeout(()=>{if(!this.wanted())this.release()},this.preview?340:2400);

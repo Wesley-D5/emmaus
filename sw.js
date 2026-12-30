@@ -3,7 +3,7 @@
 //  - Bible data (data/…): cached the first time it is used, then served from cache.
 //  - Audio stays online unless saved explicitly. A saved file supports seek requests.
 //  - Private imports, login, and other origins never enter these caches.
-const VERSION = '9f3752d8d380cf';                         // rewritten by tools/build-precache.mjs
+const VERSION = '83a71e482be811';                         // rewritten by tools/build-precache.mjs
 const SHELL = `emmaus-shell-${VERSION}`;
 const AUDIO = 'emmaus-audio-v1';
 const DATA = 'emmaus-data-v1';                 // keep in step with DATA_CACHE in assets/js/lib/bible.js
@@ -35,7 +35,7 @@ self.addEventListener('install', (event) => {
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
       const hash=Array.from(digest.slice(0,7),x=>x.toString(16).padStart(2,'0')).join('');
       if(!list.pack.endsWith('-'+hash+'.json'))throw Error('Script update pending');
-      const {scripts,transcripts,previews,motion={}}=JSON.parse(new TextDecoder().decode(bytes));
+      const {scripts,transcripts,previews,motion={},portraits={}}=JSON.parse(new TextDecoder().decode(bytes));
       if(scripts.length!==list.parts||new Set(scripts).size!==list.parts)throw Error('Missing scripts');
       for(const key of scripts){
         if(!/^assets\/js\/content\/(parts|narration)\/[a-z0-9-]+\.json$/.test(key))throw Error('Unknown script');
@@ -62,6 +62,11 @@ self.addEventListener('install', (event) => {
         if(!/^assets\/art\/[a-z0-9-]+\.webp$/.test(key))throw Error('Unknown image');
         const image=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
         await cache.put(key+'?preview',new Response(image,{headers:{'Content-Type':'image/webp'}}));
+      }
+      for(const [digest,value] of Object.entries(portraits)){
+        if(!/^[a-f0-9]{18}$/.test(digest))throw Error('Invalid portrait reference');
+        const image=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+        await cache.put('assets/art/portrait/'+digest+'.webp',new Response(image,{headers:{'Content-Type':'image/webp'}}));
       }
       for(const [key,value] of Object.entries(motion)){
         if(!/^assets\/art\/motion\/base-[a-z0-9-]+-[0-9a-f]{15}\.json$/.test(key))throw Error('Unknown painting motion');

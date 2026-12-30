@@ -52,6 +52,10 @@ for(const mode of ['stream','no stream','unsupported codec']){
     assert(image&&image.length>100&&image.toString('ascii',8,12)==='WEBP',key);
     assert(image.equals(Buffer.from(data,'base64')),key);
   }
+  for(const [sha,value] of Object.entries(pack.portraits||{})){
+    const image=saved.get('assets/art/portrait/'+sha+'.webp');
+    assert(image&&image.equals(Buffer.from(value,'base64')),'Invalid portrait fallback '+sha);
+  }
   for(const key of Object.keys(pack.motion)){
     assert(saved.get(key)?.equals(read(key)),key);
     assert(!requests.includes(key),'Motion should use the offline archive');

@@ -6,6 +6,7 @@ import {restoreStudyEdition} from './lib/study-url.js';
 import { trackToolbars } from './lib/toolbar.js';
 // Emmaus — application shell and router.
 import CONFIG from '../../config.js';
+import {artStatus} from './lib/studio.js';
 import {startProgress} from './lib/progress.js';
 import { h, $, $$ } from './lib/dom.js';
 import { icon, LOGO } from './lib/icons.js';
@@ -393,6 +394,7 @@ subscribe('progress-updated',()=>{
 });
 navigate();
 startProgress();
+artStatus();
 // keep what is saved here from being cleared when the device runs low on space
 if (STANDALONE) { try { navigator.storage?.persist?.(); } catch { /* optional */ } }
 

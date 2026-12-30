@@ -97,7 +97,9 @@ const transcripts=gzipSync(JSON.stringify(booklets),{level:9}).toString('base64'
 // course on a phone should never need a second request per card.
 const motion=Object.fromEntries(files('assets/art/motion').filter(p=>p.includes('/base-')).sort().map(p=>[p,read(p)]));
 if(Object.keys(motion).length!==Object.keys(previews).length)throw Error('Incomplete preview motion');
-const pack=hashed('assets/js/content/offline','json',JSON.stringify({scripts,transcripts,previews,motion})+'\n');
+// Portrait frames with no safe crop have their own small background.
+const portraits=JSON.parse(read('tools/portrait-previews.json'));
+const pack=hashed('assets/js/content/offline','json',JSON.stringify({scripts,transcripts,previews,motion,portraits})+'\n');
 const staticFiles=['manifest.webmanifest',...files('assets/icons'),...files('assets/fonts'),...files('assets/art'),...contents];
 for(const p of staticFiles){
   if(!/\.(json|webmanifest|webp|png|svg|woff2|txt)$/.test(p))throw Error('Check asset '+p);

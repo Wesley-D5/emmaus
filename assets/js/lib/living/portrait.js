@@ -2,7 +2,7 @@
 // and can never replace the original illustration in a chapter or gallery.
 import {quietFrames} from '../../content/quiet.js';
 import {paintingId} from '../art-motion.js';
-import {quietURL} from './editions.js';
+import {quietURL,quietPreview} from './editions.js';
 
 const bound=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export function portrait(el,key,living){
@@ -11,6 +11,8 @@ export function portrait(el,key,living){
   const [a,b,center,hash,bytes,geometry,length,skip,noWater]=row;
   const left=a/1000,right=b/1000,span=right-left;
   let plate=null,pending=false,ready=false,closed=false,vertical=false,back,url;
+  const controller=new AbortController();
+  let usedPreview=false,tried=false;
   const root=el.closest('.verse-view');
   // Preserve the horizontal span even on a wide tablet in portrait.
   // A reserve at each edge lets the reader tilt without uncovering a face.
@@ -35,7 +37,7 @@ export function portrait(el,key,living){
       }else living.resize();
       return;
     }
-    if(hash&&!pending)load();
+    if(hash&&!pending&&!tried)load();
     if(span<.135){
       el.dataset.portrait='waiting';
       if(current!=='waiting')living.apply();
@@ -48,24 +50,51 @@ export function portrait(el,key,living){
     return {pw:width,ph:height,ox:w/2-width*aim,oy:(h-height)*.408};
   }
   async function load(){
-    pending=true;
+    if(pending||closed||!hash)return;
+    pending=tried=true;
+    el.dataset.backdrop='pending';
+    let src;
     try{
-      const src=await quietURL(id,hash,bytes);
-      if(!src)return;
-      if(closed){URL.revokeObjectURL(src);return}
-      url=src;
-      back=new Image();back.decoding='async';back.alt='';back.draggable=false;
-      back.className='quiet-window';back.src=url;
-      await back.decode();
-      if(closed||back.naturalWidth<1200||back.naturalHeight<550)return;
-      if(geometry&&length)plate={img:back,hash,planes:[geometry,length],skip,noWater};
+      src=await quietURL(id,hash,bytes,controller.signal).catch(()=>null);
+      if(closed)return;
+      const small=!src;
+      if(small&&!ready&&span<.165)src=await quietPreview(hash);
+      if(!src||closed)return;
+      const image=new Image();image.decoding='async';image.alt='';image.draggable=false;
+      image.className='quiet-window';image.src=src;
+      await image.decode();
+      if(closed||image.naturalWidth<(small?400:1200)||image.naturalHeight<(small?160:550))return;
+      const former=url;
+      url=src;src=null;
+      usedPreview=small;
+      if(!small&&geometry&&length)plate={img:image,hash,planes:[geometry,length],skip,noWater};
+      back?.remove();back=image;
       ready=true;
       el.append(back);
-      if(vertical)size(el.clientWidth,el.clientHeight);
-    }catch{}
+      if(vertical){
+        if(usedPreview===false&&el.dataset.portrait==='clean')living.portrait(plate);
+        size(el.clientWidth,el.clientHeight);
+      }
+      if(former)URL.revokeObjectURL(former);
+    }catch{}finally{
+      if(src)URL.revokeObjectURL(src);
+      pending=false;
+      delete el.dataset.backdrop;
+      if(!closed&&vertical&&!ready)living.apply();
+    }
   }
+  const reconnect=()=>{
+    if(!ready||usedPreview){
+      tried=false;
+      if(vertical)load();
+    }
+  };
+  if(hash)addEventListener('online',reconnect);
   return {size,close(){
     closed=true;
+    controller.abort();
+    if(hash)removeEventListener('online',reconnect);
+    delete el.dataset.backdrop;
     if(url)URL.revokeObjectURL(url);
     back?.remove();
   }};
