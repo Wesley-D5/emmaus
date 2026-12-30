@@ -27,3 +27,7 @@ The written parts, glosses, and grammar in `parts` are adapted from the [Transla
 ## Arabic expression lookup
 
 The `ar-words` index groups 430,238 tagged links from TTArabicSVD by Arabic spelling. It retains the original verse and word locations and omits vocalization and elongation marks from the search keys. Some Arabic expressions represent more than one source word. The index shares the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license and attribution of the Arabic text above.
+
+## Arabic phrase comparisons
+
+The files in `ar-usage/` group Van Dyck spellings by the exact STEPBible source tag using the linked Arabic text credited above. These derived frequencies, normalized spellings and example references are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each count represents a tagged occurrence in the source text. A shared translation phrase can appear under several words. Prefixes are retained while vowel marks are ignored.
