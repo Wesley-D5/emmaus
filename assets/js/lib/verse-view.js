@@ -5,6 +5,7 @@ import {verseId} from './passage-text.js';
 import {holdScene,revealScene} from './scene-turn.js';
 import {stageInputs,jumpButton,jumpPosition,textSwitch} from './immersive-controls.js';
 import {peek} from './living/peek.js';
+import {immersiveStudy} from './immersive-study.js';
 import {verseScroll} from './verse-scroll.js';
 import {icon} from './icons.js';
 import {settings,state,toggleBookmark} from './store.js';
@@ -40,14 +41,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     toggleBookmark(gv(unit.b,unit.c,current+1));
     updateBookmark();
   });
-  const study=tool('study','Study verse','book',()=>{
-    const v=current+1;
-    if(!v)return;
-    if(player.state.embedded)player.stop();
-    else player.pause();
-    close(false);
-    onStudy(v);
-  },'Study verse');
+  const study=tool('study','Study verse','book',()=>lexicon.open(),'Study');
   const list=h('a.vv-queue',{hidden:true},glyph('list'));
   const jump=jumpButton('Choose a verse',e=>pickVerse(e.currentTarget));
   const actions=h('div.vv-actions',back,list,h('div.vv-step',prev,next));
@@ -83,7 +77,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       type:'button','aria-label':'Verse '+(i+1),'aria-current':i===current?'true':null,
       onclick:()=>{menu.close(true);hear(i,player.state.active&&!player.state.paused)}
     },String(i+1)):null).filter(Boolean));
-    menu.open(target,[h('div.menu-title',unit.ref),h('p.step-help','Swipe sideways for chapters and up or down for verses. Scroll slowly to choose where narration starts.'),unitButtons]);
+    menu.open(target,[h('div.menu-title',unit.ref),h('p.step-help','Swipe sideways for chapters and up or down for verses. Scroll slowly to choose where narration starts. Hold a word or tap Study to explore its meaning.'),unitButtons]);
     requestAnimationFrame(()=>unitButtons.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
   }
   function stepVerse(dir,play=true,origin=current){
@@ -130,6 +124,14 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     read:i=>hear(i,true),
     swipe:(dir,origin)=>stepVerse(dir,true,origin),position:()=>queued?.index??current,
     bars:compact=>dlg.classList.toggle('vv-compact',!!settings.compactBars&&compact),
+  });
+  const lexicon=immersiveStudy({dialog:dlg,port:lines,signal,player,
+    getUnit:()=>unit,selected:()=>({node:lit,index:current}),
+    freeze:()=>{travel.stop();queued=null;preview(-1);menu.close();player.closeMenu()},
+    read:v=>{
+      if(player.state.embedded)player.stop();else player.pause();
+      close(false);onStudy(v);
+    }
   });
   function updateBookmark(){
     if(current<0||!unit)return;
@@ -276,6 +278,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
     center();
   }
   function chapter(data){
+    lexicon.dismiss(false);
     if(closed)return;
     menu.close();player.closeMenu();travel.stop();preview(-1);queued=null;
     const dir=unit?data.b-unit.b||data.c-unit.c:0;
@@ -353,6 +356,7 @@ export function verseView({player,onClose,onType,onStudy,onStep}){
       if(e.shiftKey)stepVerse(direction);else turnChapter(direction);
       return;
     }
+    if(e.key.toLowerCase()==='w'){e.preventDefault();lexicon.open();return}
     if(e.key.toLowerCase()==='t'){e.preventDefault();textControl.click();return}
     if(e.key==='ArrowUp'||e.key==='ArrowDown'){
       e.preventDefault();stepVerse(e.key==='ArrowUp'?-1:1);return;

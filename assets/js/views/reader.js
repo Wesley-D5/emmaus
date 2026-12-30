@@ -1,3 +1,4 @@
+import {warmOrder} from '../lib/english-order.js';
 import {wordWindow} from '../lib/word-window.js';
 import {chooseText,cancelText,word as tappedWord} from '../lib/text-marks.js';
 import {immerseBadge} from '../lib/immersive-controls.js';
@@ -420,8 +421,14 @@ export default async function reader(ctx) {
     alternateText=!!e.target.closest('.vcell.alt');
     const line=e.target.closest('.vt');
     const piece=line&&!alternateText&&e.detail!==0?tappedWord(line,e):null;
+    const previousPick=pickedWord;
     pickedWord=piece&&piece.text.length<49&&!/\s/u.test(piece.text)?{text:piece.text,a:piece.a,z:piece.z,b,c,v,tr:settings.translation}:null;
+    if(pickedWord)warmOrder(currentEdition);
     if (w) { sel = new Set([v]); active = v; tab = 'words'; activeWord = +w.dataset.w; openPanel(); }
+    else if (sel.size===1&&active===v&&pickedWord&&
+      (previousPick?.tr!==pickedWord.tr||previousPick.v!==v||previousPick.a!==pickedWord.a||previousPick.z!==pickedWord.z)){
+      activeWord=null;
+    }
     else if (sel.has(v) && active === v) { sel.delete(v); active = sel.size ? [...sel].pop() : null; }
     else { if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !matchMedia('(hover: none)').matches) sel = new Set(); sel.add(v); active = v; activeWord = null; }
     paintSelection(); renderSelBar(); renderPanel();
@@ -489,12 +496,15 @@ export default async function reader(ctx) {
     const gs = list.map((v) => gv(b, c, v));
     const marked = gs.every((g) => state.bookmarks[g]);
     const clip=list.length>1&&list.at(-1)-list[0]===list.length-1;
+    const chosen=pickedWord&&pickedWord.v===list[0]&&pickedWord.b===b&&pickedWord.c===c&&pickedWord.tr===settings.translation?
+      pickedWord.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''):'';
+    const wordTitle=chosen?'Study “'+chosen+'”':'Study a word';
     const playTitle='Listen from verse '+list[0]+(clip?' or play selection':'');
     selBar.replaceChildren(
       h('div.sel-mode-row',
-        list.length===1?h('button.sel-word',{title:'Study a word','aria-label':'Study a word',onclick:()=>{
+        list.length===1?h('button.sel-word',{title:wordTitle,'aria-label':wordTitle,onclick:()=>{
           active=list[0];tab='words';openPanel();renderPanel();
-        }},symbol('lang'),h('span',pickedWord&&pickedWord.v===list[0]&&pickedWord.b===b&&pickedWord.c===c?pickedWord.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')||'Words':'Words')):
+        }},symbol('lang'),h('span',chosen||'Words')):
           h('span.sel-count',list.length+' verses'),
         h('button.sel-more',{type:'button',onclick:e=>moreVerses(e.currentTarget,list)},'More verses'),
         h('button.sel-text',{type:'button',onclick:()=>textSelection(list)},'Select text')),

@@ -11,8 +11,11 @@ import {storyTitle} from './story-art.js';
 import {entryHref,ico} from './word-tools.js';
 import {SOURCES} from '../content/study-sources.js';
 import {parallel} from '../content/van-dyck.js';
-import {hebrewForms} from '../content/word-keys.js';
+import {loadLexIndex} from './bible.js';
+import {studyLabel} from './word-pairs.js';
+import {hebrewForms,wordKeys} from '../content/word-keys.js';
 import {referenceData} from './reference-data.js';
+import {anotherUse,arabicPhrase} from './word-examples.js';
 import {meaningFor} from './term-meaning.js';
 const external=(title,link)=>h('a',{href:link,target:'_blank',rel:'noopener noreferrer'},title,ico('external'));
 const caption=title=>h('div.wi-caption',title);
@@ -25,17 +28,46 @@ function showArabic(data,a,token,label){
   const present=targets.length>0;
   const shared=Array.isArray(index)||index<0;
   const reading=words.map((w,i)=>[i>0?' ':'',targets.includes(i+1)?h('mark',w):w]);
-  const heading=targets.map(i=>words[i-1]).join(' ').replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu,'');
+  const heading=arabicPhrase(data,token);
   return h('div.wi-translation',caption('Arabic · Smith & Van Dyck'),
     present?h('div.wi-pair',h('b',{dir:'rtl',lang:'ar'},heading),h('span',{dir:'auto'},label)):null,
     h('div.wi-line',{dir:'rtl',lang:'ar'},reading),
-    h('p.wi-detail',present?(shared?'The marked Arabic phrase carries more than one part of the sentence.':'The Arabic wording marked here corresponds to this use in the source text.'):
+    h('p.wi-detail',token<0?'This is the complete Arabic verse. Choose a source word to see how it is translated.':present?(shared?'The marked Arabic phrase carries more than one part of the sentence.':'The Arabic wording marked here corresponds to this use in the source text.'):
       index===0?'The Arabic word index gives this form no separate expression. Its sense may be carried by the surrounding phrase.':
       'The original and the tagged Arabic edition differ here, or the match is uncertain. The full reading is shown without a word mark.'),
     h('small',shortName(a,num),num?' · Arabic numbering':''),
     h('details.wi-credit',h('summary','About this translation'),
       h('p','Published in 1865. Emmaus has regrouped the Arabic phrases and indexed the source tags to match the reader. The original work by STEPBible.org, and Arabic Bible Outreach Ministry, is available for free at ',external('STEPBible Arabic Bibles',arabicURL),'.'),
       external('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/')));
+}
+function hebrewConnection(echo,greek){
+  const gloss=h('div.wi-cognate');
+  const label=h('span',greek?'Greek · '+greek:'');
+  const block=h('div.wi-echo',caption('A Hebrew connection'),
+    h('div.wi-pair',h('b.heb',{lang:'he',dir:'rtl'},echo),label),
+    h('p.wi-detail','The Abbott-Smith lexicon records this Greek word as a translation of the Hebrew term above in the Septuagint, the ancient Greek translation of the Hebrew Scriptures.'),gloss);
+  // Keep the vowel points and reject unrelated homographs. A dictionary
+  // match is a route into earlier usage, not the source language of the NT.
+  loadLexIndex().then(rows=>{
+    const forms=rows.filter(([id,form,,,n])=>n>0&&id[0]==='H'&&form.normalize('NFC')===echo.normalize('NFC'));
+    const roots=new Set(forms.map(([id])=>id.slice(0,5)));
+    if(!forms.length||roots.size!==1)return;
+    forms.sort((a,b)=>b[4]-a[4]);
+    const [id,,latin]=forms[0];
+    label.textContent=latin||'';
+    const choices=h('div.wi-glosses',{'aria-label':'Open a Hebrew word study'});
+    const seen=new Set();
+    for(const [key,,,short] of forms){
+      const meaning=studyLabel((short||'').split(/:\s+/u).at(-1));
+      if(!meaning||seen.has(plain(meaning)))continue;
+      seen.add(plain(meaning));
+      choices.append(h('a',{href:entryHref(key)},meaning,ico('chev-r')));
+      if(seen.size===3)break;
+    }
+    if(choices.children.length)gloss.append(caption('Hebrew dictionary'),choices);
+    if(forms.length===1&&wordKeys[id])gloss.append(h('p',wordKeys[id]));
+  }).catch(()=>{});
+  return block;
 }
 function translatedHebrew(data,a,word,words,token){
   const [text,num,flag]=Array.isArray(data)?data:[data];
@@ -74,6 +106,8 @@ function parallelPanel(type,info){
       return;
     }
     out.replaceChildren(type==='ar'?showArabic(v,a,token,guide.label||guide.main):translatedHebrew(v,a,word,words,token));
+    const examples=type==='ar'&&anotherUse(info,true);
+    if(examples)out.append(examples);
   }
   load();
   return out;
@@ -103,6 +137,19 @@ function contextPanel(info){
     h('a.wi-action',{href:more},common?'Compare interpretations':'Open the study notes',ico('arrow-r')),
     h('a.wi-action',{href:refHref(reader)+'?t='+tr},'Read '+address(reader),ico('book')));
 }
+function orderSources(tr){
+  const step=tr==='ESV',kjv=tr==='KJV';
+  return h('details.wi-credit',
+    h('summary','How the words are linked'),
+    step?h('p','The English positions are adapted from TTESV 1.1 by Tyndale House, Cambridge, and STEPBible.org. Emmaus matches each tag to the source forms in this verse and checks the printed wording. The tags can cover the main word of a longer phrase. ',
+        external('STEPBible data','https://stepbible.github.io/STEPBible-Data/'),' · ',
+        external('CC BY-NC 4.0','https://creativecommons.org/licenses/by-nc/4.0/')):
+      kjv?h('p','The phrase links follow the ',external('CrossWire KJV','https://wiki.crosswire.org/CrossWire_KJV'),
+        ' word tags, © 2003–2023 CrossWire Bible Society. Emmaus checks the wording and matches these tags to the text in this reader. A phrase can include words supplied in English.'):
+      h('p',tr==='BSB'?'The English order and source tags come from the ':'Emmaus compares the wording with the BSB and the short labels on the source words. The BSB order comes from the ',
+        external('Berean Bible translation tables','https://berean.bible/downloads.htm'),'. A translated phrase can cover several words.'),
+    h('p','Choose the word in the original line to check a match. The word labels help you read in order. They are only part of the dictionary meaning.'));
+}
 function meaningPanel(info){
   const {guide,word,entry,language,primary,detail}=info;
   const {note,role,range,form,main,samples,label}=guide;
@@ -121,27 +168,27 @@ function meaningPanel(info){
     note&&showRange?h('div.wi-range',caption('Other dictionary senses'),h('p',meanings)):null,
     example.length?h('div.wi-range',caption('Wording in the interlinear'),h('p',example.join(' · '))):null,
     entry?.n?h('small.wi-totals',plural(entry.n,'use')+' across '+plural(entry.verses?.length||1,'verse')):null,
-    detail||null);
+    anotherUse(info)||null,detail||null,orderSources(info.tr));
 }
 export function wordInsight({entry,word,words,a,reader=a,token,tr,notes,primary,detail,state={}}){
-  if(!word)return primary;
+  const unlinked=!word&&token===-1;
+  if(!word&&!unlinked)return primary;
+  if(unlinked)word=[];
   const greek=a.b>=39;
-  const language=greek?'Greek':word[4]?.startsWith('A')?'Aramaic':'Hebrew';
-  const guide=meaningFor(entry,word);
+  const language=greek?'Greek':(unlinked?words[0]:word)?.[4]?.startsWith('A')?'Aramaic':'Hebrew';
+  const guide=unlinked?{label:'',echo:[]}:meaningFor(entry,word);
   const info={entry,word,words,token,a,reader,tr,notes,primary,detail,guide,language};
   const rail=h('div.wi-rail',{role:'group','aria-label':'Explore this word'});
   const host=h('div.wi-body');
   const box=h('section.wi',{'aria-label':'Word and passage'},rail,host);
   const panels=new Map();
   const renderers=[
-    ['meaning','Meaning',()=>meaningPanel(info)],
+    ['meaning',unlinked?'Words':'Meaning',()=>unlinked?primary:meaningPanel(info)],
     ['scene','Context',()=>contextPanel(info)],
     ['source',greek?'Hebrew':language,()=>{
       if(!greek)return originalText(info);
       const echo=guide.echo[0];
-      return h('div',echo?h('div.wi-echo',caption('A Hebrew connection'),
-        h('div.wi-pair',h('b.heb',{lang:'he',dir:'rtl'},echo),h('span',entry?.t||word[1])),
-        h('p.wi-detail','The Abbott-Smith lexicon records this Greek word as a translation of the Hebrew term in the Septuagint, the ancient Greek translation of the Hebrew Scriptures.')):null,
+      return h('div',echo?hebrewConnection(echo,entry?.t||word[1]):null,
         parallelPanel('he',info));
     }],
     ['arabic','Arabic',()=>parallelPanel('ar',info)]

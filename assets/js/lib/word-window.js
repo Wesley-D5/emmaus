@@ -1,5 +1,6 @@
 // The small study view uses the same occurrence, printed numbering, translation
 // and source notes as the full entry. English alone cannot determine a lemma.
+import {englishOrder,occurrenceFromOrder,marksFromOrder} from './english-order.js';
 import {wordInsight} from './word-insight.js';
 import {h,plural} from './dom.js';
 import {getOrig,getLex,getChapter,availableTranslations} from './bible.js';
@@ -26,13 +27,15 @@ const spelling=t=>t.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''
 const label=w=>phraseLabel(w)||'Joined to the phrase';
 const unique=rows=>Array.from(new Set(rows.filter(Boolean)));
 const same=(words,i)=>words.map((w,n)=>w[3]===words[i][3]?n:-1).filter(n=>n>=0);
-function alignment(words,i,story,tr,verse){
+function alignment(words,i,story,tr,verse,order=null){
   const ix=same(words,i),occ=ix.indexOf(i);
-  const data=wordMarks(words[i][3],story,tr,verse,ix.map(n=>words[n]),occ);
+  const data=marksFromOrder(order,ix,occ,verse)||wordMarks(words[i][3],story,tr,verse,ix.map(n=>words[n]),occ);
   return {...data,ix,occ};
 }
-export function chooseOccurrence(words,address,tr,verse,selected){
+export function chooseOccurrence(words,address,tr,verse,selected,order=null){
   if(selected?.text&&verse){
+    const linked=occurrenceFromOrder(order,selected);
+    if(linked?.exact)return linked;
     const raw=spelling(selected.text);
     const matches=[];
     for(let i=0;i<words.length;i++){
@@ -40,7 +43,8 @@ export function chooseOccurrence(words,address,tr,verse,selected){
       const a=alignment(words,i,local(id,address),tr,verse);
       if(a.spans.some(m=>m.start<selected.z&&m.end>selected.a&&m.indexes.length===1&&m.indexes[0]===a.occ))matches.push(i);
     }
-    if(matches.length===1)return {i:matches[0],exact:true};
+    if(matches.length===1&&(!linked||linked.i===matches[0]))return {i:matches[0],exact:true};
+    if(linked&&!matches.length)return linked;
     const printed=words.map((w,i)=>spelling(label(w))===raw&&!w[5]?i:-1).filter(i=>i>=0);
     if(raw&&printed.length===1&&verse.split(/\s+/u).filter(t=>spelling(t)===raw).length===1)
       return {i:printed[0],exact:false};
@@ -64,7 +68,7 @@ function readings(ref,tr){
     tradition?h('a.ww-more',{href:tradition.href},ico('people'),
       h('span',h('small','Faiths & traditions'),h('b',tradition.title)),ico('chev-r')):null);
 }
-export async function wordWindow({ref,tr,verse,at,selected,onChange}){
+export async function wordWindow({ref,tr,verse,at,selected,onChange,onFocus}){
   const {b,c,v}=ref,greek=b>=39;
   const words=await getOrig(b,c,v,tr);
   if(!words.length)return h('div.study-empty',h('p','No original-language data for this verse.'),readings(ref,tr));
@@ -74,9 +78,10 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
   const prev=h('button',{'aria-label':'Previous word',onclick:()=>show(index-1,true)},ico(greek?'chev-l':'chev-r'));
   const next=h('button',{'aria-label':'Next word',onclick:()=>show(index+1,true)},ico(greek?'chev-r':'chev-l'));
   const trail=h('div.ww-trail',{dir:greek?'ltr':'rtl'},prev,chips,next);
-  const first=Number.isInteger(at)&&words[at]?{i:at,exact:true}:chooseOccurrence(words,studyRef(ref,tr),tr,verse,selected);
+  const order=await englishOrder(ref,tr,verse,words);
+  const first=Number.isInteger(at)&&words[at]?{i:at,exact:true}:chooseOccurrence(words,studyRef(ref,tr),tr,verse,selected,order);
   const warning=selected&&!first.exact?h('div.ww-tip',first.exact===false?
-    'Matched by wording. Check the words beside it.':'“'+selected.text+'” may be part of a phrase. Choose a source word below.'):null;
+    first.table?'This word also appears in the BSB. Check how the two translations phrase it.':'Matched by wording. Check the words beside it.':'“'+selected.text+'” may be part of a phrase. Choose a source word below.'):null;
   const back=h('div.ww-position',h('span',greek?'Greek':'Hebrew & Aramaic'),count);
   const frame=h('div.words-tab.word-window',back,trail,warning,answer);
   let index=-1,version=0;
@@ -112,7 +117,8 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
     const id=entry?.id||w[3],story=local(id,address);
     const sense=senseInVerse(entry,w,story);
     const note=leadNote(notes,token);
-    const {ix,spans,occ}=alignment(words,i,story,tr,verse);
+    const {ix,spans,occ}=alignment(words,i,story,tr,verse,order);
+    if(byHand&&onFocus)onFocus(spans.filter(item=>item.indexes.includes(occ)));
     const focus=story?.[6]?.[occ];
     const detail=entryHref(id,formatRef(address),tr,token);
     const tag=entry?.m&&lexPos(entry.m);
@@ -123,7 +129,7 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
       h('div.ww-letters',glyph(surface(entry?.w||w[0]),id||(greek?'G':'H')),h('em',entry?.t||w[1])),
       h('h2',sense));
     function quote(text,version,interactive){
-      const {spans}=alignment(words,i,story,version,text);
+      const {spans}=alignment(words,i,story,version,text,version===tr?order:null);
       return h('blockquote.ww-quote',splitVerse(text,spans,(piece,positions)=>{
         const chosen=positions.includes(occ);
         const change=positions.length===1?ix[positions[0]]:null;
@@ -138,6 +144,8 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
       verse?quote(verse,tr,true):null,
       focus||story?h('p',focus?.[1]||story[2]):null,
       focus?.[2]||story?.[5]?links(focus?.[2]||story[5],tr):null);
+    const tagged=order?.filter(w=>w.index===i);
+    if(order&&!order[0]?.comparison&&tagged?.length>1)section.append(h('small.wi-shared','The '+tr+' word guide pairs the highlighted English phrase with one '+back.firstChild.textContent+' form. Its parts work together.'));
     if(ix.length>1&&spans.length<ix.length)section.append(h('div.ww-repeat',ix.map((n,t)=>
       h('button',{'aria-pressed':String(n===i),onclick:()=>show(n,true)},'Use '+(t+1)))));
     if(!story&&!note){
@@ -196,10 +204,13 @@ export async function wordWindow({ref,tr,verse,at,selected,onChange}){
     prev.disabled=true;next.disabled=false;
     const buttons=words.map((w,i)=>h('button.wi-choice',{type:'button',onclick:()=>show(i,true)},
       h('b',{dir:greek?'ltr':'rtl',lang:greek?'grc':'he',class:greek?'grk':'heb'},surface(w[0])),h('span',label(w))));
-    answer.replaceChildren(h('div.ww-now',h('div.ww-byline',h('b','“'+selected.text+'” in context'),h('span',tr)),
+    const primary=h('div',h('div.ww-now',h('div.ww-byline',h('b','“'+selected.text+'” in context'),h('span',tr)),
       h('blockquote.ww-quote',verse.slice(0,selected.a),h('mark',verse.slice(selected.a,selected.z)),verse.slice(selected.z)),
       h('p','An English expression can come from more than one source word. Here is the whole sentence in its original order.')),
-      h('div.wi-choices',buttons),readings(ref,tr));
+      h('div.wi-choices',buttons));
+    const address=studyRef(ref,tr);
+    const notes=await notesAt(address).catch(()=>[]);
+    answer.replaceChildren(wordInsight({words,a:address,reader:ref,token:-1,tr,notes,primary,state:viewState}),readings(ref,tr));
   }else await show(first.i);
   requestAnimationFrame(()=>reveal(true));
   return frame;

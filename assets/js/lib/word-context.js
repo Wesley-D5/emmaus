@@ -1,3 +1,4 @@
+import {englishOrder,marksFromOrder,hasOrder} from './english-order.js';
 import {wordInsight} from './word-insight.js';
 import {verseNode,verseId} from './passage-text.js';
 import {guidesById} from '../content/word-senses.js';
@@ -58,7 +59,8 @@ export async function wordData(e,counts,query){
   const word=words[ix[start]];
   const isTraditional=!!word?.[5];
   const shown=readingRef(r,tr);
-  return {e,r:shown,studyAddress:address(r),g,n,counts,ref:address(shown),story,stories,words,ix,start,word,tr,chapter,notes,
+  const order=hasOrder(tr)?await englishOrder(r,tr,chapter[r.v-1],words):null;
+  return {e,order,r:shown,studyAddress:address(r),g,n,counts,ref:address(shown),story,stories,words,ix,start,word,tr,chapter,notes,
     misplaced:query.has('ref')&&(requested==null||requested!==g),isTraditional,
     sense:shortSense(e,word,story),read:readingAt(r),art:wordIllustration(r,story?.[3])};
 }
@@ -272,7 +274,7 @@ export function wordEncounter(d,language,query,root,goAll){
     const tools=h('div.cx-verse-tools',bibles,main?player.control(tr,chapter):null);
     const intro=h('div.lx-line.cx-verse-head',
       h('a',{href:chapterHere(r,tr)},h('h2',ref),ico('arrow-r')),tools);
-    const {targets,spans}=wordMarks(e.id,story,tr,main,ix.map(j=>words[j]),current);
+    const {targets,spans}=marksFromOrder(d.order,ix,current,main)||wordMarks(e.id,story,tr,main,ix.map(j=>words[j]),current);
     const shared=spans.findIndex(mark=>mark.indexes.length>1);
     const combined=shared>=0;
     const position=shared===0?'first':shared===1?'second':shared===2?'third':'shared';
